@@ -1,0 +1,75 @@
+# Decision Log — LearnFlow AI Phase 0
+
+Single source of truth for approved decisions. **No approved decision is changed silently; changes require a new entry and user approval.** ADRs: `docs/adr/`.
+
+## Wave 0.1 (D-001..D-008) — Proposed, carried forward
+
+| # | Decision | Status | Wave |
+|---|----------|--------|------|
+| D-001 | Web-first; Streamlit thin client over FastAPI; no business logic in UI | Proposed | 0.1 |
+| D-002 | Seven core modules and the 7-stage lifecycle are the product backbone; every feature must map to a lifecycle stage | Proposed | 0.1 |
+| D-003 | Free tier keeps the full memory loop free; paid value = AI generation volume/depth | Proposed | 0.1 |
+| D-004 | Five-agent architecture (Knowledge, Memory, Tutor, Visual, Application) with LangGraph orchestration; Study Coach scheduling is deterministic Python, AI-assisted only for narration/decomposition | Proposed | 0.1 |
+| D-005 | Modular monolith for MVP; separately scalable workers only where justified (ingestion, embedding) | Proposed | 0.1 |
+| D-006 | MVP targets 1,000 registered / 100 concurrent users; NFR figures are planning targets pending validation | Proposed | 0.1 |
+| D-007 | English UI in MVP; multi-lingual content accepted via model capability | Proposed | 0.1 |
+| D-008 | Personal data never used for model training; export/delete in MVP | Proposed | 0.1 |
+
+## Wave 0.2 — PRD scope amendments (D-009..D-016)
+
+| # | Decision | Status | Wave |
+|---|----------|--------|------|
+| D-009 | Market is India-first B2C; INR-first pricing; i18n-ready strings; IST-aware scheduling; no locale hardcoding | Accepted (user-directed) | 0.2 |
+| D-010 | ₹149/month Pro is a pricing hypothesis, not a validated price; validation in Wave 0.8 business planning | Accepted (user-directed) | 0.2 |
+| D-011 | Visual Learning Studio (mind maps, six-image infographics, gallery) re-scoped MVP → P1 | Accepted (user-directed) | 0.2 |
+| D-012 | Application Coach (applied exercises, rubric evaluation) re-scoped MVP → P1 | Accepted (user-directed) | 0.2 |
+| D-013 | Expanded analytics re-scoped MVP → P1; MVP analytics = review history, recall trends, concept memory status, plan adherence | Accepted (user-directed) | 0.2 |
+| D-014 | Product promise recorded: "Learn anything. Understand deeply. Remember longer. Apply confidently." | Accepted | 0.2 |
+| D-015 | Five-agent architecture preserved; Visual and Application agents' user-facing features ship in the P1 track | Accepted | 0.2 |
+| D-016 | Study Coach and FSRS confirmed deterministic Python services; AI never computes schedules, prices, permissions, or intervals | Accepted | 0.2 |
+
+## Wave 0.2 — Architecture decisions (D-017..D-030, one per ADR)
+
+| # | ADR | Decision (summary) | Status |
+|---|-----|--------------------|--------|
+| D-017 | ADR-001 | Python 3.12 modular monolith; enforced domain/application/infrastructure/api boundaries; workers as separate entry points | Approved |
+| D-018 | ADR-002 | FastAPI + Pydantic v2 backend; Streamlit thin client (API-client-only imports); OpenAPI as canonical contract | Approved |
+| D-019 | ADR-003 | RDS PostgreSQL single store; pgvector for vectors; PG FTS for lexical; hybrid retrieval (RRF); SQLAlchemy 2.x + Alembic; embedding versioning; **RLS tenant isolation with transaction-scoped context and cross-tenant negative tests (correction pass)** | Approved |
+| D-020 | ADR-004 | LangGraph orchestration for the five agents; deterministic domains invoked as tools; graph state typed; every run traced | Approved |
+| D-021 | ADR-005 | Provider-neutral ModelGateway (OpenAI initial, Ollama optional); capability profiles, not vendor models, in domain code; budgets/egress rules at gateway | Approved |
+| D-022 | ADR-006 | SQS + DLQs for jobs; EventBridge for schedules; **transactional outbox reliable publisher**; jobs table authoritative with idempotency keys; self-healing relay + reconciliation sweeper; replay tool mandatory | Approved |
+| D-023 | ADR-007 | ECS Fargate (api, streamlit, workers); private RDS/S3; Secrets Manager for app/provider credentials only; KMS; region deferred (X8); Ollama only on private EC2 if validated | Approved |
+| D-024 | ADR-008 | Cognito is the candidate IdP (final config deferred, X7); JWT verified locally; backend authorizes | Approved |
+| D-025 | ADR-009 | Terraform-only IaC; GitHub Actions with OIDC (no static keys); CI/CD separated; approval-gated deploys; immutable image rollback | Approved |
+| D-026 | ADR-010 | CloudWatch + OpenTelemetry; traces span API→agent→LLM→DB; token/cost per call recorded; no PII in telemetry | Approved |
+| D-027 | ADR-011 | Stitch = exploration only; Figma = canonical; Jira stories must link Figma frame + FR-ID; no code from unreviewed Stitch output | Approved |
+| D-028 | ADR-012 | Skills are versioned units (skill.yaml, typed IO, permissions, budgets, provenance, eval tests); no cross-agent duplication | Approved |
+| D-029 | ADR-013 | MCP is an interoperability boundary only; internal calls stay Python; external tools allow-listed, consented, audited; **user OAuth tokens in an encrypted token store (KMS envelope encryption), not Secrets Manager (correction pass)**; untrusted content never drives control flow | Approved |
+| D-030 | ADR-014 | No K8s/Kafka/separate vector DB/per-agent microservices without a new ADR with measured triggers; simplest NFR-meeting architecture is default | Approved |
+
+## Open decisions
+
+### Wave 0.1 (unchanged where still open)
+- ~~D2~~ resolved by D-010 (₹149 hypothesis)
+- D1 Google OAuth in MVP vs Phase 2 (default: P2)
+- D3 transcription provider → tracked as X4
+- D4 infographic rendering → P1 planning (X10)
+- D5 Streamlit-only MVP — confirmed by D-018
+
+### Wave 0.2 deferred (implementation-time, owners and milestones in 02-TECH-STACK §9)
+X1 LLM model IDs · X2 embedding model/dims · X3 extraction library · X4 transcription provider · X5 Ollama hardware · X6 payment provider (interfaces provider-neutral; Razorpay/UPI vs Stripe unresolved) · X7 Cognito config · X8 region/sizing · X9 AWS cost · X10 infographic details · X11 React migration
+
+## Wave 0.3 architecture decisions
+
+| # | Decision | Status | Wave |
+|---|----------|--------|------|
+| D-031 | Two-queue topology: `ingest-queue` and `ai-queue`, one per worker class (extraction vs generation), each with DLQ; shared job-runner library | Proposed — Pending User Approval | 0.3 |
+| D-032 | Outbox relay runs in-process per API instance; advisory-lock leader election dedups sweeps; separate relay service deferred until measured need | Proposed — Pending User Approval | 0.3 |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| Wave 0.2 correction pass | Six review findings resolved: F1 multi-user B2C + RLS tenant isolation (D-019 clarified); F2 payment interfaces made provider-neutral (X6); F3 ADR statuses normalized to Proposed — Pending User Approval; F4 OAuth token storage moved to encrypted token store (D-029); F5 transactional outbox adopted (D-022); F6 roadmap wave references corrected and DPDP added to privacy planning. No D-ID numbering changed. |
+| Wave 0.2 approval (user) | D-017..D-030 **Approved** by explicit user approval (2026-12-04); ADR-001..ADR-014 → **Accepted**. Wave 0.1 entries D-001..D-008 remain Proposed (Wave 0.1 approval not separately recorded); they are architecturally subsumed by the approved Wave 0.2 decisions and require no separate action unless the user requests it. |
+| Wave 0.3 | D-031 (two-queue topology: ingest-queue + ai-queue) and D-032 (in-process outbox relay with advisory-lock leader) added as Proposed — Pending User Approval; `02-TECH-STACK.md` queue open point resolved (v0.2); `03-SYSTEM-ARCHITECTURE.md` created; risk register R14/R15; check-docs requires the 03 doc. Reviewer correction pass (v0.3): X12 registered in the deferred-decision table. |
