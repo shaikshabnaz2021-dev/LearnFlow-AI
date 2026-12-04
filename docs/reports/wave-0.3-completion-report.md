@@ -40,7 +40,8 @@ All six deterministic checks PASS, exit 0 (verbatim: `docs/reviews/wave-0.3/vali
 ## Git delivery addendum (post-restructure)
 
 - Working branch: `mergeCode` (user-created; carries the rewritten Phase 0 history and the project-config commit `4009570`).
-- Content restoration committed additively on `mergeCode` (see "Repository restoration" above); push to `origin/mergeCode` executed after write access was granted — exact SHA and PR URL recorded below once created.
+- Content restoration committed additively on `mergeCode` (see "Repository restoration" above); push to `origin/mergeCode` executed after write access was granted — restoration commit `b6a8342`, pushed `4009570..b6a8342`.
+- **Pull Request #2:** https://github.com/shaikshabnaz2021-dev/LearnFlow-AI/pull/2 (`mergeCode` → `develop`), created after all six checks passed. Not merged (merge requires explicit user approval).
 - The pre-rewrite branches (`wave/0.3-system-architecture` @ `ea8991f`, `master` @ `8279b6d`) are retained locally as the intact approval trail.
 
 ## Repository restoration (post-restructure)
