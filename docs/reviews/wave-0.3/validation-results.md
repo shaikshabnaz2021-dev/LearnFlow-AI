@@ -1,6 +1,6 @@
 # Validation Results - wave-0.3
 
-Run: 2026-12-04 23:30:42 | Root: J:\Android\GenAI\ShabNaaz
+Run: 2026-12-05 04:56:04 | Root: J:\Android\GenAI\ShabNaaz
 
 ### check-links.ps1 (exit 0)
 ```
@@ -34,15 +34,24 @@ check-scope: PASS (MVP/P1 separation consistent; five agents present; determinis
 
 ### baseline-diff.ps1
 ```
-# Baseline Diff - 8279b6d..HEAD
+# Baseline Diff - dacba86..HEAD
 
-Generated: 2026-12-04 23:30:45
+Generated: 2026-12-05 04:56:09
 
 ## Changed files (previously approved content)
 ```
+A	docs/planning/risk-register.md
+M	docs/reviews/wave-0.3/baseline-diff.md
+M	docs/reviews/wave-0.3/validation-results.md
+A	docs/spec/03-SYSTEM-ARCHITECTURE.md
 ```
 
 ## Diff stat
 ```
+ docs/planning/risk-register.md              |  21 +++
+ docs/reviews/wave-0.3/baseline-diff.md      |  23 +---
+ docs/reviews/wave-0.3/validation-results.md |  25 +---
+ docs/spec/03-SYSTEM-ARCHITECTURE.md         | 200 ++++++++++++++++++++++++++++
+ 4 files changed, 224 insertions(+), 45 deletions(-)
 ```
 ```
