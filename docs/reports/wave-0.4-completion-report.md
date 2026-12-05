@@ -22,7 +22,7 @@
 
 ## Validation
 
-All six deterministic checks PASS, exit 0 (`docs/reviews/wave-0.4/validation-results.md`, baseline `f9719ec`); one broken-link finding (false positive from `[](...)` type syntax) fixed and re-validated. Diff reviewed: 9 files, +392/−18, docs + one check script, no secrets or unintended files. Read-only review running (run `wf_93000913a46d684d`).
+All six deterministic checks PASS, exit 0 (`docs/reviews/wave-0.4/validation-results.md`, baseline `f9719ec`); one broken-link finding (false positive from `[](...)` type syntax) fixed and re-validated. **Final change set vs `f9719ec`: 14 files** (both new spec docs, decision log, risk register, traceability, wave-0.3 approval record, wave-0.4 review records incl. `review-report.md`, `tools/review/baseline-diff.ps1` scope widening, `tools/review/check-docs.ps1` extension; final evidence regeneration commit adds only the evidence files). Diff reviewed: docs + two check scripts, no secrets or unintended files. Read-only review (run `wf_93000913a46d684d`): initial verdict approve-with-findings conditional on 2 High findings (missing diagrams; stale baseline-diff) — **both resolved** in `d55c29a` + evidence regeneration; details in `docs/reviews/wave-0.4/findings.md` and `review-report.md`.
 
 ## Remaining blockers
 
