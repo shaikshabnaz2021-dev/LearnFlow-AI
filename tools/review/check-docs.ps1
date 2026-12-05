@@ -5,6 +5,8 @@ $required = @(
   "docs/spec/01-LEARNFLOW-PRD.md",
   "docs/spec/02-TECH-STACK.md",
   "docs/spec/03-SYSTEM-ARCHITECTURE.md",
+  "docs/spec/04-AI-RAG-ARCHITECTURE.md",
+  "docs/spec/14-AGENT-SKILLS-CATALOG.md",
   "docs/architecture/technology-stack-overview.md",
   "docs/architecture/logical-architecture-overview.md",
   "docs/spec/decisions/DECISION-LOG.md",
