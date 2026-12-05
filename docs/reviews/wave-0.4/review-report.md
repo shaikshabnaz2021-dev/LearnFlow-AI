@@ -23,4 +23,4 @@ H-1 (4 missing Mermaid diagrams) and H-2 (stale/incomplete baseline-diff) — **
 
 ## 4. Recommendation
 
-**Approve-with-findings.** All High findings are corrected and re-validated (six checks PASS, exit 0; full-repo baseline-diff regenerated). A confirmation re-review should precede user approval of D-033/D-034; the reviewer does not approve decisions.
+**Approve-with-findings.** Initial run: 2 High findings, both corrected and verified. Confirmation run: no regressions, both Highs resolved; one new Medium (evidence file count omitted `review-report.md`) — resolved by the final evidence regeneration at `fd72331` (14-file change set) and the completion-report count correction. D-033/D-034 remain **Pending user approval**; the reviewer does not approve decisions.
