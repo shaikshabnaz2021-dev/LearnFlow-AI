@@ -6,21 +6,21 @@ param(
   [string]$OutFile = ""
 )
 if (-not $Baseline) { Write-Output "baseline-diff: FAIL (no baseline specified)"; exit 1 }
-$log = git log --format="%H %s" | Select-Object -Last 100
-$files = git diff --stat $Baseline $Head -- docs .kiro
+$files = git diff --stat $Baseline $Head
 $out = @()
 $out += "# Baseline Diff - $Baseline..$Head"
 $out += ""
 $out += "Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
+$out += "Scope: full repository"
 $out += ""
-$out += "## Changed files (previously approved content)"
+$out += "## Changed files (all paths, previously approved content included)"
 $out += '```'
-$out += (git diff --name-status $Baseline $Head -- docs .kiro)
+$out += (git diff --name-status $Baseline $Head)
 $out += '```'
 $out += ""
 $out += "## Diff stat"
 $out += '```'
-$out += (git diff --stat $Baseline $Head -- docs .kiro)
+$out += (git diff --stat $Baseline $Head)
 $out += '```'
 $report = $out -join "`n"
 if ($OutFile) { $d = Split-Path $OutFile -Parent; New-Item -ItemType Directory -Force -Path $d | Out-Null; [System.IO.File]::WriteAllText($OutFile, $report) }

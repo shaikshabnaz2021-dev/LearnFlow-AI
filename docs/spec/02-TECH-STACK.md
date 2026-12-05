@@ -106,3 +106,7 @@
 | X10 | P1 infographic implementation details | UX + AI Architect | P1 design phase | P1 planning |
 | X11 | React frontend migration | Solution Architect | MVP usage data | Phase 3 evaluation |
 | X12 | ALB vs single-service routing (two Fargate services per ADR-002; revisit on measured cost) | Cloud Architect | NAT/ALB cost data (R15, X9) | Phase 1 hardening |
+| X13 | Chunking parameters (target 400–800 tok, 15% overlap) | RAG Engineer | Retrieval eval tuning (D-033 golden sets) | Phase 1 S2 |
+| X14 | Cross-encoder reranker model (P1) | RAG Engineer | Retrieval eval at P1 | P1 |
+| X15 | Per-provider OAuth scope lists (Drive/Calendar/Notion) | Security Engineer | P2 integration builds (05-MCP-INTEGRATION-SPEC §3.2) | P2 |
+| X16 | Email/notifications provider | Solution Architect | P2 notifications build | P2 |

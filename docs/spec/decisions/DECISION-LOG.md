@@ -65,8 +65,10 @@ X1 LLM model IDs · X2 embedding model/dims · X3 extraction library · X4 trans
 |---|----------|--------|------|
 | D-031 | Two-queue topology: `ingest-queue` and `ai-queue`, one per worker class (extraction vs generation), each with DLQ; shared job-runner library | **Approved (user, 2026-12-05)** | 0.3 |
 | D-032 | Outbox relay runs in-process per API instance; advisory-lock leader election dedups sweeps; separate relay service deferred until measured need | **Approved (user, 2026-12-05)** | 0.3 |
-| D-033 | Hybrid retrieval: pgvector ANN + PostgreSQL FTS fused by RRF (k=60); cross-encoder rerank deferred to P1 (X14) | Proposed — Pending User Approval | 0.4 |
-| D-034 | Agent activation: Knowledge/Memory/Tutor MVP; Visual/Application designed now, P1 activation via feature flag; FSRS/scheduler/metering/billing/authz remain deterministic tools | Proposed — Pending User Approval | 0.4 |
+| D-033 | Hybrid retrieval: pgvector ANN + PostgreSQL FTS fused by RRF (k=60); cross-encoder rerank deferred to P1 (X14) | **Approved (user, 2026-12-05)** | 0.4 |
+| D-034 | Agent activation: Knowledge/Memory/Tutor MVP; Visual/Application designed now, P1 activation via feature flag; FSRS/scheduler/metering/billing/authz remain deterministic tools | **Approved (user, 2026-12-05)** | 0.4 |
+| D-035 | Integration adapter pattern with token-store OAuth flow (05-MCP-INTEGRATION-SPEC §3.1–3.2); internal MCP server deferred to P2 with the capability surface frozen for API compatibility | Proposed — Pending User Approval | 0.5 |
+| D-036 | Webhook ingestion standard: signature verification, replay window, idempotent processing via processed-events table (all providers incl. payments, X6) | Proposed — Pending User Approval | 0.5 |
 
 ## Change log
 
@@ -77,3 +79,5 @@ X1 LLM model IDs · X2 embedding model/dims · X3 extraction library · X4 trans
 | Wave 0.3 | D-031 (two-queue topology: ingest-queue + ai-queue) and D-032 (in-process outbox relay with advisory-lock leader) added as Proposed — Pending User Approval; `02-TECH-STACK.md` queue open point resolved (v0.2); `03-SYSTEM-ARCHITECTURE.md` created; risk register R14/R15; check-docs requires the 03 doc. Reviewer correction pass (v0.3): X12 registered in the deferred-decision table. |
 | Wave 0.3 approval (user) | D-031 and D-032 **Approved** by explicit user approval (2026-12-05), together with the complete Wave 0.3 deliverable set; approval record `docs/reviews/wave-0.3/approval-record.md` updated. No other decision approved by this action. |
 | Wave 0.4 | `04-AI-RAG-ARCHITECTURE.md` and `14-AGENT-SKILLS-CATALOG.md` created; D-033 (hybrid retrieval w/ RRF) and D-034 (agent activation plan) added as Proposed; risks R16–R18; traceability extended to 04/14 docs. |
+| Wave 0.4 approval (user) | D-033 and D-034 **Approved** by explicit user approval (2026-12-05), together with the complete Wave 0.4 deliverable set; approval record `docs/reviews/wave-0.4/approval-record.md` completed; PR #3 merged (`e623d7f`). No other decision approved by this action. |
+| Wave 0.5 | `05-MCP-INTEGRATION-SPEC.md` created (internal MCP surface, external integrations, OAuth/token-store flows, webhooks, rate limits); D-035/D-036 proposed; risks R19–R20; open decisions X15–X16. |

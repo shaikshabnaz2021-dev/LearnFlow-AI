@@ -51,6 +51,25 @@ flowchart TB
 
 ## B. LangGraph orchestration
 
+```mermaid
+flowchart TB
+    START((run start)) --> CTX[Node: load context<br/>RLS tenant set]
+    CTX --> ROUTE{Code-determined routing<br/>by task type}
+    ROUTE -->|ask| TUTG[Tutor graph]
+    ROUTE -->|generate notes| KGG[Knowledge graph]
+    ROUTE -->|cards| MG[Memory graph]
+    TUTG & KGG & MG --> RETN[Node: rag-retrieval skill S5]
+    RETN --> LLMN[Node: ModelGateway complete<br/>budget checked]
+    LLMN --> VALN[Node: output validation]
+    VALN -->|invalid| LLMN
+    VALN -->|valid| PERS[Node: persist via ports<br/>idempotent]
+    PERS --> END((run success))
+    LLMN -->|timeout/error x3| FAIL((FAILED + trace))
+    CTX --> CHECK[(graph_checkpoints<br/>PostgreSQL)]
+    PERS --> CHECK
+    CHECK -.resume after retry.-> RETN
+```
+
 - **One graph per agent** (no mega-graph), invoked by use cases; shared state via typed Pydantic graph state.
 - **State schema (common envelope):** `run_id`, `user_id` (RLS context carrier), `trace_id`, `task`, `messages[]`, `retrieved[]` (chunk ids + citations), `skill_invocations[]` (skill name + version + budget used), `deterministic_results[]` (tool outputs), `errors[]`, `token_budget`/`cost_accumulated`.
 - **Nodes = skills or deterministic tools.** Routing is code-determined (conditional edges), never LLM-decided, for authorization-relevant branching.
@@ -93,6 +112,23 @@ flowchart LR
 
 ## D. ModelGateway
 
+```mermaid
+flowchart TB
+    CALL[Agent/skill call<br/>capability profile] --> RES[Profile -&gt; model config<br/>versioned]
+    RES --> BUD{Token budget ok?}
+    BUD -- no --> QUE[Queue + user notice<br/>graceful degrade]
+    BUD -- yes --> METER[Record start: tokens, cost, run]
+    METER --> EG{Egress class check}
+    EG -- violation --> DENY[Reject call]
+    EG -- ok --> PROV[Adapter: OpenAI | Ollama]
+    PROV -->|timeout/error| RETRY[Backoff retry x3<br/>idempotent only]
+    RETRY --> PROV
+    RETRY -->|exhausted| DEG[Fail run / degrade<br/>trace + cost recorded]
+    PROV -->|ok| REC[Record: tokens, cost, latency<br/>per user + run]
+    REC --> OUT[Structured response + provenance]
+    QUE --> PROV
+```
+
 - **Provider-neutral interface** (ADR-005): `complete`, `embed`, `stream`, `generate_structured` (P1); adapters: **OpenAI (initial)**, **Ollama (optional, private, X5)**; LiteLLM usable *inside* an adapter, never as the boundary.
 - **Capability profiles, not models, in domain code:** `text-gen/standard`, `text-gen/cheap`, `embedding/default`; mapping to concrete model ids is versioned configuration (open X1).
 - **Token limits and cost metering:** per-call token caps, per-user per-day budgets (metered against plan limits), cost recorded per call/run/user (ADR-010 telemetry); over-budget → graceful degradation (job queued with status, user informed).
@@ -100,6 +136,19 @@ flowchart LR
 - **Prompt versioning:** prompts live in-repo as versioned templates (`prompts/<skill>/<name>/vN.txt` + metadata: model profile, variables schema, changelog); skill manifests pin prompt versions; prompt changes are evaluated before merge (prompt regression tests, §G).
 
 ## E. Agent tool architecture
+
+```mermaid
+flowchart TB
+    AG[Agent graph node] --> TREQ[Tool call request<br/>typed Pydantic]
+    TREQ --> ALLOW{In agent allow-list?}
+    ALLOW -- no --> REJ[Rejected + audit]
+    ALLOW -- yes --> VAL[Input schema validation<br/>+ budget guard]
+    VAL --> AUTHZ[Deterministic authz check<br/>Principal + RLS tenant]
+    AUTHZ --> EXEC[In-process execution<br/>timeout + cost budget]
+    EXEC --> AUD[(Audit log: run, skill version,<br/>input/output hash, tokens, latency)]
+    EXEC --> OUT[Typed result -&gt; graph state]
+    EXEC -->|error| TERM[No auto-retry for<br/>non-idempotent nodes -&gt; FAILED]
+```
 
 - **Tool contracts:** every tool = typed function (Pydantic in/out) registered in a per-agent allow-list; graph nodes may only call allow-listed tools.
 - **Authorization:** every tool executes with the caller's RLS tenant context; permission checks happen in the deterministic authz service — tools receive a `Principal`, never elevate.
@@ -109,6 +158,22 @@ flowchart LR
 - **Deterministic integration:** FSRS/scheduler/metering/billing are tools with read-only or command APIs; agents may request, never decide.
 
 ## F. Memory and learning intelligence
+
+```mermaid
+flowchart TB
+    SRC[Source chunks] --> CE[Skill S3: concept extraction<br/>provenance chunk_ids]
+    CE --> CG[Skill S6: card generation<br/>editable, versioned]
+    CG --> DB[(cards + concepts)]
+    DB --> SESSION[Active Recall session runner<br/>DETERMINISTIC card selection]
+    SESSION --> GRADE[User grade: again/hard/good/easy]
+    GRADE --> FSRS[Skill S8: FSRS pure function<br/>next interval + state]
+    FSRS --> DUE[(due queue)]
+    DUE --> SCHED[S9/S10 scheduler<br/>DETERMINISTIC plan]
+    WEAK[Weak-concept signal<br/>deterministic threshold] --> SCHED
+    SCHED --> PLAN[Plan / reschedule proposal]
+    MASTERY[Concept mastery<br/>deterministic function] --> ANALYTICS[Analytics]
+    CG -.agent proposes only.-> MASTERY
+```
 
 - **Knowledge extraction:** Knowledge Agent concept-extraction skill produces concepts with `source_chunk_ids` provenance; concept relationship extraction (is-a, part-of, prerequisite) stored as typed edges (P1: used by mind maps; MVP: stored, minimally surfaced).
 - **Memory Card generation:** Memory Agent generates two-sided and cloze cards from concepts, each card carrying `concept_id` + provenance; user edits preserved over regeneration (versioned).

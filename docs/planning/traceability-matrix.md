@@ -13,6 +13,6 @@ Chain: `PRD FR-ID → Jira Epic/Story → Figma screen → API endpoint → DB t
 | FR-MC-1..6 (Remember) | Remember | ADR-001 (FSRS domain), ADR-012 (skills), ADR-003; memory pipeline per 04-AI-RAG-ARCHITECTURE §F, skills S6–S8 (14-AGENT-SKILLS-CATALOG), D-034 | | | | | |
 | FR-AC-1..5 (Apply — **P1**) | Apply | ADR-004, ADR-005, ADR-012; skills S13–S14 (14-AGENT-SKILLS-CATALOG), 04-AI-RAG-ARCHITECTURE §A/§F (P1 activation per D-034) | | | | | |
 | FR-LA-1..6 (Improve) | Improve | ADR-010 (D-026), ADR-003 | | | | | |
-| FR-PL-1..9 (Cross-cutting) | All | ADR-007, ADR-008 (D-024), ADR-009 (D-025), ADR-013 (D-029, incl. token store), ADR-003 (RLS), ADR-014 (D-030) | | | | | |
+| FR-PL-1..9 (Cross-cutting) | All | ADR-007, ADR-008 (D-024), ADR-009 (D-025), ADR-013 (D-029, incl. token store; 05-MCP-INTEGRATION-SPEC §3), ADR-003 (RLS), ADR-014 (D-030) | | | | | |
 
 **MVP/P1 separation check (Wave 0.2):** FR-VS-* and FR-AC-1..3 are P1; FR-LA-2/3/4 core items are MVP; expanded analytics items are P1. Matches PRD v0.4 §4.3, §4.6, §6.1, §3.1, §14.
