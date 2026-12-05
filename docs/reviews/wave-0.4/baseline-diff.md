@@ -1,28 +1,39 @@
 # Baseline Diff - f9719ec..HEAD
 
-Generated: 2026-12-05 05:17:46
+Generated: 2026-12-05 05:36:39
+Scope: full repository
 
-## Changed files (previously approved content)
+## Changed files (all paths, previously approved content included)
 ```
 M	docs/planning/risk-register.md
 M	docs/planning/traceability-matrix.md
+A	docs/reports/wave-0.4-completion-report.md
 M	docs/reviews/wave-0.3/approval-record.md
+A	docs/reviews/wave-0.4/approval-record.md
 A	docs/reviews/wave-0.4/baseline-diff.md
+A	docs/reviews/wave-0.4/findings.md
 A	docs/reviews/wave-0.4/validation-results.md
 A	docs/spec/04-AI-RAG-ARCHITECTURE.md
 A	docs/spec/14-AGENT-SKILLS-CATALOG.md
 M	docs/spec/decisions/DECISION-LOG.md
+M	tools/review/baseline-diff.ps1
+M	tools/review/check-docs.ps1
 ```
 
 ## Diff stat
 ```
  docs/planning/risk-register.md              |   3 +
  docs/planning/traceability-matrix.md        |   8 +-
- docs/reviews/wave-0.3/approval-record.md    |  24 ++---
- docs/reviews/wave-0.4/baseline-diff.md      |  16 +++
- docs/reviews/wave-0.4/validation-results.md |  53 ++++++++++
- docs/spec/04-AI-RAG-ARCHITECTURE.md         | 151 ++++++++++++++++++++++++++++
- docs/spec/14-AGENT-SKILLS-CATALOG.md        | 121 ++++++++++++++++++++++
+ docs/reports/wave-0.4-completion-report.md  |  34 +++++
+ docs/reviews/wave-0.3/approval-record.md    |  24 ++--
+ docs/reviews/wave-0.4/approval-record.md    |  15 ++
+ docs/reviews/wave-0.4/baseline-diff.md      |  28 ++++
+ docs/reviews/wave-0.4/findings.md           |  11 ++
+ docs/reviews/wave-0.4/validation-results.md |  65 +++++++++
+ docs/spec/04-AI-RAG-ARCHITECTURE.md         | 216 ++++++++++++++++++++++++++++
+ docs/spec/14-AGENT-SKILLS-CATALOG.md        | 121 ++++++++++++++++
  docs/spec/decisions/DECISION-LOG.md         |   8 +-
- 8 files changed, 366 insertions(+), 18 deletions(-)
+ tools/review/baseline-diff.ps1              |  10 +-
+ tools/review/check-docs.ps1                 |   2 +
+ 13 files changed, 522 insertions(+), 23 deletions(-)
 ```
