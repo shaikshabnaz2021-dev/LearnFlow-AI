@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = Field(
         default="postgresql+asyncpg://postgres:postgres@localhost:5432/learnflow",
-        description="PostgreSQL async connection string"
+        description="PostgreSQL async connection string",
     )
     DATABASE_POOL_SIZE: int = 20
     DATABASE_MAX_OVERFLOW: int = 10
@@ -41,8 +41,7 @@ class Settings(BaseSettings):
 
     # Redis
     REDIS_URL: str = Field(
-        default="redis://localhost:6379/0",
-        description="Redis connection string"
+        default="redis://localhost:6379/0", description="Redis connection string"
     )
     REDIS_MAX_CONNECTIONS: int = 50
 
@@ -125,7 +124,9 @@ class Settings(BaseSettings):
     OTEL_SERVICE_NAME: str = "learnflow-api"
 
     # CORS
-    CORS_ORIGINS: list[str] = Field(default_factory=lambda: ["http://localhost:8501", "http://localhost:3000"])
+    CORS_ORIGINS: list[str] = Field(
+        default_factory=lambda: ["http://localhost:8501", "http://localhost:3000"]
+    )
 
     # Email (for notifications)
     SMTP_HOST: str | None = None

@@ -10,7 +10,9 @@ class ExtractTextInput(BaseModel):
     """Input for text extraction skill."""
 
     content: str = Field(..., min_length=1, description="Raw text or markdown content")
-    source_type: str = Field(default="text", pattern="^(text|markdown)$", description="Type of text content")
+    source_type: str = Field(
+        default="text", pattern="^(text|markdown)$", description="Type of text content"
+    )
     metadata: dict[str, Any] | None = Field(default_factory=dict, description="Additional metadata")
 
     model_config = ConfigDict(extra="forbid")

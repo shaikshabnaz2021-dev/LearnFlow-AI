@@ -30,7 +30,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Startup
     setup_logging()
     logger = get_logger("startup")
-    logger.info("Application starting", version=settings.APP_VERSION, environment=settings.ENVIRONMENT)
+    logger.info(
+        "Application starting", version=settings.APP_VERSION, environment=settings.ENVIRONMENT
+    )
 
     try:
         await init_db()
@@ -55,7 +57,9 @@ def create_app() -> FastAPI:
         description="LearnFlow AI - Your Personal AI Learning and Memory Companion",
         docs_url="/docs" if settings.ENVIRONMENT != "production" else None,
         redoc_url="/redoc" if settings.ENVIRONMENT != "production" else None,
-        openapi_url=f"{settings.API_PREFIX}/openapi.json" if settings.ENVIRONMENT != "production" else None,
+        openapi_url=f"{settings.API_PREFIX}/openapi.json"
+        if settings.ENVIRONMENT != "production"
+        else None,
         lifespan=lifespan,
     )
 
@@ -118,7 +122,9 @@ def create_app() -> FastAPI:
     @app.get("/metrics", tags=["Monitoring"])
     async def metrics() -> Response:
         # Placeholder for Prometheus metrics
-        return Response(content="# Metrics endpoint - implement with prometheus-client", media_type="text/plain")
+        return Response(
+            content="# Metrics endpoint - implement with prometheus-client", media_type="text/plain"
+        )
 
     # Include API routers
     app.include_router(auth.router, prefix=settings.API_PREFIX)
@@ -136,6 +142,7 @@ app = create_app()
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(
         "src.api.main:app",
         host=settings.API_HOST,

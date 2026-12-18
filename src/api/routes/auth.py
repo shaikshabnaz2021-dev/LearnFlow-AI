@@ -122,7 +122,9 @@ async def revoke_token(
     user_id: str = Depends(get_current_user_id_dependency),
 ) -> dict:
     """Revoke access or refresh token."""
-    logger.info("Token revocation requested", user_id=user_id, token_type=revoke_data.token_type_hint)
+    logger.info(
+        "Token revocation requested", user_id=user_id, token_type=revoke_data.token_type_hint
+    )
 
     cognito = get_cognito_auth()
     success = await cognito.revoke_token(
@@ -139,7 +141,12 @@ async def revoke_token(
     return {"message": "Token revoked successfully"}
 
 
-@router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, summary="User signup")
+@router.post(
+    "/signup",
+    response_model=TokenResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="User signup",
+)
 async def signup(
     request: Request,
     signup_data: UserSignupRequest,
@@ -251,7 +258,9 @@ async def update_profile(
     )
 
 
-@router.get("/me/subscription", response_model=SubscriptionResponse, summary="Get current subscription")
+@router.get(
+    "/me/subscription", response_model=SubscriptionResponse, summary="Get current subscription"
+)
 async def get_subscription(
     user_id: str = Depends(get_current_user_id_dependency),
 ) -> SubscriptionResponse:
@@ -265,7 +274,9 @@ async def get_subscription(
     )
 
 
-@router.post("/me/subscription", response_model=SubscriptionResponse, summary="Create/update subscription")
+@router.post(
+    "/me/subscription", response_model=SubscriptionResponse, summary="Create/update subscription"
+)
 async def create_subscription(
     request: Request,
     subscription_data: SubscriptionCreateRequest,
@@ -311,7 +322,9 @@ async def get_usage(
     )
 
 
-@router.get("/me/limits", response_model=PlanLimitResponse, summary="Get plan limits and current usage")
+@router.get(
+    "/me/limits", response_model=PlanLimitResponse, summary="Get plan limits and current usage"
+)
 async def get_limits(
     user_id: str = Depends(get_current_user_id_dependency),
 ) -> PlanLimitResponse:
@@ -343,6 +356,4 @@ async def delete_account(
 @router.get("/logout", summary="Logout (client-side token removal)")
 async def logout() -> dict:
     """Logout endpoint - client should remove tokens."""
-    return {
-        "message": "Logged out successfully. Please remove tokens from client storage."
-    }
+    return {"message": "Logged out successfully. Please remove tokens from client storage."}

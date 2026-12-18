@@ -32,7 +32,7 @@ class RateLimitConfig:
                 "integrations": 10,
                 "webhooks": 100,
                 "admin": 0,
-            }
+            },
         },
         "pro": {
             "requests_per_minute": 200,
@@ -48,16 +48,10 @@ class RateLimitConfig:
                 "integrations": 30,
                 "webhooks": 200,
                 "admin": 0,
-            }
+            },
         },
-        "admin": {
-            "requests_per_minute": 1000,
-            "endpoint_limits": {}
-        },
-        "anonymous": {
-            "requests_per_minute": 20,
-            "endpoint_limits": {"auth": 10}
-        }
+        "admin": {"requests_per_minute": 1000, "endpoint_limits": {}},
+        "anonymous": {"requests_per_minute": 20, "endpoint_limits": {"auth": 10}},
     }
 
 
@@ -68,7 +62,7 @@ class RateLimitResult:
         limit: int,
         remaining: int,
         reset_at: int,
-        retry_after: int | None = None
+        retry_after: int | None = None,
     ):
         self.allowed = allowed
         self.limit = limit
@@ -169,9 +163,13 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 group_count = results[2]
             except Exception:
                 # Fallback to local cache
-                return await self._check_local_cache(user_id, tier, endpoint_group, global_limit, group_limit)
+                return await self._check_local_cache(
+                    user_id, tier, endpoint_group, global_limit, group_limit
+                )
         else:
-            return await self._check_local_cache(user_id, tier, endpoint_group, global_limit, group_limit)
+            return await self._check_local_cache(
+                user_id, tier, endpoint_group, global_limit, group_limit
+            )
 
         allowed = global_count <= global_limit and group_count <= group_limit
         remaining_global = max(0, global_limit - global_count)
@@ -183,7 +181,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             limit=min(global_limit, group_limit),
             remaining=min(remaining_global, remaining_group),
             reset_at=reset_at,
-            retry_after=reset_at - now if not allowed else None
+            retry_after=reset_at - now if not allowed else None,
         )
 
     async def _check_local_cache(
@@ -215,7 +213,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 limit=result.limit,
                 remaining=0,
                 reset_at=result.reset_at,
-                retry_after=result.reset_at - int(time.time())
+                retry_after=result.reset_at - int(time.time()),
             )
 
         result.remaining -= 1
@@ -242,14 +240,14 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 "status": 429,
                 "detail": f"Rate limit exceeded. Try again in {result.retry_after} seconds.",
                 "error_code": "RATE_LIMIT_EXCEEDED",
-                "retry_after": result.retry_after
+                "retry_after": result.retry_after,
             },
             headers={
                 "X-RateLimit-Limit": str(result.limit),
                 "X-RateLimit-Remaining": "0",
                 "X-RateLimit-Reset": str(result.reset_at),
-                "Retry-After": str(result.retry_after)
-            }
+                "Retry-After": str(result.retry_after),
+            },
         )
 
 
@@ -279,7 +277,7 @@ class ApplicationRateLimiter:
                 "mindmap_generation": 100,
                 "infographic_generation": 100,
                 "exercise_generation": 100,
-            }
+            },
         }
 
         tier_limits = limits.get(user_tier, limits["free"])

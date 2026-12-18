@@ -36,11 +36,7 @@ class SourceRepository(PaginatedRepository[Source]):
 
     async def get_by_id_with_chunks(self, source_id: UUID, user_id: UUID) -> Source | None:
         """Get source with chunks loaded."""
-        stmt = (
-            select(Source)
-            .where(Source.id == source_id)
-            .options(selectinload(Source.chunks))
-        )
+        stmt = select(Source).where(Source.id == source_id).options(selectinload(Source.chunks))
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -71,9 +67,7 @@ class SourceRepository(PaginatedRepository[Source]):
         if has_more and items:
             last_item = items[-1]
             cursor_data = {"values": [str(last_item.chunk_index)], "direction": "next"}
-            next_cursor = base64.urlsafe_b64encode(
-                json.dumps(cursor_data).encode()
-            ).decode()
+            next_cursor = base64.urlsafe_b64encode(json.dumps(cursor_data).encode()).decode()
 
         pagination: dict[str, Any] = {
             "next_cursor": next_cursor,
@@ -133,10 +127,6 @@ class SourceRepository(PaginatedRepository[Source]):
         limit: int = 100,
     ) -> list[Any]:
         """List sources by user and status."""
-        stmt = (
-            select(Source)
-            .where(Source.user_id == user_id, Source.status == status)
-            .limit(limit)
-        )
+        stmt = select(Source).where(Source.user_id == user_id, Source.status == status).limit(limit)
         result = await self.session.execute(stmt)
         return list(result.scalars().all())

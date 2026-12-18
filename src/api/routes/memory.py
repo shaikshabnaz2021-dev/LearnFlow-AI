@@ -162,7 +162,9 @@ async def review_memory_card(
     current_user_id: str = Depends(get_current_user_id),
 ) -> CardReviewResponse:
     """Submit a card review with FSRS grading."""
-    logger.info("Card review submitted", user_id=current_user_id, card_id=card_id, rating=review_data.rating)
+    logger.info(
+        "Card review submitted", user_id=current_user_id, card_id=card_id, rating=review_data.rating
+    )
 
     # Validate rating
     if review_data.rating not in [1, 2, 3, 4]:

@@ -18,7 +18,6 @@ class PDFExtractionError(SkillExecutionError):
     """PDF extraction specific error."""
 
 
-
 class PDFExtractor:
     """PDF text extraction with page-level chunking."""
 
@@ -62,7 +61,9 @@ class PDFExtractor:
                 chunks=chunks,
                 total_pages=total_pages,
                 total_chunks=total_chunks,
-                extraction_method="pdfplumber" if chunks and chunks[0].metadata.get("extractor") == "pdfplumber" else "pypdf",
+                extraction_method="pdfplumber"
+                if chunks and chunks[0].metadata.get("extractor") == "pdfplumber"
+                else "pypdf",
             )
 
         except Exception as e:
@@ -119,13 +120,15 @@ class PDFExtractor:
                     )
 
                     for chunk_text in page_chunks:
-                        chunks.append({
-                            "chunk_index": chunk_index,
-                            "content": chunk_text,
-                            "token_count": self._estimate_tokens(chunk_text),
-                            "page_number": page_num + 1,
-                            "metadata": {"extractor": "pdfplumber"},
-                        })
+                        chunks.append(
+                            {
+                                "chunk_index": chunk_index,
+                                "content": chunk_text,
+                                "token_count": self._estimate_tokens(chunk_text),
+                                "page_number": page_num + 1,
+                                "metadata": {"extractor": "pdfplumber"},
+                            }
+                        )
                         chunk_index += 1
 
         except Exception as e:
@@ -155,13 +158,15 @@ class PDFExtractor:
                 page_chunks = self._chunk_text(text=text, page_number=page_num + 1)
 
                 for chunk_text in page_chunks:
-                    chunks.append({
-                        "chunk_index": chunk_index,
-                        "content": chunk_text,
-                        "token_count": self._estimate_tokens(chunk_text),
-                        "page_number": page_num + 1,
-                        "metadata": {"extractor": "pypdf"},
-                    })
+                    chunks.append(
+                        {
+                            "chunk_index": chunk_index,
+                            "content": chunk_text,
+                            "token_count": self._estimate_tokens(chunk_text),
+                            "page_number": page_num + 1,
+                            "metadata": {"extractor": "pypdf"},
+                        }
+                    )
                     chunk_index += 1
 
         except Exception as e:

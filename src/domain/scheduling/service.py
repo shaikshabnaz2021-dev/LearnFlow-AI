@@ -112,7 +112,6 @@ class SchedulingError(Exception):
     """Scheduling error."""
 
 
-
 class StudyCoachScheduler:
     """Deterministic study timetable generator.
     Generates conflict-free schedules respecting user constraints.
@@ -129,7 +128,11 @@ class StudyCoachScheduler:
         due_reviews: list[dict] | None = None,
     ) -> PlanGenerationResult:
         """Generate a study plan from concepts and user constraints."""
-        self.logger.info("Generating study plan", concepts=len(concepts), budget=config.weekly_time_budget_minutes)
+        self.logger.info(
+            "Generating study plan",
+            concepts=len(concepts),
+            budget=config.weekly_time_budget_minutes,
+        )
 
         # Validate config
         self._validate_config(config)
@@ -142,7 +145,11 @@ class StudyCoachScheduler:
         reviews_time = len(due_reviews) * config.session_duration_minutes if due_reviews else 0
         total_needed = concepts_time + reviews_time
 
-        available_minutes = sum(slot.duration_minutes() for day_slots in available_slots.values() for slot in available_slots[day_slots])
+        available_minutes = sum(
+            slot.duration_minutes()
+            for day_slots in available_slots.values()
+            for slot in available_slots[day_slots]
+        )
 
         if total_needed > available_minutes:
             raise SchedulingError(
@@ -187,7 +194,10 @@ class StudyCoachScheduler:
         return PlanGenerationResult(
             items=sorted(all_items, key=lambda x: x.scheduled_start),
             total_sessions=len(all_items),
-            total_minutes=sum((item.scheduled_end - item.scheduled_start).total_seconds() / 60 for item in all_items),
+            total_minutes=sum(
+                (item.scheduled_end - item.scheduled_start).total_seconds() / 60
+                for item in all_items
+            ),
             conflicts=conflicts,
             warnings=warnings,
         )
@@ -225,23 +235,27 @@ class StudyCoachScheduler:
             )
             if scheduled:
                 start, end = scheduled
-                items.append(ScheduledItem(
-                    id=review.get("card_id"),
-                    item_type=ItemType.REVIEW,
-                    title=f"Review: {review.get('concept_name', 'Concept')}",
-                    concept_id=review.get("concept_id"),
-                    source_id=review.get("source_id"),
-                    scheduled_start=start,
-                    scheduled_end=end,
-                    priority=1,
-                    status=ItemStatus.PLANNED,
-                    concept_name=review.get("concept_name"),
-                ))
-                occupied.append(TimeSlot(
-                    day_of_week=start.weekday(),
-                    start_time=start.time(),
-                    end_time=end.time(),
-                ))
+                items.append(
+                    ScheduledItem(
+                        id=review.get("card_id"),
+                        item_type=ItemType.REVIEW,
+                        title=f"Review: {review.get('concept_name', 'Concept')}",
+                        concept_id=review.get("concept_id"),
+                        source_id=review.get("source_id"),
+                        scheduled_start=start,
+                        scheduled_end=end,
+                        priority=1,
+                        status=ItemStatus.PLANNED,
+                        concept_name=review.get("concept_name"),
+                    )
+                )
+                occupied.append(
+                    TimeSlot(
+                        day_of_week=start.weekday(),
+                        start_time=start.time(),
+                        end_time=end.time(),
+                    )
+                )
             else:
                 self.logger.warning("Could not schedule review", review=review)
 
@@ -270,23 +284,27 @@ class StudyCoachScheduler:
             )
             if scheduled:
                 start, end = scheduled
-                items.append(ScheduledItem(
-                    id=concept.get("id"),
-                    item_type=ItemType.STUDY,
-                    title=f"Study: {concept.get('name', 'Concept')}",
-                    concept_id=concept.get("id"),
-                    source_id=concept.get("source_id"),
-                    scheduled_start=start,
-                    scheduled_end=end,
-                    priority=2,
-                    status=ItemStatus.PLANNED,
-                    concept_name=concept.get("name"),
-                ))
-                occupied.append(TimeSlot(
-                    day_of_week=start.weekday(),
-                    start_time=start.time(),
-                    end_time=end.time(),
-                ))
+                items.append(
+                    ScheduledItem(
+                        id=concept.get("id"),
+                        item_type=ItemType.STUDY,
+                        title=f"Study: {concept.get('name', 'Concept')}",
+                        concept_id=concept.get("id"),
+                        source_id=concept.get("source_id"),
+                        scheduled_start=start,
+                        scheduled_end=end,
+                        priority=2,
+                        status=ItemStatus.PLANNED,
+                        concept_name=concept.get("name"),
+                    )
+                )
+                occupied.append(
+                    TimeSlot(
+                        day_of_week=start.weekday(),
+                        start_time=start.time(),
+                        end_time=end.time(),
+                    )
+                )
             else:
                 self.logger.warning("Could not schedule concept", concept=concept.get("name"))
 
@@ -350,11 +368,13 @@ class StudyCoachScheduler:
         """Get occupied time slots from existing items."""
         occupied = []
         for item in existing_items:
-            occupied.append(TimeSlot(
-                day_of_week=item.scheduled_start.weekday(),
-                start_time=item.scheduled_start.time(),
-                end_time=item.scheduled_end.time(),
-            ))
+            occupied.append(
+                TimeSlot(
+                    day_of_week=item.scheduled_start.weekday(),
+                    start_time=item.scheduled_start.time(),
+                    end_time=item.scheduled_end.time(),
+                )
+            )
         return occupied
 
     def _detect_conflicts(self, items: list[ScheduledItem]) -> list[str]:
@@ -368,7 +388,7 @@ class StudyCoachScheduler:
 
         for day, items_on_day in by_day.items():
             for i, item1 in enumerate(items_on_day):
-                for item2 in items_on_day[i+1:]:
+                for item2 in items_on_day[i + 1 :]:
                     if self._items_overlap(item1, item2):
                         conflicts.append(
                             f"Conflict on day {day}: '{item1.title}' ({item1.scheduled_start.time()}-{item1.scheduled_end.time()}) "
@@ -378,7 +398,10 @@ class StudyCoachScheduler:
         return conflicts
 
     def _items_overlap(self, item1: ScheduledItem, item2: ScheduledItem) -> bool:
-        return not (item1.scheduled_end <= item2.scheduled_start or item2.scheduled_end <= item1.scheduled_start)
+        return not (
+            item1.scheduled_end <= item2.scheduled_start
+            or item2.scheduled_end <= item1.scheduled_start
+        )
 
 
 class RescheduleService:

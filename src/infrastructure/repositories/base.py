@@ -181,7 +181,9 @@ class PaginatedRepository(BaseRepository[T], ABC):
         except Exception:
             raise ValueError("Invalid cursor format")
 
-    def _apply_cursor_filter(self, stmt, sort_field: str, direction: str, cursor_values: list[str]) -> Any:
+    def _apply_cursor_filter(
+        self, stmt, sort_field: str, direction: str, cursor_values: list[str]
+    ) -> Any:
         """Apply cursor-based filter to query."""
         if len(cursor_values) < 2:
             return stmt
@@ -195,14 +197,14 @@ class PaginatedRepository(BaseRepository[T], ABC):
         if direction == "desc":
             # (sort_field, id) < (cursor_sort, cursor_id)
             stmt = stmt.where(
-                (sort_column < sort_value) |
-                ((sort_column == sort_value) & (id_column < tiebreaker))
+                (sort_column < sort_value)
+                | ((sort_column == sort_value) & (id_column < tiebreaker))
             )
         else:
             # (sort_field, id) > (cursor_sort, cursor_id)
             stmt = stmt.where(
-                (sort_column > sort_value) |
-                ((sort_column == sort_value) & (id_column > tiebreaker))
+                (sort_column > sort_value)
+                | ((sort_column == sort_value) & (id_column > tiebreaker))
             )
 
         return stmt

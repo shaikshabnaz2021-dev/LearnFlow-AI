@@ -12,7 +12,6 @@ class ChunkingError(SkillExecutionError):
     """Text chunking specific error."""
 
 
-
 class TextChunker:
     """Text chunking with configurable token targets and overlap."""
 
@@ -78,12 +77,14 @@ class TextChunker:
                 chunk_text = " ".join(chunk_words)
                 chunk_tokens = self._estimate_tokens(chunk_text)
 
-                chunks.append({
-                    "chunk_index": chunk_index,
-                    "content": chunk_text,
-                    "token_count": chunk_tokens,
-                    "metadata": {"extractor": "word-based-overlap"},
-                })
+                chunks.append(
+                    {
+                        "chunk_index": chunk_index,
+                        "content": chunk_text,
+                        "token_count": chunk_tokens,
+                        "metadata": {"extractor": "word-based-overlap"},
+                    }
+                )
                 chunk_index += 1
 
                 # Move start with overlap
@@ -133,9 +134,9 @@ if __name__ == "__main__":
 
     async def test():
         test_text = (
-            "This is a test document. " * 50 +  # ~500 words
-            "\n\nSecond paragraph with different content. " * 30 +
-            "\n\nThird section with more text. " * 40
+            "This is a test document. " * 50  # ~500 words
+            + "\n\nSecond paragraph with different content. " * 30
+            + "\n\nThird section with more text. " * 40
         )
 
         test_input = {
@@ -150,6 +151,8 @@ if __name__ == "__main__":
         print(f"Total tokens: {result['total_tokens']}")
         print(f"Avg chunk tokens: {result['average_chunk_tokens']}")
         for chunk in result["chunks"][:3]:
-            print(f"  Chunk {chunk['chunk_index']}: {chunk['token_count']} tokens - {chunk['content'][:50]}...")
+            print(
+                f"  Chunk {chunk['chunk_index']}: {chunk['token_count']} tokens - {chunk['content'][:50]}..."
+            )
 
     asyncio.run(test())

@@ -117,7 +117,9 @@ class PlanItemUpdate(BaseModel):
     scheduled_start: datetime | None = None
     scheduled_end: datetime | None = None
     priority: int | None = Field(None, ge=1, le=5)
-    status: str | None = Field(None, pattern="^(planned|in_progress|completed|skipped|rescheduled)$")
+    status: str | None = Field(
+        None, pattern="^(planned|in_progress|completed|skipped|rescheduled)$"
+    )
 
 
 class PlanItemResponse(BaseModel):

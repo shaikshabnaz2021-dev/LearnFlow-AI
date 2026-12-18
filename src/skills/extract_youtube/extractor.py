@@ -18,7 +18,6 @@ class YouTubeExtractionError(SkillExecutionError):
     """YouTube extraction specific error."""
 
 
-
 class YouTubeExtractor:
     """YouTube transcript and metadata extraction."""
 
@@ -165,11 +164,13 @@ class YouTubeExtractor:
             # Convert to our format
             chunks = []
             for item in transcript_data:
-                chunks.append({
-                    "text": item["text"],
-                    "start": item["start"],
-                    "duration": item["duration"],
-                })
+                chunks.append(
+                    {
+                        "text": item["text"],
+                        "start": item["start"],
+                        "duration": item["duration"],
+                    }
+                )
 
             return {
                 "chunks": chunks,
@@ -182,7 +183,9 @@ class YouTubeExtractor:
         except VideoUnavailable:
             raise YouTubeExtractionError(f"Video unavailable: {video_id}")
         except NoTranscriptFound:
-            raise YouTubeExtractionError(f"No transcript found for video {video_id} in languages {languages}")
+            raise YouTubeExtractionError(
+                f"No transcript found for video {video_id} in languages {languages}"
+            )
         except Exception as e:
             logger.error("Transcript extraction failed", error=str(e))
             raise YouTubeExtractionError(f"Transcript extraction failed: {e!s}")
@@ -204,7 +207,9 @@ class YouTubeExtractor:
 
         try:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
+                info = ydl.extract_info(
+                    f"https://www.youtube.com/watch?v={video_id}", download=False
+                )
 
                 return {
                     "title": info.get("title", ""),
@@ -248,11 +253,13 @@ class YouTubeExtractor:
 
             for i, word in enumerate(chunk_words):
                 word_start = chunk_start + (i * word_duration)
-                word_timestamps.append({
-                    "word": word,
-                    "start": word_start,
-                    "end": word_start + word_duration,
-                })
+                word_timestamps.append(
+                    {
+                        "word": word,
+                        "start": word_start,
+                        "end": word_start + word_duration,
+                    }
+                )
 
         # Now chunk by words
         total_words = len(word_timestamps)
@@ -269,14 +276,16 @@ class YouTubeExtractor:
             chunk_start_time = chunk_words[0]["start"]
             chunk_end_time = chunk_words[-1]["end"]
 
-            chunks.append({
-                "chunk_index": len(chunks),
-                "content": " ".join([w["word"] for w in chunk_words]),
-                "token_count": int(len(chunk_words) * 1.3),
-                "start_seconds": round(chunk_start_time, 2),
-                "end_seconds": round(chunk_end_time, 2),
-                "metadata": {"extractor": "youtube-transcript-api"},
-            })
+            chunks.append(
+                {
+                    "chunk_index": len(chunks),
+                    "content": " ".join([w["word"] for w in chunk_words]),
+                    "token_count": int(len(chunk_words) * 1.3),
+                    "start_seconds": round(chunk_start_time, 2),
+                    "end_seconds": round(chunk_end_time, 2),
+                    "metadata": {"extractor": "youtube-transcript-api"},
+                }
+            )
 
             # Move with overlap
             start_idx = end_idx - int(len(chunk_words) * 0.15)
@@ -314,7 +323,9 @@ if __name__ == "__main__":
             print(f"Duration: {result['duration_seconds']}s")
             print(f"Chunks: {len(result['chunks'])}")
             for chunk in result["chunks"][:3]:
-                print(f"  Chunk {chunk['chunk_index']}: {chunk['content'][:50]}... ({chunk['start_seconds']}s-{chunk['end_seconds']}s)")
+                print(
+                    f"  Chunk {chunk['chunk_index']}: {chunk['content'][:50]}... ({chunk['start_seconds']}s-{chunk['end_seconds']}s)"
+                )
         except Exception as e:
             print(f"Error: {e}")
 

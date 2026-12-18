@@ -20,6 +20,7 @@ class JobRepository(PaginatedRepository[Job]):
     @property
     def model(self):
         from src.infrastructure.database.models import Job
+
         return Job
 
     @property
@@ -29,6 +30,7 @@ class JobRepository(PaginatedRepository[Job]):
     async def get_by_id(self, job_id: UUID, user_id: UUID) -> Job | None:
         """Get job by ID (RLS enforced)."""
         from src.infrastructure.database.models import Job
+
         stmt = select(Job).where(Job.id == job_id)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
@@ -42,6 +44,7 @@ class JobRepository(PaginatedRepository[Job]):
     async def get_latest_for_source(self, source_id: UUID) -> Job | None:
         """Get latest job for a source."""
         from src.infrastructure.database.models import Job
+
         stmt = (
             select(Job)
             .where(Job.payload.contains({"source_id": str(source_id)}))
@@ -97,12 +100,7 @@ class JobRepository(PaginatedRepository[Job]):
         if error_message:
             values["error_message"] = error_message
 
-        stmt = (
-            update(Job)
-            .where(Job.id == job_id)
-            .values(**values)
-            .returning(Job)
-        )
+        stmt = update(Job).where(Job.id == job_id).values(**values).returning(Job)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -141,6 +139,7 @@ class JobRepository(PaginatedRepository[Job]):
     ) -> None:
         """Create outbox event for reliable publishing."""
         from src.infrastructure.database.models import OutboxEvent
+
         event = OutboxEvent(
             job_id=job_id,
             event_type=event_type,
@@ -151,6 +150,7 @@ class JobRepository(PaginatedRepository[Job]):
     async def get_unsent_outbox_events(self, limit: int = 100) -> list[Any]:
         """Get unsent outbox events for relay."""
         from src.infrastructure.database.models import OutboxEvent
+
         stmt = (
             select(OutboxEvent)
             .where(not OutboxEvent.sent)

@@ -47,11 +47,10 @@ class TestSourceRepositoryCrossTenant:
         assert result is False  # RLS prevents delete
 
     @pytest.mark.cross_tenant
-    async def test_create_sets_correct_user_id(
-        self, source_repo, test_user_id
-    ):
+    async def test_create_sets_correct_user_id(self, source_repo, test_user_id):
         """Created source should have correct user_id."""
         from src.infrastructure.database.models import Source
+
         source = Source(
             user_id=test_user_id,
             type="text",

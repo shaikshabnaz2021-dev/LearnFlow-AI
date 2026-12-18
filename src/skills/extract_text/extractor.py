@@ -14,7 +14,6 @@ class TextExtractionError(SkillExecutionError):
     """Text extraction specific error."""
 
 
-
 class TextExtractor:
     """Text/markdown extraction and cleaning."""
 
@@ -48,12 +47,14 @@ class TextExtractor:
             # Create chunk objects
             chunks = []
             for i, chunk_text in enumerate(chunks):
-                chunks.append({
-                    "chunk_index": i,
-                    "content": chunk_text,
-                    "token_count": self._estimate_tokens(chunk_text),
-                    "metadata": {"source_type": input_model.source_type},
-                })
+                chunks.append(
+                    {
+                        "chunk_index": i,
+                        "content": chunk_text,
+                        "token_count": self._estimate_tokens(chunk_text),
+                        "metadata": {"source_type": input_model.source_type},
+                    }
+                )
 
             logger.info("Text extraction completed", total_chunks=len(chunks))
 
@@ -117,7 +118,9 @@ class TextExtractor:
         ops.append("normalized_lists")
 
         # Remove excessive blank lines in code blocks
-        text = re.sub(r"(```[^`]*```)", lambda m: m.group(1).replace("\n\n", "\n"), text, flags=re.DOTALL)
+        text = re.sub(
+            r"(```[^`]*```)", lambda m: m.group(1).replace("\n\n", "\n"), text, flags=re.DOTALL
+        )
         ops.append("cleaned_code_blocks")
 
         return text, ops

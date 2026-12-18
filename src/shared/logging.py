@@ -113,10 +113,12 @@ def setup_logging() -> None:
     root_logger.handlers = []
 
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(jsonlogger.JsonFormatter(
-        fmt="%(timestamp)s %(level)s %(name)s %(message)s",
-        rename_fields={"levelname": "level", "name": "logger"},
-    ))
+    handler.setFormatter(
+        jsonlogger.JsonFormatter(
+            fmt="%(timestamp)s %(level)s %(name)s %(message)s",
+            rename_fields={"levelname": "level", "name": "logger"},
+        )
+    )
     root_logger.addHandler(handler)
     root_logger.setLevel(getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO))
 
@@ -189,6 +191,7 @@ class LoggingMiddleware:
 
 def log_function_call(logger: structlog.BoundLogger) -> Any:
     """Decorator to log function entry/exit with timing."""
+
     def decorator(func: Any) -> Any:
         @functools.wraps(func)
         async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
@@ -197,10 +200,19 @@ def log_function_call(logger: structlog.BoundLogger) -> Any:
             try:
                 result = await func(*args, **kwargs)
                 elapsed = time.perf_counter() - start
-                logger.debug("Function completed", function=func.__name__, elapsed_ms=round(elapsed * 1000, 2))
+                logger.debug(
+                    "Function completed",
+                    function=func.__name__,
+                    elapsed_ms=round(elapsed * 1000, 2),
+                )
             except Exception as e:
                 elapsed = time.perf_counter() - start
-                logger.exception("Function failed", function=func.__name__, elapsed_ms=round(elapsed * 1000, 2), error=str(e))
+                logger.exception(
+                    "Function failed",
+                    function=func.__name__,
+                    elapsed_ms=round(elapsed * 1000, 2),
+                    error=str(e),
+                )
                 raise
             else:
                 return result
@@ -212,10 +224,19 @@ def log_function_call(logger: structlog.BoundLogger) -> Any:
             try:
                 result = func(*args, **kwargs)
                 elapsed = time.perf_counter() - start
-                logger.debug("Function completed", function=func.__name__, elapsed_ms=round(elapsed * 1000, 2))
+                logger.debug(
+                    "Function completed",
+                    function=func.__name__,
+                    elapsed_ms=round(elapsed * 1000, 2),
+                )
             except Exception as e:
                 elapsed = time.perf_counter() - start
-                logger.exception("Function failed", function=func.__name__, elapsed_ms=round(elapsed * 1000, 2), error=str(e))
+                logger.exception(
+                    "Function failed",
+                    function=func.__name__,
+                    elapsed_ms=round(elapsed * 1000, 2),
+                    error=str(e),
+                )
                 raise
             else:
                 return result

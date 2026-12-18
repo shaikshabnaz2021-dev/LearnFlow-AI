@@ -59,10 +59,7 @@ async def db_session(test_engine) -> AsyncGenerator[AsyncSession, None]:
     async with async_session_maker() as session:
         # Set tenant context for RLS testing
         test_user_id = uuid.uuid4()
-        await session.execute(
-            text("SELECT set_tenant_context(:uid)"),
-            {"uid": test_user_id}
-        )
+        await session.execute(text("SELECT set_tenant_context(:uid)"), {"uid": test_user_id})
         yield session
         await session.rollback()
 
@@ -122,6 +119,7 @@ async def another_user(db_session: AsyncSession, another_user_id: uuid.UUID) -> 
 @pytest.fixture
 async def source_factory(db_session: AsyncSession, test_user_id: uuid.UUID):
     """Factory for creating test sources."""
+
     async def _create_source(
         source_type: str = "text",
         title: str = "Test Source",
@@ -140,6 +138,7 @@ async def source_factory(db_session: AsyncSession, test_user_id: uuid.UUID):
         db_session.add(source)
         await db_session.flush()
         return source
+
     return _create_source
 
 
@@ -326,6 +325,7 @@ def api_client():
     from fastapi.testclient import TestClient
 
     from src.api.main import app
+
     return TestClient(app)
 
 

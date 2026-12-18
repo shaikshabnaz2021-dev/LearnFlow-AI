@@ -11,8 +11,12 @@ class ExtractYouTubeInput(BaseModel):
 
     url: HttpUrl = Field(..., description="YouTube video URL")
     prefer_captions: bool = Field(True, description="Prefer official captions")
-    languages: list[str] = Field(default=["en", "en-US", "en-GB"], description="Preferred caption languages")
-    fallback_to_audio: bool = Field(False, description="If no captions, download audio for transcription")
+    languages: list[str] = Field(
+        default=["en", "en-US", "en-GB"], description="Preferred caption languages"
+    )
+    fallback_to_audio: bool = Field(
+        False, description="If no captions, download audio for transcription"
+    )
 
     model_config = ConfigDict(extra="forbid")
 

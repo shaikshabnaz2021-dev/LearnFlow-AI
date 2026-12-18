@@ -35,10 +35,7 @@ class TenantContextMiddleware(BaseHTTPMiddleware):
         try:
             async with get_db_session() as session:
                 # Set the tenant context
-                await session.execute(
-                    text("SELECT set_tenant_context(:uid)"),
-                    {"uid": user_id}
-                )
+                await session.execute(text("SELECT set_tenant_context(:uid)"), {"uid": user_id})
                 # Store session in request state for use in route handlers
                 request.state.db_session = session
                 response = await call_next(request)
@@ -56,10 +53,7 @@ async def set_tenant_context_dependency(request: Request) -> None:
     user_id = getattr(request.state, "user_id", None)
     if user_id:
         async with get_db_session() as session:
-            await session.execute(
-                text("SELECT set_tenant_context(:uid)"),
-                {"uid": user_id}
-            )
+            await session.execute(text("SELECT set_tenant_context(:uid)"), {"uid": user_id})
             request.state.db_session = session
             try:
                 yield

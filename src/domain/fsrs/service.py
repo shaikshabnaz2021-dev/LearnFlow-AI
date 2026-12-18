@@ -18,23 +18,23 @@ class FSRSParameters:
     w: tuple[float, ...] = (
         0.40255,  # w[0] - initial stability
         1.18385,  # w[1] - initial difficulty
-        3.173,    # w[2] - learning stability multiplier
-        15.69105, # w[3] - learning difficulty multiplier
-        7.1949,   # w[4] - review stability multiplier
-        0.5345,   # w[5] - review difficulty multiplier
-        1.4835,   # w[6] - lapse stability multiplier
-        0.0234,   # w[7] - lapse difficulty multiplier
-        1.549,    # w[8] - review stability exponent
-        0.1192,   # w[9] - review difficulty exponent
-        1.0194,   # w[10] - initial stability multiplier
-        1.8491,   # w[11] - initial difficulty multiplier
-        0.11,     # w[12] - learning stability exponent
+        3.173,  # w[2] - learning stability multiplier
+        15.69105,  # w[3] - learning difficulty multiplier
+        7.1949,  # w[4] - review stability multiplier
+        0.5345,  # w[5] - review difficulty multiplier
+        1.4835,  # w[6] - lapse stability multiplier
+        0.0234,  # w[7] - lapse difficulty multiplier
+        1.549,  # w[8] - review stability exponent
+        0.1192,  # w[9] - review difficulty exponent
+        1.0194,  # w[10] - initial stability multiplier
+        1.8491,  # w[11] - initial difficulty multiplier
+        0.11,  # w[12] - learning stability exponent
         0.29605,  # w[13] - learning difficulty exponent
-        2.3695,   # w[14] - review stability exponent
-        0.2315,   # w[15] - review difficulty exponent
-        2.5898,   # w[16] - lapse stability exponent
-        0.5594,   # w[17] - lapse difficulty exponent
-        0.6621,   # w[18] - short-term stability multiplier
+        2.3695,  # w[14] - review stability exponent
+        0.2315,  # w[15] - review difficulty exponent
+        2.5898,  # w[16] - lapse stability exponent
+        0.5594,  # w[17] - lapse difficulty exponent
+        0.6621,  # w[18] - short-term stability multiplier
     )
 
 
@@ -44,7 +44,7 @@ class FSRSState:
 
     stability: float  # S - memory stability (days)
     difficulty: float  # D - memory difficulty (0-10)
-    due: datetime     # Next review due date
+    due: datetime  # Next review due date
     elapsed_days: int = 0  # Days since last review
     scheduled_days: int = 0  # Days until next review
     reps: int = 0
@@ -157,10 +157,17 @@ class FSRSService:
             return max(0, difficulty - self.w[15])
         return difficulty
 
-    def _review_stability(self, stability: float, difficulty: float, rating: int, retrievability: float) -> float:
+    def _review_stability(
+        self, stability: float, difficulty: float, rating: int, retrievability: float
+    ) -> float:
         """Calculate stability during review phase."""
         if rating == self.AGAIN:
-            return self.w[16] * stability ** self.w[17] * difficulty ** self.w[18] * retrievability ** self.w[19]
+            return (
+                self.w[16]
+                * stability ** self.w[17]
+                * difficulty ** self.w[18]
+                * retrievability ** self.w[19]
+            )
         if rating == self.HARD:
             return stability * (1 + self.w[20] * difficulty * retrievability)
         if rating == self.GOOD:
@@ -276,7 +283,9 @@ class FSRSService:
             lapses=state.lapses,
         )
 
-    def _review_review_card(self, state: FSRSState, rating: int, now: datetime, elapsed_days: int) -> FSRSReview:
+    def _review_review_card(
+        self, state: FSRSState, rating: int, now: datetime, elapsed_days: int
+    ) -> FSRSReview:
         """Review a card in review phase."""
         retrievability = self._calculate_retrievability(state.stability, elapsed_days)
 
@@ -288,7 +297,9 @@ class FSRSService:
             due = now
             lapses = state.lapses + 1
         elif rating in (self.HARD, self.GOOD) or rating == self.EASY:
-            stability = self._review_stability(state.stability, state.difficulty, rating, retrievability)
+            stability = self._review_stability(
+                state.stability, state.difficulty, rating, retrievability
+            )
             difficulty = self._review_difficulty(state.difficulty, rating)
             interval_days = self._next_interval(stability)
             next_state = self.REVIEW
@@ -307,7 +318,9 @@ class FSRSService:
             lapses=lapses,
         )
 
-    def _review_relearning_card(self, state: FSRSState, rating: int, now: datetime, elapsed_days: int) -> FSRSReview:
+    def _review_relearning_card(
+        self, state: FSRSState, rating: int, now: datetime, elapsed_days: int
+    ) -> FSRSReview:
         """Review a card in relearning phase."""
         self._calculate_retrievability(state.stability, elapsed_days)
 
@@ -398,22 +411,30 @@ if __name__ == "__main__":
         # Test 1: New card, rating Good
         state = FSRSState(stability=0, difficulty=0, due=now, state=0)
         review = fsrs.review_card(state, 3, now)
-        print(f"Test 1 - New card, Good: stability={review.stability:.4f}, diff={review.difficulty:.4f}, interval={review.interval_days}d, state={review.state}")
+        print(
+            f"Test 1 - New card, Good: stability={review.stability:.4f}, diff={review.difficulty:.4f}, interval={review.interval_days}d, state={review.state}"
+        )
 
         # Test 2: New card, rating Again
         state = FSRSState(stability=0, difficulty=0, due=now, state=0)
         review = fsrs.review_card(state, 1, now)
-        print(f"Test 2 - New card, Again: stability={review.stability:.4f}, diff={review.difficulty:.4f}, interval={review.interval_days}d, state={review.state}")
+        print(
+            f"Test 2 - New card, Again: stability={review.stability:.4f}, diff={review.difficulty:.4f}, interval={review.interval_days}d, state={review.state}"
+        )
 
         # Test 3: Learning card, Good -> Review
         state = FSRSState(stability=1.3, difficulty=4.2, due=now, state=1)
         review = fsrs.review_card(state, 3, now)
-        print(f"Test 3 - Learning->Review, Good: stability={review.stability:.4f}, diff={review.difficulty:.4f}, interval={review.interval_days}d, state={review.state}")
+        print(
+            f"Test 3 - Learning->Review, Good: stability={review.stability:.4f}, diff={review.difficulty:.4f}, interval={review.interval_days}d, state={review.state}"
+        )
 
         # Test 4: Review card, Again (lapse)
         state = FSRSState(stability=10.0, difficulty=5.0, due=now - timedelta(days=7), state=2)
         review = fsrs.review_card(state, 1, now)
-        print(f"Test 4 - Review Lapse: stability={review.stability:.4f}, diff={review.difficulty:.4f}, interval={review.interval_days}d, state={review.state}, lapses={review.lapses}")
+        print(
+            f"Test 4 - Review Lapse: stability={review.stability:.4f}, diff={review.difficulty:.4f}, interval={review.interval_days}d, state={review.state}, lapses={review.lapses}"
+        )
 
         # Test 5: Deterministic check
         state = FSRSState(stability=0, difficulty=0, due=now, state=0)

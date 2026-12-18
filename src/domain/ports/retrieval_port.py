@@ -202,11 +202,11 @@ class RRFusion:
         scores = defaultdict(float)
 
         # Vector results contribution
-        for rank, (chunk_id, _) in enumerate(vector_results[:self.k]):
+        for rank, (chunk_id, _) in enumerate(vector_results[: self.k]):
             scores[chunk_id] += 1.0 / (rank + 1 + self.k)
 
         # FTS results contribution
-        for rank, (chunk_id, _) in enumerate(fts_results[:self.k]):
+        for rank, (chunk_id, _) in enumerate(fts_results[: self.k]):
             scores[chunk_id] += 1.0 / (rank + 1 + self.k)
 
         # Sort by fused score
@@ -229,10 +229,10 @@ class RRFusion:
 
         scores = defaultdict(float)
 
-        for rank, (chunk_id, _score) in enumerate(vector_results[:self.k]):
+        for rank, (chunk_id, _score) in enumerate(vector_results[: self.k]):
             scores[chunk_id] += 1.0 / (rank + 1 + self.k)
 
-        for rank, (chunk_id, _score) in enumerate(fts_results[:self.k]):
+        for rank, (chunk_id, _score) in enumerate(fts_results[: self.k]):
             scores[chunk_id] += 1.0 / (rank + 1 + self.k)
 
         fused = sorted(scores.items(), key=lambda x: x[1], reverse=True)

@@ -42,9 +42,7 @@ class TestSourcesAPICrossTenant:
         assert True  # Placeholder for actual test
 
     @pytest.mark.cross_tenant
-    async def test_list_sources_only_returns_own(
-        self, client_a, client_b, cross_tenant_sources
-    ):
+    async def test_list_sources_only_returns_own(self, client_a, client_b, cross_tenant_sources):
         """User A lists sources - only sees own."""
         # response = await client_a.get("/api/v1/sources")
         # assert response.status_code == 200
@@ -53,9 +51,7 @@ class TestSourcesAPICrossTenant:
         assert True
 
     @pytest.mark.cross_tenant
-    async def test_create_source_sets_correct_user_id(
-        self, client_a, test_user_id
-    ):
+    async def test_create_source_sets_correct_user_id(self, client_a, test_user_id):
         """Created source has correct user_id."""
         # response = await client_a.post("/api/v1/sources", json={
         #     "type": "text",
@@ -67,9 +63,7 @@ class TestSourcesAPICrossTenant:
         assert True
 
     @pytest.mark.cross_tenant
-    async def test_update_source_cross_tenant_returns_404(
-        self, client_a, cross_tenant_sources
-    ):
+    async def test_update_source_cross_tenant_returns_404(self, client_a, cross_tenant_sources):
         """User A updates User B's source - returns 404."""
         cross_tenant_sources["user_b"][0]
         # response = await client_a.patch(f"/api/v1/sources/{source_b.id}", json={"title": "Hacked"})
@@ -77,9 +71,7 @@ class TestSourcesAPICrossTenant:
         assert True
 
     @pytest.mark.cross_tenant
-    async def test_delete_source_cross_tenant_returns_404(
-        self, client_a, cross_tenant_sources
-    ):
+    async def test_delete_source_cross_tenant_returns_404(self, client_a, cross_tenant_sources):
         """User A deletes User B's source - returns 404."""
         cross_tenant_sources["user_b"][0]
         # response = await client_a.delete(f"/api/v1/sources/{source_b.id}")

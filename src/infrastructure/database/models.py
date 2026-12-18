@@ -44,39 +44,85 @@ class User(Base):
     avatar_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     timezone: Mapped[str] = mapped_column(Text, nullable=False, server_default="UTC")
     locale: Mapped[str] = mapped_column(Text, nullable=False, server_default="en-IN")
-    weekly_time_budget_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="300")
-    learning_goals: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
-    interests: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
+    weekly_time_budget_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="300"
+    )
+    learning_goals: Mapped[dict] = mapped_column(
+        JSON, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    interests: Mapped[dict] = mapped_column(
+        JSON, nullable=False, server_default=text("'[]'::jsonb")
+    )
     preferred_depth: Mapped[str] = mapped_column(Text, nullable=False, server_default="standard")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
 
     # Relationships
-    subscriptions: Mapped[list["Subscription"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    usage_meters: Mapped[list["UsageMeter"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    sources: Mapped[list["Source"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    concepts: Mapped[list["Concept"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    subscriptions: Mapped[list["Subscription"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    usage_meters: Mapped[list["UsageMeter"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    sources: Mapped[list["Source"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    concepts: Mapped[list["Concept"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
     notes: Mapped[list["Note"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    memory_cards: Mapped[list["MemoryCard"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    review_logs: Mapped[list["ReviewLog"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    study_plans: Mapped[list["StudyPlan"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    plan_items: Mapped[list["PlanItem"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    focus_sessions: Mapped[list["FocusSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    application_exercises: Mapped[list["ApplicationExercise"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    exercise_attempts: Mapped[list["ExerciseAttempt"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    analytics_events: Mapped[list["AnalyticsEvent"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    concept_mastery_snapshots: Mapped[list["ConceptMasterySnapshot"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    memory_cards: Mapped[list["MemoryCard"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    review_logs: Mapped[list["ReviewLog"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    study_plans: Mapped[list["StudyPlan"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    plan_items: Mapped[list["PlanItem"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    focus_sessions: Mapped[list["FocusSession"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    application_exercises: Mapped[list["ApplicationExercise"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    exercise_attempts: Mapped[list["ExerciseAttempt"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    analytics_events: Mapped[list["AnalyticsEvent"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    concept_mastery_snapshots: Mapped[list["ConceptMasterySnapshot"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
     jobs: Mapped[list["Job"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    integration_tokens: Mapped[list["IntegrationToken"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    consent_records: Mapped[list["ConsentRecord"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    deletion_certificate: Mapped[Optional["DeletionCertificate"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    integration_tokens: Mapped[list["IntegrationToken"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    consent_records: Mapped[list["ConsentRecord"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    audit_logs: Mapped[list["AuditLog"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    deletion_certificate: Mapped[Optional["DeletionCertificate"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         Index("idx_users_created_at", "created_at"),
-        Index("idx_users_deleted_at", "deleted_at", postgresql_where=text("deleted_at IS NOT NULL")),
+        Index(
+            "idx_users_deleted_at", "deleted_at", postgresql_where=text("deleted_at IS NOT NULL")
+        ),
     )
 
 
@@ -102,10 +148,16 @@ class Subscription(Base):
     current_period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     current_period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    cancel_at_period_end: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="false"
+    )
     metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     user: Mapped["User"] = relationship(back_populates="subscriptions")
 
@@ -113,7 +165,9 @@ class Subscription(Base):
         Index("idx_subscriptions_user_id", "user_id"),
         Index("idx_subscriptions_provider_sub", "provider_subscription_id"),
         CheckConstraint("plan IN ('free', 'pro')", name="ck_subscriptions_plan"),
-        CheckConstraint("provider IN ('razorpay', 'stripe', 'manual')", name="ck_subscriptions_provider"),
+        CheckConstraint(
+            "provider IN ('razorpay', 'stripe', 'manual')", name="ck_subscriptions_provider"
+        ),
     )
 
 
@@ -132,8 +186,12 @@ class UsageMeter(Base):
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
-    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True).with_variant(None, "postgresql"), nullable=False)
-    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True).with_variant(None, "postgresql"), nullable=False)
+    period_start: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True).with_variant(None, "postgresql"), nullable=False
+    )
+    period_end: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True).with_variant(None, "postgresql"), nullable=False
+    )
     sources_imported: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     storage_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
     ai_note_generations: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
@@ -142,13 +200,19 @@ class UsageMeter(Base):
     memory_cards_created: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     active_recall_sessions: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     application_exercises: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     user: Mapped["User"] = relationship(back_populates="usage_meters")
 
     __table_args__ = (
-        UniqueConstraint("user_id", "period_start", "period_end", name="uk_usage_meters_user_period"),
+        UniqueConstraint(
+            "user_id", "period_start", "period_end", name="uk_usage_meters_user_period"
+        ),
         Index("idx_usage_meters_user_period", "user_id", "period_start"),
     )
 
@@ -181,22 +245,38 @@ class Source(Base):
     metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
     chunk_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     embedding_model_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="sources")
-    chunks: Mapped[list["SourceChunk"]] = relationship(back_populates="source", cascade="all, delete-orphan")
-    notes: Mapped[list["Note"]] = relationship(back_populates="source", cascade="all, delete-orphan")
-    concepts: Mapped[list["Concept"]] = relationship(back_populates="source", cascade="all, delete-orphan")
+    chunks: Mapped[list["SourceChunk"]] = relationship(
+        back_populates="source", cascade="all, delete-orphan"
+    )
+    notes: Mapped[list["Note"]] = relationship(
+        back_populates="source", cascade="all, delete-orphan"
+    )
+    concepts: Mapped[list["Concept"]] = relationship(
+        back_populates="source", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         Index("idx_sources_user_id", "user_id"),
         Index("idx_sources_user_status", "user_id", "status"),
         Index("idx_sources_user_created", "user_id", text("created_at DESC")),
         Index("idx_sources_user_type", "user_id", "type"),
-        CheckConstraint("type IN ('youtube', 'pdf', 'text', 'markdown', 'audio', 'video')", name="ck_sources_type"),
-        CheckConstraint("status IN ('queued', 'extracting', 'embedding', 'ready', 'failed')", name="ck_sources_status"),
+        CheckConstraint(
+            "type IN ('youtube', 'pdf', 'text', 'markdown', 'audio', 'video')",
+            name="ck_sources_type",
+        ),
+        CheckConstraint(
+            "status IN ('queued', 'extracting', 'embedding', 'ready', 'failed')",
+            name="ck_sources_status",
+        ),
     )
 
 
@@ -225,7 +305,9 @@ class SourceChunk(Base):
     token_count: Mapped[int] = mapped_column(Integer, nullable=False)
     embedding_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
     metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     source: Mapped["Source"] = relationship(back_populates="chunks")
     embedding: Mapped[Optional["Embedding"]] = relationship(back_populates="chunk")
@@ -258,13 +340,13 @@ class Embedding(Base):
     embedding: Mapped[list[float]] = mapped_column(nullable=False)  # pgvector type
     model_id: Mapped[str] = mapped_column(Text, nullable=False)
     dimension: Mapped[int] = mapped_column(Integer, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     chunk: Mapped["SourceChunk"] = relationship(back_populates="embedding")
 
-    __table_args__ = (
-        Index("idx_embeddings_model", "model_id"),
-    )
+    __table_args__ = (Index("idx_embeddings_model", "model_id"),)
 
 
 class EmbeddingVersion(Base):
@@ -280,13 +362,19 @@ class EmbeddingVersion(Base):
     model_id: Mapped[str] = mapped_column(Text, nullable=False)
     dimension: Mapped[int] = mapped_column(Integer, nullable=False)
     distance_metric: Mapped[str] = mapped_column(Text, nullable=False, server_default="cosine")
-    hnsw_params: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{\"m\": 16, \"ef_construction\": 64}'::jsonb"))
+    hnsw_params: Mapped[dict] = mapped_column(
+        JSON, nullable=False, server_default=text('\'{"m": 16, "ef_construction": 64}\'::jsonb')
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     __table_args__ = (
-        CheckConstraint("distance_metric IN ('cosine', 'l2', 'ip')", name="ck_embedding_versions_distance"),
+        CheckConstraint(
+            "distance_metric IN ('cosine', 'l2', 'ip')", name="ck_embedding_versions_distance"
+        ),
     )
 
 
@@ -314,24 +402,42 @@ class Concept(Base):
     definition: Mapped[str | None] = mapped_column(Text, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     aliases: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
-    relationships: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
-    mastery_score: Mapped[float] = mapped_column(Numeric(3, 2), nullable=False, server_default="0.0")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    relationships: Mapped[dict] = mapped_column(
+        JSON, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    mastery_score: Mapped[float] = mapped_column(
+        Numeric(3, 2), nullable=False, server_default="0.0"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     user: Mapped["User"] = relationship(back_populates="concepts")
     source: Mapped[Optional["Source"]] = relationship(back_populates="concepts")
-    source_links: Mapped[list["ConceptSourceLink"]] = relationship(back_populates="concept", cascade="all, delete-orphan")
-    memory_cards: Mapped[list["MemoryCard"]] = relationship(back_populates="concept", cascade="all, delete-orphan")
-    application_exercises: Mapped[list["ApplicationExercise"]] = relationship(back_populates="concept", cascade="all, delete-orphan")
-    mastery_snapshots: Mapped[list["ConceptMasterySnapshot"]] = relationship(back_populates="concept", cascade="all, delete-orphan")
+    source_links: Mapped[list["ConceptSourceLink"]] = relationship(
+        back_populates="concept", cascade="all, delete-orphan"
+    )
+    memory_cards: Mapped[list["MemoryCard"]] = relationship(
+        back_populates="concept", cascade="all, delete-orphan"
+    )
+    application_exercises: Mapped[list["ApplicationExercise"]] = relationship(
+        back_populates="concept", cascade="all, delete-orphan"
+    )
+    mastery_snapshots: Mapped[list["ConceptMasterySnapshot"]] = relationship(
+        back_populates="concept", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         Index("idx_concepts_user_id", "user_id"),
         Index("idx_concepts_user_mastery", "user_id", "mastery_score"),
         Index("idx_concepts_user_name", "user_id", "name"),
         Index("idx_concepts_source_id", "source_id"),
-        CheckConstraint("mastery_score >= 0.0 AND mastery_score <= 1.0", name="ck_concepts_mastery_score"),
+        CheckConstraint(
+            "mastery_score >= 0.0 AND mastery_score <= 1.0", name="ck_concepts_mastery_score"
+        ),
     )
 
 
@@ -388,13 +494,21 @@ class Note(Base):
         ForeignKey("notes.id", ondelete="SET NULL"),
         nullable=True,
     )
-    citations: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    citations: Mapped[dict] = mapped_column(
+        JSON, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     user: Mapped["User"] = relationship(back_populates="notes")
     source: Mapped["Source"] = relationship(back_populates="notes")
-    parent_note: Mapped[Optional["Note"]] = relationship(back_populates="child_notes", remote_side="Note.id")
+    parent_note: Mapped[Optional["Note"]] = relationship(
+        back_populates="child_notes", remote_side="Note.id"
+    )
     child_notes: Mapped[list["Note"]] = relationship(back_populates="parent_note")
 
     __table_args__ = (
@@ -437,30 +551,51 @@ class MemoryCard(Base):
     card_type: Mapped[str] = mapped_column(Text, nullable=False, server_default="basic")
     front_md: Mapped[str] = mapped_column(Text, nullable=False)
     back_md: Mapped[str] = mapped_column(Text, nullable=False)
-    extra_data: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    extra_data: Mapped[dict] = mapped_column(
+        JSON, nullable=False, server_default=text("'{}'::jsonb")
+    )
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="new")
     fsrs_stability: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
     fsrs_difficulty: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    fsrs_due: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    fsrs_last_review: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    fsrs_due: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    fsrs_last_review: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     fsrs_reps: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     fsrs_lapses: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     user: Mapped["User"] = relationship(back_populates="memory_cards")
     concept: Mapped[Optional["Concept"]] = relationship(back_populates="memory_cards")
-    reviews: Mapped[list["ReviewLog"]] = relationship(back_populates="card", cascade="all, delete-orphan")
+    reviews: Mapped[list["ReviewLog"]] = relationship(
+        back_populates="card", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         Index("idx_cards_user_id", "user_id"),
-        Index("idx_cards_user_due", "user_id", "fsrs_due", postgresql_where=text("status IN ('review', 'learning')")),
+        Index(
+            "idx_cards_user_due",
+            "user_id",
+            "fsrs_due",
+            postgresql_where=text("status IN ('review', 'learning')"),
+        ),
         Index("idx_cards_user_status", "user_id", "status"),
         Index("idx_cards_concept_id", "concept_id"),
         Index("idx_cards_source_id", "source_id"),
         CheckConstraint("card_type IN ('basic', 'cloze', 'reversed')", name="ck_cards_card_type"),
-        CheckConstraint("status IN ('new', 'learning', 'review', 'suspended', 'buried')", name="ck_cards_status"),
-        CheckConstraint("fsrs_difficulty >= 0 AND fsrs_difficulty <= 10", name="ck_cards_fsrs_difficulty"),
+        CheckConstraint(
+            "status IN ('new', 'learning', 'review', 'suspended', 'buried')", name="ck_cards_status"
+        ),
+        CheckConstraint(
+            "fsrs_difficulty >= 0 AND fsrs_difficulty <= 10", name="ck_cards_fsrs_difficulty"
+        ),
     )
 
 
@@ -486,7 +621,9 @@ class ReviewLog(Base):
     )
     rating: Mapped[int] = mapped_column(Integer, nullable=False)
     elapsed_ms: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    reviewed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     fsrs_stability_before: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     fsrs_difficulty_before: Mapped[int | None] = mapped_column(Integer, nullable=True)
     fsrs_stability_after: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
@@ -525,20 +662,32 @@ class StudyPlan(Base):
     goals: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
     start_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     end_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    weekly_availability: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
-    session_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="30")
+    weekly_availability: Mapped[dict] = mapped_column(
+        JSON, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    session_duration_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="30"
+    )
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="active")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     user: Mapped["User"] = relationship(back_populates="study_plans")
-    items: Mapped[list["PlanItem"]] = relationship(back_populates="plan", cascade="all, delete-orphan")
+    items: Mapped[list["PlanItem"]] = relationship(
+        back_populates="plan", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         Index("idx_plans_user_id", "user_id"),
         Index("idx_plans_user_status", "user_id", "status"),
         Index("idx_plans_user_start", "user_id", "start_date"),
-        CheckConstraint("status IN ('active', 'paused', 'completed', 'archived')", name="ck_plans_status"),
+        CheckConstraint(
+            "status IN ('active', 'paused', 'completed', 'archived')", name="ck_plans_status"
+        ),
     )
 
 
@@ -584,8 +733,12 @@ class PlanItem(Base):
         ForeignKey("focus_sessions.id", ondelete="SET NULL"),
         nullable=True,
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     plan: Mapped["StudyPlan"] = relationship(back_populates="items")
     session: Mapped[Optional["FocusSession"]] = relationship(back_populates="plan_item")
@@ -595,8 +748,13 @@ class PlanItem(Base):
         Index("idx_plan_items_user_id", "user_id"),
         Index("idx_plan_items_user_scheduled", "user_id", "scheduled_start"),
         Index("idx_plan_items_user_status", "user_id", "status"),
-        CheckConstraint("item_type IN ('study', 'review', 'focus', 'break')", name="ck_plan_items_type"),
-        CheckConstraint("status IN ('planned', 'in_progress', 'completed', 'skipped', 'rescheduled')", name="ck_plan_items_status"),
+        CheckConstraint(
+            "item_type IN ('study', 'review', 'focus', 'break')", name="ck_plan_items_type"
+        ),
+        CheckConstraint(
+            "status IN ('planned', 'in_progress', 'completed', 'skipped', 'rescheduled')",
+            name="ck_plan_items_status",
+        ),
         CheckConstraint("priority >= 1 AND priority <= 5", name="ck_plan_items_priority"),
     )
 
@@ -632,7 +790,9 @@ class FocusSession(Base):
     actual_duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     session_type: Mapped[str] = mapped_column(Text, nullable=False, server_default="free")
     metrics: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     user: Mapped["User"] = relationship(back_populates="focus_sessions")
     plan_item: Mapped[Optional["PlanItem"]] = relationship(back_populates="session")
@@ -641,7 +801,9 @@ class FocusSession(Base):
         Index("idx_sessions_user_id", "user_id"),
         Index("idx_sessions_user_started", "user_id", text("started_at DESC")),
         Index("idx_sessions_plan_item", "plan_item_id"),
-        CheckConstraint("session_type IN ('pomodoro', 'deep_work', 'review', 'free')", name="ck_sessions_type"),
+        CheckConstraint(
+            "session_type IN ('pomodoro', 'deep_work', 'review', 'free')", name="ck_sessions_type"
+        ),
     )
 
 
@@ -670,18 +832,27 @@ class ApplicationExercise(Base):
     rubric: Mapped[dict] = mapped_column(JSON, nullable=False)
     difficulty: Mapped[str] = mapped_column(Text, nullable=False, server_default="beginner")
     expected_answer_shape: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     user: Mapped["User"] = relationship(back_populates="application_exercises")
     concept: Mapped["Concept"] = relationship(back_populates="application_exercises")
-    attempts: Mapped[list["ExerciseAttempt"]] = relationship(back_populates="exercise", cascade="all, delete-orphan")
+    attempts: Mapped[list["ExerciseAttempt"]] = relationship(
+        back_populates="exercise", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         Index("idx_exercises_user_id", "user_id"),
         Index("idx_exercises_concept_id", "concept_id"),
         Index("idx_exercises_user_type", "user_id", "exercise_type"),
-        CheckConstraint("exercise_type IN ('scenario', 'coding', 'essay', 'mcq', 'project', 'mindmap', 'infographic')", name="ck_exercises_type"),
-        CheckConstraint("difficulty IN ('beginner', 'applied', 'interview')", name="ck_exercises_difficulty"),
+        CheckConstraint(
+            "exercise_type IN ('scenario', 'coding', 'essay', 'mcq', 'project', 'mindmap', 'infographic')",
+            name="ck_exercises_type",
+        ),
+        CheckConstraint(
+            "difficulty IN ('beginner', 'applied', 'interview')", name="ck_exercises_difficulty"
+        ),
     )
 
 
@@ -707,8 +878,12 @@ class ExerciseAttempt(Base):
     )
     answer_md: Mapped[str] = mapped_column(Text, nullable=False)
     evaluation: Mapped[dict] = mapped_column(JSON, nullable=False)
-    mastery_delta: Mapped[float] = mapped_column(Numeric(4, 3), nullable=False, server_default="0.0")
-    attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    mastery_delta: Mapped[float] = mapped_column(
+        Numeric(4, 3), nullable=False, server_default="0.0"
+    )
+    attempted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="exercise_attempts")
@@ -738,7 +913,9 @@ class AnalyticsEvent(Base):
     )
     event_type: Mapped[str] = mapped_column(Text, nullable=False)
     payload: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
-    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     user: Mapped["User"] = relationship(back_populates="analytics_events")
 
@@ -750,7 +927,7 @@ class AnalyticsEvent(Base):
         CheckConstraint(
             "event_type IN ('source_imported', 'note_generated', 'card_created', 'review_completed', "
             "'plan_created', 'session_completed', 'exercise_attempted', 'concept_mastery_changed')",
-            name="ck_analytics_event_type"
+            name="ck_analytics_event_type",
         ),
     )
 
@@ -778,7 +955,9 @@ class ConceptMasterySnapshot(Base):
     mastery_score: Mapped[float] = mapped_column(Numeric(3, 2), nullable=False)
     total_reviews: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     successful_reviews: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    snapshot_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    snapshot_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     user: Mapped["User"] = relationship(back_populates="concept_mastery_snapshots")
     concept: Mapped["Concept"] = relationship(back_populates="mastery_snapshots")
@@ -816,30 +995,43 @@ class Job(Base):
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     locked_by: Mapped[str | None] = mapped_column(Text, nullable=True)
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    queued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    queued_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     user: Mapped["User"] = relationship(back_populates="jobs")
-    outbox_events: Mapped[list["OutboxEvent"]] = relationship(back_populates="job", cascade="all, delete-orphan")
+    outbox_events: Mapped[list["OutboxEvent"]] = relationship(
+        back_populates="job", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         Index("idx_jobs_user_id", "user_id"),
         Index("idx_jobs_user_status", "user_id", "status"),
-        Index("idx_jobs_status_locked", "status", "locked_at", postgresql_where=text("status IN ('queued', 'processing')")),
+        Index(
+            "idx_jobs_status_locked",
+            "status",
+            "locked_at",
+            postgresql_where=text("status IN ('queued', 'processing')"),
+        ),
         Index("idx_jobs_idempotency", "idempotency_key"),
         UniqueConstraint("idempotency_key", name="uk_jobs_idempotency_key"),
         CheckConstraint(
             "job_type IN ('ingest_extract', 'ingest_chunk', 'ingest_embed', 'generate_notes', "
             "'generate_cards', 'generate_mindmap', 'generate_infographic', 'generate_exercise', "
             "'generate_plan', 'reschedule', 'webhook_process', 'sync_calendar', 'export_data', 'delete_account')",
-            name="ck_jobs_job_type"
+            name="ck_jobs_job_type",
         ),
         CheckConstraint(
             "status IN ('queued', 'processing', 'completed', 'failed', 'dead_letter')",
-            name="ck_jobs_status"
+            name="ck_jobs_status",
         ),
     )
 
@@ -863,7 +1055,9 @@ class OutboxEvent(Base):
     payload: Mapped[dict] = mapped_column(JSON, nullable=False)
     sent: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     send_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     job: Mapped["Job"] = relationship(back_populates="outbox_events")
@@ -887,7 +1081,9 @@ class ProcessedEvent(Base):
         nullable=True,
     )
     event_type: Mapped[str] = mapped_column(Text, nullable=False)
-    processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    processed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     __table_args__ = (
@@ -896,7 +1092,7 @@ class ProcessedEvent(Base):
         Index("idx_processed_processed_at", text("processed_at DESC")),
         CheckConstraint(
             "provider IN ('stripe', 'razorpay', 'google', 'notion', 'youtube', 'other')",
-            name="ck_processed_provider"
+            name="ck_processed_provider",
         ),
     )
 
@@ -919,7 +1115,9 @@ class ConsentRecord(Base):
     provider: Mapped[str] = mapped_column(Text, nullable=False)
     scopes: Mapped[str] = mapped_column(Text, nullable=False)
     surface: Mapped[str] = mapped_column(Text, nullable=False)
-    granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    granted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
 
@@ -952,16 +1150,24 @@ class IntegrationToken(Base):
     scopes_granted: Mapped[str] = mapped_column(Text, nullable=False)
     encrypted_access_token: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     encrypted_refresh_token: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
-    access_token_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    access_token_expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
     consent_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("consent_records.id", ondelete="RESTRICT"),
         nullable=False,
     )
     key_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
-    last_refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    last_refreshed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="integration_tokens")
@@ -969,11 +1175,16 @@ class IntegrationToken(Base):
 
     __table_args__ = (
         Index("idx_tokens_user_id", "user_id"),
-        Index("idx_tokens_user_revoked", "user_id", "revoked_at", postgresql_where=text("revoked_at IS NOT NULL")),
+        Index(
+            "idx_tokens_user_revoked",
+            "user_id",
+            "revoked_at",
+            postgresql_where=text("revoked_at IS NOT NULL"),
+        ),
         UniqueConstraint("user_id", "provider", name="uk_tokens_user_provider"),
         CheckConstraint(
             "provider IN ('google_drive', 'google_calendar', 'notion', 'youtube', 'other')",
-            name="ck_tokens_provider"
+            name="ck_tokens_provider",
         ),
     )
 
@@ -1000,7 +1211,9 @@ class AuditLog(Base):
     new_values: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     ip_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     user_agent_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
-    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     user: Mapped[Optional["User"]] = relationship(back_populates="audit_logs")
 
@@ -1029,13 +1242,15 @@ class DeletionCertificate(Base):
         unique=True,
     )
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
-    deleted_counts: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
-    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    deleted_counts: Mapped[dict] = mapped_column(
+        JSON, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    requested_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     certificate_hash: Mapped[str] = mapped_column(Text, nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="deletion_certificate")
 
-    __table_args__ = (
-        Index("idx_deletion_user", "user_id"),
-    )
+    __table_args__ = (Index("idx_deletion_user", "user_id"),)

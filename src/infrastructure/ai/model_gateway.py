@@ -199,7 +199,13 @@ class OpenAIProvider(ModelProvider):
             # Log cost
             input_tokens = response.usage.total_tokens
             cost = self.estimate_cost(model, input_tokens)
-            logger.debug("OpenAI embeddings generated", count=len(texts), tokens=input_tokens, cost=cost, latency=latency_ms)
+            logger.debug(
+                "OpenAI embeddings generated",
+                count=len(texts),
+                tokens=input_tokens,
+                cost=cost,
+                latency=latency_ms,
+            )
 
             return embeddings
 
@@ -290,16 +296,21 @@ class OllamaProvider(ModelProvider):
         temperature: float = 0.7,
         **kwargs,
     ) -> AsyncGenerator[str, None]:
-        async with self.client.stream("POST", "/api/chat", json={
-            "model": model,
-            "messages": messages,
-            "stream": True,
-            "options": {"num_predict": 4096, "temperature": temperature},
-        }) as response:
+        async with self.client.stream(
+            "POST",
+            "/api/chat",
+            json={
+                "model": model,
+                "messages": messages,
+                "stream": True,
+                "options": {"num_predict": 4096, "temperature": temperature},
+            },
+        ) as response:
             async for line in response.aiter_lines():
                 if line:
                     try:
                         import json
+
                         data = json.loads(line)
                         if "message" in data and "content" in data["message"]:
                             yield data["message"]["content"]
@@ -314,10 +325,13 @@ class OllamaProvider(ModelProvider):
     ) -> list[list[float]]:
         embeddings = []
         for text in texts:
-            response = await self.client.post("/api/embeddings", json={
-                "model": model,
-                "prompt": text,
-            })
+            response = await self.client.post(
+                "/api/embeddings",
+                json={
+                    "model": model,
+                    "prompt": text,
+                },
+            )
             response.raise_for_status()
             data = response.json()
             embeddings.append(data["embedding"])
@@ -395,7 +409,9 @@ class ModelGateway:
         provider_name, model = self._resolve_model(capability)
         provider = self._get_provider(provider_name)
 
-        logger.info("ModelGateway completion", capability=capability, model=model, provider=provider_name)
+        logger.info(
+            "ModelGateway completion", capability=capability, model=model, provider=provider_name
+        )
 
         result = await provider.complete(
             messages=messages,
@@ -455,7 +471,7 @@ class ModelGateway:
         all_embeddings = []
 
         for i in range(0, len(texts), batch_size):
-            batch = texts[i:i + batch_size]
+            batch = texts[i : i + batch_size]
             embeddings = await provider.embed(batch, model, dimensions)
             all_embeddings.extend(embeddings)
 

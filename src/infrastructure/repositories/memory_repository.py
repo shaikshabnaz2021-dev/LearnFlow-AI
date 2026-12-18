@@ -20,6 +20,7 @@ class MemoryCardRepository(PaginatedRepository):
     @property
     def model(self):
         from src.infrastructure.database.models import MemoryCard
+
         return MemoryCard
 
     @property
@@ -52,10 +53,14 @@ class MemoryCardRepository(PaginatedRepository):
 
     async def count_due_cards(self, user_id: UUID) -> int:
         """Count due cards for user."""
-        stmt = select(func.count()).select_from(MemoryCard).where(
-            MemoryCard.user_id == user_id,
-            MemoryCard.status.in_(["review", "learning"]),
-            MemoryCard.fsrs_due <= datetime.utcnow(),
+        stmt = (
+            select(func.count())
+            .select_from(MemoryCard)
+            .where(
+                MemoryCard.user_id == user_id,
+                MemoryCard.status.in_(["review", "learning"]),
+                MemoryCard.fsrs_due <= datetime.utcnow(),
+            )
         )
         result = await self.session.execute(stmt)
         return result.scalar() or 0
@@ -89,6 +94,7 @@ class MemoryCardRepository(PaginatedRepository):
     ) -> Any | None:
         """Update card after review."""
         from sqlalchemy import update
+
         stmt = (
             update(MemoryCard)
             .where(MemoryCard.id == card_id, MemoryCard.user_id == user_id)
@@ -117,6 +123,7 @@ class ReviewLogRepository(PaginatedRepository):
     @property
     def model(self):
         from src.infrastructure.database.models import ReviewLog
+
         return ReviewLog
 
     @property
@@ -137,6 +144,7 @@ class ReviewLogRepository(PaginatedRepository):
     ) -> Any:
         """Create a review log entry."""
         from src.infrastructure.database.models import MemoryCard, ReviewLog
+
         # Get card state before review
         stmt = select(MemoryCard).where(MemoryCard.id == card_id)
         result = await self.session.execute(stmt)
@@ -176,16 +184,21 @@ class ReviewLogRepository(PaginatedRepository):
 
     async def list_by_card(self, card_id: UUID, user_id: UUID) -> list[Any]:
         """List reviews for a specific card."""
-        stmt = select(ReviewLog).where(
-            ReviewLog.card_id == card_id,
-            ReviewLog.user_id == user_id,
-        ).order_by(ReviewLog.reviewed_at.desc())
+        stmt = (
+            select(ReviewLog)
+            .where(
+                ReviewLog.card_id == card_id,
+                ReviewLog.user_id == user_id,
+            )
+            .order_by(ReviewLog.reviewed_at.desc())
+        )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
     async def get_review_stats(self, user_id: UUID) -> dict:
         """Get review statistics for user."""
         from sqlalchemy import func
+
         stmt = select(
             func.count().label("total_reviews"),
             func.count().filter(ReviewLog.rating >= 3).label("successful_reviews"),
@@ -206,23 +219,31 @@ class ConceptMasteryRepository:
     def __init__(self, session):
         self.session = session
 
-    async def get_by_user_and_concept(
-        self, user_id: UUID, concept_id: UUID
-    ) -> Any | None:
-        stmt = select(ConceptMasterySnapshot).where(
-            ConceptMasterySnapshot.user_id == user_id,
-            ConceptMasterySnapshot.concept_id == concept_id,
-        ).order_by(ConceptMasterySnapshot.snapshot_at.desc()).limit(1)
+    async def get_by_user_and_concept(self, user_id: UUID, concept_id: UUID) -> Any | None:
+        stmt = (
+            select(ConceptMasterySnapshot)
+            .where(
+                ConceptMasterySnapshot.user_id == user_id,
+                ConceptMasterySnapshot.concept_id == concept_id,
+            )
+            .order_by(ConceptMasterySnapshot.snapshot_at.desc())
+            .limit(1)
+        )
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
     async def get_mastery_history(
         self, user_id: UUID, concept_id: UUID, limit: int = 100
     ) -> list[Any]:
-        stmt = select(ConceptMasterySnapshot).where(
-            ConceptMasterySnapshot.user_id == user_id,
-            ConceptMasterySnapshot.concept_id == concept_id,
-        ).order_by(ConceptMasterySnapshot.snapshot_at.desc()).limit(limit)
+        stmt = (
+            select(ConceptMasterySnapshot)
+            .where(
+                ConceptMasterySnapshot.user_id == user_id,
+                ConceptMasterySnapshot.concept_id == concept_id,
+            )
+            .order_by(ConceptMasterySnapshot.snapshot_at.desc())
+            .limit(limit)
+        )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
@@ -248,6 +269,7 @@ class ConceptMasteryRepository:
         self, user_id: UUID, threshold: float = 0.5, limit: int = 20
     ) -> list[Any]:
         from src.infrastructure.database.models import Concept
+
         stmt = (
             select(ConceptMasterySnapshot, Concept)
             .join(Concept, Concept.id == ConceptMasterySnapshot.concept_id)

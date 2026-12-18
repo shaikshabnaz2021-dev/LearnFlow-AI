@@ -13,7 +13,6 @@ class ConceptExtractionError(SkillExecutionError):
     """Concept extraction specific error."""
 
 
-
 class ConceptExtractor:
     """Extracts key concepts from source chunks with definitions and relationships."""
 
@@ -56,6 +55,7 @@ Output format (JSON):
     def _get_model_gateway(self):
         if self.model_gateway is None:
             from src.infrastructure.ai.model_gateway import get_model_gateway
+
             self.model_gateway = get_model_gateway()
         return self.model_gateway
 
@@ -91,7 +91,10 @@ Output format (JSON):
             logger.info("Requesting concept extraction", model=model_id, chunks=len(chunks))
 
             messages = [
-                {"role": "system", "content": "You are an expert concept extractor. Output only valid JSON."},
+                {
+                    "role": "system",
+                    "content": "You are an expert concept extractor. Output only valid JSON.",
+                },
                 {"role": "user", "content": prompt},
             ]
 
@@ -107,7 +110,9 @@ Output format (JSON):
             try:
                 parsed = json.loads(result.content)
             except json.JSONDecodeError as e:
-                logger.error("Failed to parse concepts JSON", error=str(e), content=result.content[:500])
+                logger.error(
+                    "Failed to parse concepts JSON", error=str(e), content=result.content[:500]
+                )
                 if "```json" in result.content:
                     json_str = result.content.split("```json")[1].split("```")[0]
                     parsed = json.loads(json_str)
@@ -120,26 +125,42 @@ Output format (JSON):
 
             # Validate concepts
             concepts = []
-            max_chunk_idx = max((c.get("chunk_index", 0) for c in input_data.get("chunks", [])), default=0)
+            max_chunk_idx = max(
+                (c.get("chunk_index", 0) for c in input_data.get("chunks", [])), default=0
+            )
 
             for kc in parsed.get("concepts", []):
                 if isinstance(kc, dict) and "name" in kc and "definition" in kc:
                     # Validate chunk indices
                     chunk_indices = kc.get("chunk_indices", [])
-                    valid_indices = [idx for idx in chunk_indices if isinstance(idx, int) and 0 <= idx <= max((c.get("chunk_index", 0) for c in input_data.get("chunks", [])), default=0)]
+                    valid_indices = [
+                        idx
+                        for idx in chunk_indices
+                        if isinstance(idx, int)
+                        and 0
+                        <= idx
+                        <= max(
+                            (c.get("chunk_index", 0) for c in input_data.get("chunks", [])),
+                            default=0,
+                        )
+                    ]
 
                     if len(valid_indices) != len(chunk_indices):
-                        logger.warning("Some chunk indices invalid", provided=chunk_indices, max=max_chunk_idx)
+                        logger.warning(
+                            "Some chunk indices invalid", provided=chunk_indices, max=max_chunk_idx
+                        )
 
-                    concepts.append({
-                        "name": kc["name"],
-                        "definition": kc["definition"],
-                        "description": kc.get("description", ""),
-                        "aliases": kc.get("aliases", []),
-                        "relationships": kc.get("relationships", {}),
-                        "chunk_indices": valid_indices,
-                        "confidence": kc.get("confidence", 0.8),
-                    })
+                    concepts.append(
+                        {
+                            "name": kc["name"],
+                            "definition": kc["definition"],
+                            "description": kc.get("description", ""),
+                            "aliases": kc.get("aliases", []),
+                            "relationships": kc.get("relationships", {}),
+                            "chunk_indices": valid_indices,
+                            "confidence": kc.get("confidence", 0.8),
+                        }
+                    )
 
             logger.info("Concept extraction completed", concepts=len(concepts))
 
@@ -172,9 +193,18 @@ if __name__ == "__main__":
     async def test():
         test_input = {
             "chunks": [
-                {"chunk_index": 0, "content": "Machine learning is a subset of AI that enables systems to learn from data without explicit programming."},
-                {"chunk_index": 1, "content": "Supervised learning uses labeled data to train models for classification and regression tasks."},
-                {"chunk_index": 2, "content": "Unsupervised learning finds patterns in unlabeled data through clustering and dimensionality reduction."},
+                {
+                    "chunk_index": 0,
+                    "content": "Machine learning is a subset of AI that enables systems to learn from data without explicit programming.",
+                },
+                {
+                    "chunk_index": 1,
+                    "content": "Supervised learning uses labeled data to train models for classification and regression tasks.",
+                },
+                {
+                    "chunk_index": 2,
+                    "content": "Unsupervised learning finds patterns in unlabeled data through clustering and dimensionality reduction.",
+                },
             ],
             "source_title": "Introduction to Machine Learning",
             "source_type": "text",

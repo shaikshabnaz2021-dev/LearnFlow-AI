@@ -29,7 +29,10 @@ class CognitoAuth:
         self.client_id = settings.COGNITO_CLIENT_ID
         self.client_secret = settings.COGNITO_CLIENT_SECRET
         self.region = settings.COGNITO_REGION
-        self.jwks_url = settings.COGNITO_JWKS_URL or f"https://cognito-idp.{self.region}.amazonaws.com/{self.user_pool_id}/.well-known/jwks.json"
+        self.jwks_url = (
+            settings.COGNITO_JWKS_URL
+            or f"https://cognito-idp.{self.region}.amazonaws.com/{self.user_pool_id}/.well-known/jwks.json"
+        )
         self._jwks_cache: dict | None = None
         self._jwks_fetched_at: float = 0
         self._jwks_ttl = 3600  # 1 hour cache
@@ -121,7 +124,9 @@ class CognitoAuth:
         if not self.client_secret:
             raise ConfigurationError("Client secret required for token refresh")
 
-        token_url = f"https://cognito-idp.{self.region}.amazonaws.com/{self.user_pool_id}/oauth2/token"
+        token_url = (
+            f"https://cognito-idp.{self.region}.amazonaws.com/{self.user_pool_id}/oauth2/token"
+        )
 
         data = {
             "grant_type": "refresh_token",
@@ -135,7 +140,9 @@ class CognitoAuth:
             response = await client.post(token_url, data=data, auth=auth)
 
         if response.status_code != 200:
-            logger.error("Token refresh failed", status=response.status_code, response=response.text)
+            logger.error(
+                "Token refresh failed", status=response.status_code, response=response.text
+            )
             if response.status_code == 400:
                 raise TokenRevokedError("Refresh token revoked or invalid")
             raise AuthenticationError("Token refresh failed")
@@ -154,7 +161,9 @@ class CognitoAuth:
         if not self.client_secret:
             raise ConfigurationError("Client secret required for token revocation")
 
-        revoke_url = f"https://cognito-idp.{self.region}.amazonaws.com/{self.user_pool_id}/oauth2/revoke"
+        revoke_url = (
+            f"https://cognito-idp.{self.region}.amazonaws.com/{self.user_pool_id}/oauth2/revoke"
+        )
 
         data = {
             "client_id": self.client_id,
@@ -171,7 +180,9 @@ class CognitoAuth:
 
     async def get_user_info(self, access_token: str) -> dict[str, Any]:
         """Get user info from Cognito UserInfo endpoint."""
-        userinfo_url = f"https://cognito-idp.{self.region}.amazonaws.com/{self.user_pool_id}/oauth2/userInfo"
+        userinfo_url = (
+            f"https://cognito-idp.{self.region}.amazonaws.com/{self.user_pool_id}/oauth2/userInfo"
+        )
 
         headers = {"Authorization": f"Bearer {access_token}"}
 
@@ -188,7 +199,9 @@ class CognitoAuth:
         if not self.client_secret:
             raise ConfigurationError("Client secret required for authentication")
 
-        auth_url = f"https://cognito-idp.{self.region}.amazonaws.com/{self.user_pool_id}/oauth2/token"
+        auth_url = (
+            f"https://cognito-idp.{self.region}.amazonaws.com/{self.user_pool_id}/oauth2/token"
+        )
 
         data = {
             "grant_type": "password",
@@ -217,7 +230,9 @@ class CognitoAuth:
             "token_type": tokens.get("token_type", "Bearer"),
         }
 
-    async def sign_up(self, email: str, password: str, attributes: dict[str, str] | None = None) -> dict[str, Any]:
+    async def sign_up(
+        self, email: str, password: str, attributes: dict[str, str] | None = None
+    ) -> dict[str, Any]:
         """Sign up a new user (admin or self-signup)."""
         # For self-signup, use the Cognito hosted UI or admin API
         # This is a placeholder for admin-initiated signup

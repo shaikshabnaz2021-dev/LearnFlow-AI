@@ -52,7 +52,7 @@ class ValidationError(LearnFlowError):
             error_code="VALIDATION_FAILED",
             status_code=422,
             validation_errors=validation_errors or [],
-            **kwargs
+            **kwargs,
         )
 
 
@@ -62,8 +62,10 @@ class RequiredFieldError(ValidationError):
     def __init__(self, field: str, **kwargs):
         super().__init__(
             message=f"Field '{field}' is required",
-            validation_errors=[{"field": field, "message": f"Field '{field}' is required", "code": "REQUIRED"}],
-            **kwargs
+            validation_errors=[
+                {"field": field, "message": f"Field '{field}' is required", "code": "REQUIRED"}
+            ],
+            **kwargs,
         )
 
 
@@ -73,8 +75,14 @@ class InvalidTypeError(ValidationError):
     def __init__(self, field: str, expected_type: str, **kwargs):
         super().__init__(
             message=f"Field '{field}' must be {expected_type}",
-            validation_errors=[{"field": field, "message": f"Field '{field}' must be {expected_type}", "code": "INVALID_TYPE"}],
-            **kwargs
+            validation_errors=[
+                {
+                    "field": field,
+                    "message": f"Field '{field}' must be {expected_type}",
+                    "code": "INVALID_TYPE",
+                }
+            ],
+            **kwargs,
         )
 
 
@@ -84,8 +92,14 @@ class InvalidEnumError(ValidationError):
     def __init__(self, field: str, allowed_values: list[str], **kwargs):
         super().__init__(
             message=f"Field '{field}' must be one of: {', '.join(allowed_values)}",
-            validation_errors=[{"field": field, "message": f"Field '{field}' must be one of: {', '.join(allowed_values)}", "code": "INVALID_ENUM"}],
-            **kwargs
+            validation_errors=[
+                {
+                    "field": field,
+                    "message": f"Field '{field}' must be one of: {', '.join(allowed_values)}",
+                    "code": "INVALID_ENUM",
+                }
+            ],
+            **kwargs,
         )
 
 
@@ -95,8 +109,14 @@ class InvalidFormatError(ValidationError):
     def __init__(self, field: str, format_name: str, **kwargs):
         super().__init__(
             message=f"Field '{field}' has invalid format: {format_name}",
-            validation_errors=[{"field": field, "message": f"Field '{field}' has invalid format: {format_name}", "code": "INVALID_FORMAT"}],
-            **kwargs
+            validation_errors=[
+                {
+                    "field": field,
+                    "message": f"Field '{field}' has invalid format: {format_name}",
+                    "code": "INVALID_FORMAT",
+                }
+            ],
+            **kwargs,
         )
 
 
@@ -106,8 +126,14 @@ class InvalidLengthError(ValidationError):
     def __init__(self, field: str, min_length: int, max_length: int, **kwargs):
         super().__init__(
             message=f"Field '{field}' must be between {min_length} and {max_length} characters",
-            validation_errors=[{"field": field, "message": f"Field '{field}' must be between {min_length} and {max_length} characters", "code": "INVALID_LENGTH"}],
-            **kwargs
+            validation_errors=[
+                {
+                    "field": field,
+                    "message": f"Field '{field}' must be between {min_length} and {max_length} characters",
+                    "code": "INVALID_LENGTH",
+                }
+            ],
+            **kwargs,
         )
 
 
@@ -117,8 +143,14 @@ class InvalidRangeError(ValidationError):
     def __init__(self, field: str, min_val: float, max_val: float, **kwargs):
         super().__init__(
             message=f"Field '{field}' must be between {min_val} and {max_val}",
-            validation_errors=[{"field": field, "message": f"Field '{field}' must be between {min_val} and {max_val}", "code": "INVALID_RANGE"}],
-            **kwargs
+            validation_errors=[
+                {
+                    "field": field,
+                    "message": f"Field '{field}' must be between {min_val} and {max_val}",
+                    "code": "INVALID_RANGE",
+                }
+            ],
+            **kwargs,
         )
 
 
@@ -128,8 +160,10 @@ class InvalidJSONError(ValidationError):
     def __init__(self, **kwargs):
         super().__init__(
             message="Request body must be valid JSON",
-            validation_errors=[{"field": "body", "message": "Invalid JSON", "code": "INVALID_JSON"}],
-            **kwargs
+            validation_errors=[
+                {"field": "body", "message": "Invalid JSON", "code": "INVALID_JSON"}
+            ],
+            **kwargs,
         )
 
 
@@ -137,7 +171,12 @@ class InvalidJSONError(ValidationError):
 class AuthenticationError(LearnFlowError):
     """Authentication failed."""
 
-    def __init__(self, message: str = "Authentication required", error_code: str = "AUTHENTICATION_REQUIRED", **kwargs):
+    def __init__(
+        self,
+        message: str = "Authentication required",
+        error_code: str = "AUTHENTICATION_REQUIRED",
+        **kwargs,
+    ):
         super().__init__(message=message, error_code=error_code, status_code=401, **kwargs)
 
 
@@ -145,35 +184,50 @@ class TokenExpiredError(AuthenticationError):
     """JWT token expired."""
 
     def __init__(self, **kwargs):
-        super().__init__(message="Authentication token has expired", error_code="TOKEN_EXPIRED", **kwargs)
+        super().__init__(
+            message="Authentication token has expired", error_code="TOKEN_EXPIRED", **kwargs
+        )
 
 
 class TokenInvalidError(AuthenticationError):
     """JWT token invalid."""
 
     def __init__(self, **kwargs):
-        super().__init__(message="Authentication token is invalid or malformed", error_code="TOKEN_INVALID", **kwargs)
+        super().__init__(
+            message="Authentication token is invalid or malformed",
+            error_code="TOKEN_INVALID",
+            **kwargs,
+        )
 
 
 class TokenRevokedError(AuthenticationError):
     """JWT token revoked."""
 
     def __init__(self, **kwargs):
-        super().__init__(message="Authentication token has been revoked", error_code="TOKEN_REVOKED", **kwargs)
+        super().__init__(
+            message="Authentication token has been revoked", error_code="TOKEN_REVOKED", **kwargs
+        )
 
 
 class InvalidCredentialsError(AuthenticationError):
     """Invalid login credentials."""
 
     def __init__(self, **kwargs):
-        super().__init__(message="Invalid email or password", error_code="INVALID_CREDENTIALS", **kwargs)
+        super().__init__(
+            message="Invalid email or password", error_code="INVALID_CREDENTIALS", **kwargs
+        )
 
 
 # Authorization Errors (403)
 class AuthorizationError(LearnFlowError):
     """Authorization failed."""
 
-    def __init__(self, message: str = "Insufficient permissions", error_code: str = "INSUFFICIENT_PERMISSIONS", **kwargs):
+    def __init__(
+        self,
+        message: str = "Insufficient permissions",
+        error_code: str = "INSUFFICIENT_PERMISSIONS",
+        **kwargs,
+    ):
         super().__init__(message=message, error_code=error_code, status_code=403, **kwargs)
 
 
@@ -185,7 +239,7 @@ class PlanRequiredError(AuthorizationError):
             message=f"This feature requires {required_plan} plan",
             error_code="PLAN_REQUIRED",
             details={"feature": feature, "required_plan": required_plan},
-            **kwargs
+            **kwargs,
         )
 
 
@@ -197,7 +251,7 @@ class FeatureDisabledError(AuthorizationError):
             message="This feature is not available",
             error_code="FEATURE_DISABLED",
             details={"feature": feature},
-            **kwargs
+            **kwargs,
         )
 
 
@@ -209,7 +263,7 @@ class QuotaExhaustedError(AuthorizationError):
             message=f"Daily {resource} quota exhausted ({used}/{limit})",
             error_code="QUOTA_EXHAUSTED",
             details={"resource": resource, "used": used, "limit": limit},
-            **kwargs
+            **kwargs,
         )
 
 
@@ -225,8 +279,10 @@ class NotFoundError(LearnFlowError):
             message=msg,
             error_code="RESOURCE_NOT_FOUND",
             status_code=404,
-            details={"resource_type": resource_type, "resource_id": resource_id} if resource_id else {"resource_type": resource_type},
-            **kwargs
+            details={"resource_type": resource_type, "resource_id": resource_id}
+            if resource_id
+            else {"resource_type": resource_type},
+            **kwargs,
         )
 
 
@@ -253,7 +309,7 @@ class VersionConflictError(ConflictError):
             message=f"Resource was modified by another request. Current version: {current_version}, provided: {provided_version}",
             error_code="VERSION_CONFLICT",
             details={"current_version": current_version, "provided_version": provided_version},
-            **kwargs
+            **kwargs,
         )
 
 
@@ -264,7 +320,7 @@ class IdempotencyKeyReusedError(ConflictError):
         super().__init__(
             message="Idempotency key already used with different payload",
             error_code="IDEMPOTENCY_KEY_REUSED",
-            **kwargs
+            **kwargs,
         )
 
 
@@ -276,7 +332,7 @@ class DuplicateResourceError(ConflictError):
             message=f"{resource_type} with this {field} already exists",
             error_code="DUPLICATE_RESOURCE",
             details={"resource_type": resource_type, "field": field},
-            **kwargs
+            **kwargs,
         )
 
 
@@ -287,8 +343,12 @@ class StateConflictError(ConflictError):
         super().__init__(
             message=f"Cannot {action} {resource_type} in {current_state} state",
             error_code="STATE_CONFLICT",
-            details={"resource_type": resource_type, "current_state": current_state, "action": action},
-            **kwargs
+            details={
+                "resource_type": resource_type,
+                "current_state": current_state,
+                "action": action,
+            },
+            **kwargs,
         )
 
 
@@ -302,7 +362,7 @@ class RateLimitError(LearnFlowError):
             error_code="RATE_LIMIT_EXCEEDED",
             status_code=429,
             details={"retry_after": retry_after, "limit": limit},
-            **kwargs
+            **kwargs,
         )
 
 
@@ -317,8 +377,10 @@ class RateLimitQuotaExhaustedError(LearnFlowError):
             message=msg,
             error_code="QUOTA_EXHAUSTED",
             status_code=429,
-            details={"resource": resource, "reset_time": reset_time} if reset_time else {"resource": resource},
-            **kwargs
+            details={"resource": resource, "reset_time": reset_time}
+            if reset_time
+            else {"resource": resource},
+            **kwargs,
         )
 
 
@@ -326,13 +388,20 @@ class RateLimitQuotaExhaustedError(LearnFlowError):
 class ProviderError(LearnFlowError):
     """External provider error."""
 
-    def __init__(self, provider: str, message: str, error_code: str = "PROVIDER_ERROR", retryable: bool = True, **kwargs):
+    def __init__(
+        self,
+        provider: str,
+        message: str,
+        error_code: str = "PROVIDER_ERROR",
+        retryable: bool = True,
+        **kwargs,
+    ):
         super().__init__(
             message=f"External service error ({provider}): {message}",
             error_code=error_code,
             status_code=503 if retryable else 502,
             details={"provider": provider, "retryable": retryable},
-            **kwargs
+            **kwargs,
         )
 
 
@@ -340,41 +409,67 @@ class ProviderUnavailableError(ProviderError):
     """Provider temporarily unavailable."""
 
     def __init__(self, provider: str, **kwargs):
-        super().__init__(provider=provider, message="Service temporarily unavailable", error_code="PROVIDER_UNAVAILABLE", **kwargs)
+        super().__init__(
+            provider=provider,
+            message="Service temporarily unavailable",
+            error_code="PROVIDER_UNAVAILABLE",
+            **kwargs,
+        )
 
 
 class ProviderAuthFailedError(ProviderError):
     """Provider authentication failed."""
 
     def __init__(self, provider: str, **kwargs):
-        super().__init__(provider=provider, message="Authentication failed", error_code="PROVIDER_AUTH_FAILED", retryable=False, status_code=502, **kwargs)
+        super().__init__(
+            provider=provider,
+            message="Authentication failed",
+            error_code="PROVIDER_AUTH_FAILED",
+            retryable=False,
+            status_code=502,
+            **kwargs,
+        )
 
 
 class ProviderQuotaExceededError(ProviderError):
     """Provider quota exceeded."""
 
     def __init__(self, provider: str, **kwargs):
-        super().__init__(provider=provider, message="API quota exceeded", error_code="PROVIDER_QUOTA_EXCEEDED", **kwargs)
+        super().__init__(
+            provider=provider,
+            message="API quota exceeded",
+            error_code="PROVIDER_QUOTA_EXCEEDED",
+            **kwargs,
+        )
 
 
 class WebhookVerificationError(ProviderError):
     """Webhook signature verification failed."""
 
     def __init__(self, provider: str, **kwargs):
-        super().__init__(provider=provider, message="Webhook signature verification failed", error_code="WEBHOOK_VERIFICATION_FAILED", retryable=False, status_code=400, **kwargs)
+        super().__init__(
+            provider=provider,
+            message="Webhook signature verification failed",
+            error_code="WEBHOOK_VERIFICATION_FAILED",
+            retryable=False,
+            status_code=400,
+            **kwargs,
+        )
 
 
 # Internal Errors (500)
 class InternalError(LearnFlowError):
     """Internal server error."""
 
-    def __init__(self, message: str = "An unexpected error occurred", trace_id: str | None = None, **kwargs):
+    def __init__(
+        self, message: str = "An unexpected error occurred", trace_id: str | None = None, **kwargs
+    ):
         super().__init__(
             message=message,
             error_code="INTERNAL_ERROR",
             status_code=500,
             details={"trace_id": trace_id} if trace_id else {},
-            **kwargs
+            **kwargs,
         )
 
 
@@ -386,8 +481,10 @@ class DatabaseError(LearnFlowError):
             message=f"Database operation failed: {operation}",
             error_code="DATABASE_ERROR",
             status_code=500,
-            details={"operation": operation, "trace_id": trace_id} if trace_id else {"operation": operation},
-            **kwargs
+            details={"operation": operation, "trace_id": trace_id}
+            if trace_id
+            else {"operation": operation},
+            **kwargs,
         )
 
 
@@ -396,10 +493,7 @@ class ConfigurationError(LearnFlowError):
 
     def __init__(self, message: str, **kwargs):
         super().__init__(
-            message=message,
-            error_code="CONFIGURATION_ERROR",
-            status_code=500,
-            **kwargs
+            message=message, error_code="CONFIGURATION_ERROR", status_code=500, **kwargs
         )
 
 
@@ -412,7 +506,7 @@ class MigrationError(LearnFlowError):
             error_code="MIGRATION_ERROR",
             status_code=500,
             details={"trace_id": trace_id} if trace_id else {},
-            **kwargs
+            **kwargs,
         )
 
 
@@ -420,13 +514,15 @@ class MigrationError(LearnFlowError):
 class JobError(LearnFlowError):
     """Async job error."""
 
-    def __init__(self, job_id: UUID, error_code: str, message: str, retryable: bool = False, **kwargs):
+    def __init__(
+        self, job_id: UUID, error_code: str, message: str, retryable: bool = False, **kwargs
+    ):
         super().__init__(
             message=message,
             error_code=error_code,
             status_code=200,  # Job errors returned in job result, not HTTP error
             details={"job_id": str(job_id), "retryable": retryable},
-            **kwargs
+            **kwargs,
         )
 
 
@@ -434,35 +530,62 @@ class JobFailedError(JobError):
     """Job handler raised exception."""
 
     def __init__(self, job_id: UUID, message: str, **kwargs):
-        super().__init__(job_id=job_id, error_code="JOB_FAILED", message=message, retryable=True, **kwargs)
+        super().__init__(
+            job_id=job_id, error_code="JOB_FAILED", message=message, retryable=True, **kwargs
+        )
 
 
 class JobTimeoutError(JobError):
     """Job exceeded max execution time."""
 
     def __init__(self, job_id: UUID, **kwargs):
-        super().__init__(job_id=job_id, error_code="JOB_TIMEOUT", message="Job exceeded maximum execution time", retryable=True, **kwargs)
+        super().__init__(
+            job_id=job_id,
+            error_code="JOB_TIMEOUT",
+            message="Job exceeded maximum execution time",
+            retryable=True,
+            **kwargs,
+        )
 
 
 class JobCancelledError(JobError):
     """Job cancelled by user/admin."""
 
     def __init__(self, job_id: UUID, **kwargs):
-        super().__init__(job_id=job_id, error_code="JOB_CANCELLED", message="Job cancelled", retryable=False, **kwargs)
+        super().__init__(
+            job_id=job_id,
+            error_code="JOB_CANCELLED",
+            message="Job cancelled",
+            retryable=False,
+            **kwargs,
+        )
 
 
 class JobMaxRetriesError(JobError):
     """Job exhausted all retry attempts."""
 
     def __init__(self, job_id: UUID, **kwargs):
-        super().__init__(job_id=job_id, error_code="JOB_MAX_RETRIES", message="Job exhausted all retry attempts", retryable=False, **kwargs)
+        super().__init__(
+            job_id=job_id,
+            error_code="JOB_MAX_RETRIES",
+            message="Job exhausted all retry attempts",
+            retryable=False,
+            **kwargs,
+        )
 
 
 # Domain Validation Errors
 class DomainValidationError(LearnFlowError):
     """Domain validation failed."""
 
-    def __init__(self, code: str, message: str, field: str | None = None, context: dict | None = None, **kwargs):
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        field: str | None = None,
+        context: dict | None = None,
+        **kwargs,
+    ):
         validation_errors = None
         if field:
             validation_errors = [{"field": field, "message": message, "code": code}]
@@ -472,18 +595,22 @@ class DomainValidationError(LearnFlowError):
             status_code=422,
             validation_errors=validation_errors,
             details=context or {},
-            **kwargs
+            **kwargs,
         )
 
 
 class BusinessRuleViolationError(LearnFlowError):
     """Business rule violated."""
 
-    def __init__(self, code: str, message: str, resource_type: str, resource_id: str | None = None, **kwargs):
+    def __init__(
+        self, code: str, message: str, resource_type: str, resource_id: str | None = None, **kwargs
+    ):
         super().__init__(
             message=message,
             error_code=code,
             status_code=409,
-            details={"resource_type": resource_type, "resource_id": resource_id} if resource_id else {"resource_type": resource_type},
-            **kwargs
+            details={"resource_type": resource_type, "resource_id": resource_id}
+            if resource_id
+            else {"resource_type": resource_type},
+            **kwargs,
         )

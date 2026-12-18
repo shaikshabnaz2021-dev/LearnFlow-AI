@@ -21,6 +21,7 @@ class StudyPlanRepository(PaginatedRepository):
     @property
     def model(self):
         from src.infrastructure.database.models import StudyPlan
+
         return StudyPlan
 
     @property
@@ -34,18 +35,20 @@ class StudyPlanRepository(PaginatedRepository):
 
     async def get_with_items(self, plan_id: UUID, user_id: UUID) -> Any | None:
         stmt = (
-            select(StudyPlan)
-            .where(StudyPlan.id == plan_id)
-            .options(selectinload(StudyPlan.items))
+            select(StudyPlan).where(StudyPlan.id == plan_id).options(selectinload(StudyPlan.items))
         )
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
     async def list_active(self, user_id: UUID) -> list[Any]:
-        stmt = select(StudyPlan).where(
-            StudyPlan.user_id == user_id,
-            StudyPlan.status == "active",
-        ).order_by(StudyPlan.start_date.asc())
+        stmt = (
+            select(StudyPlan)
+            .where(
+                StudyPlan.user_id == user_id,
+                StudyPlan.status == "active",
+            )
+            .order_by(StudyPlan.start_date.asc())
+        )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
@@ -69,6 +72,7 @@ class PlanItemRepository(PaginatedRepository):
     @property
     def model(self):
         from src.infrastructure.database.models import PlanItem
+
         return PlanItem
 
     @property
@@ -81,21 +85,29 @@ class PlanItemRepository(PaginatedRepository):
         return result.scalar_one_or_none()
 
     async def list_by_plan(self, plan_id: UUID, user_id: UUID) -> list[Any]:
-        stmt = select(PlanItem).where(
-            PlanItem.plan_id == plan_id,
-            PlanItem.user_id == user_id,
-        ).order_by(PlanItem.scheduled_start.asc())
+        stmt = (
+            select(PlanItem)
+            .where(
+                PlanItem.plan_id == plan_id,
+                PlanItem.user_id == user_id,
+            )
+            .order_by(PlanItem.scheduled_start.asc())
+        )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
     async def list_due_today(self, user_id: UUID) -> list[Any]:
         today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
         today_end = today_start.replace(hour=23, minute=59, second=59)
-        stmt = select(PlanItem).where(
-            PlanItem.user_id == user_id,
-            PlanItem.scheduled_start >= today_start,
-            PlanItem.scheduled_end <= today_end,
-        ).order_by(PlanItem.scheduled_start.asc())
+        stmt = (
+            select(PlanItem)
+            .where(
+                PlanItem.user_id == user_id,
+                PlanItem.scheduled_start >= today_start,
+                PlanItem.scheduled_end <= today_end,
+            )
+            .order_by(PlanItem.scheduled_start.asc())
+        )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
@@ -136,7 +148,8 @@ class PlanItemRepository(PaginatedRepository):
                     .where(PlanItem.id == item_id, PlanItem.user_id == user_id)
                     .values(
                         scheduled_start=new_start,
-                        scheduled_end=new_start + (PlanItem.scheduled_end - PlanItem.scheduled_start),
+                        scheduled_end=new_start
+                        + (PlanItem.scheduled_end - PlanItem.scheduled_start),
                         status="rescheduled",
                         updated_at=datetime.utcnow(),
                     )
@@ -155,6 +168,7 @@ class FocusSessionRepository(PaginatedRepository):
     @property
     def model(self):
         from src.infrastructure.database.models import FocusSession
+
         return FocusSession
 
     @property
@@ -193,6 +207,7 @@ class FocusSessionRepository(PaginatedRepository):
         metrics: dict | None = None,
     ) -> Any | None:
         from sqlalchemy import update
+
         stmt = (
             update(FocusSession)
             .where(FocusSession.id == session_id, FocusSession.user_id == user_id)

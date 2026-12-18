@@ -22,7 +22,6 @@ class Base(DeclarativeBase):
     """Base class for all SQLAlchemy models."""
 
 
-
 # Global engine and session factory
 _engine: AsyncEngine | None = None
 _async_session_maker: async_sessionmaker[AsyncSession] | None = None

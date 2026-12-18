@@ -57,6 +57,7 @@ class IngestWorker:
         # Get source from database
         async with get_db() as session:
             from src.infrastructure.repositories.source_repository import SourceRepository
+
             source_repo = SourceRepository(session)
             source = await source_repo.get_by_id(source_id, job.user_id)
 
@@ -68,19 +69,23 @@ class IngestWorker:
         extraction_method = ""
 
         if source.type == "pdf":
-            result = await PDFExtractor().extract({
-                "file_path": source.s3_key or "",
-                "s3_bucket": source.s3_bucket,
-                "s3_key": source.s3_key,
-            })
+            result = await PDFExtractor().extract(
+                {
+                    "file_path": source.s3_key or "",
+                    "s3_bucket": source.s3_bucket,
+                    "s3_key": source.s3_key,
+                }
+            )
             extracted_chunks = result.get("chunks", [])
             extraction_method = result.get("extraction_method", "pdfplumber")
 
         elif source.type == "youtube":
-            result = await YouTubeExtractor().extract({
-                "url": source.original_url,
-                "prefer_captions": True,
-            })
+            result = await YouTubeExtractor().extract(
+                {
+                    "url": source.original_url,
+                    "prefer_captions": True,
+                }
+            )
             extracted_chunks = result.get("chunks", [])
             extraction_method = result.get("extraction_method", "youtube-transcript-api")
 
@@ -89,15 +94,20 @@ class IngestWorker:
             content = ""
             if source.s3_key and source.s3_bucket:
                 from src.infrastructure.storage.s3_client import get_s3_client
+
                 s3_client = get_s3_client()
-                content = (await s3_client.download_file(source.s3_bucket, source.s3_key)).decode("utf-8")
+                content = (await s3_client.download_file(source.s3_bucket, source.s3_key)).decode(
+                    "utf-8"
+                )
             else:
                 content = source.metadata.get("content", "")
 
-            result = await TextExtractor().extract({
-                "content": content,
-                "source_type": source.type,
-            })
+            result = await TextExtractor().extract(
+                {
+                    "content": content,
+                    "source_type": source.type,
+                }
+            )
             extracted_chunks = result.get("chunks", [])
             extraction_method = "text-extraction"
 
@@ -109,6 +119,7 @@ class IngestWorker:
 
         # Update source status
         from src.infrastructure.repositories.source_repository import SourceRepository
+
         async with get_db() as session:
             source_repo = SourceRepository(session)
             await source_repo.update_status(
@@ -122,11 +133,13 @@ class IngestWorker:
         # Chunk the extracted text
         all_chunks = []
         for chunk in extracted_chunks:
-            chunk_result = await TextChunker().chunk({
-                "text": chunk["content"],
-                "target_tokens": 500,
-                "overlap_ratio": 0.15,
-            })
+            chunk_result = await TextChunker().chunk(
+                {
+                    "text": chunk["content"],
+                    "target_tokens": 500,
+                    "overlap_ratio": 0.15,
+                }
+            )
             all_chunks.extend(chunk_result["chunks"])
 
         # Store chunks in database
@@ -135,6 +148,7 @@ class IngestWorker:
         # Update source with chunk count
         async with get_db() as session:
             from src.infrastructure.repositories.source_repository import SourceRepository
+
             source_repo = SourceRepository(session)
             await source_repo.update_chunk_count(source_id, len(all_chunks))
             await source_repo.update_status(UUID(source_id), "embedding")
@@ -174,18 +188,22 @@ class IngestWorker:
         # Prepare chunks for embedding
         chunks_data = []
         for chunk in chunks:
-            chunks_data.append({
-                "chunk_index": chunk.chunk_index,
-                "content": chunk.content,
-                "token_count": chunk.token_count,
-            })
+            chunks_data.append(
+                {
+                    "chunk_index": chunk.chunk_index,
+                    "content": chunk.content,
+                    "token_count": chunk.token_count,
+                }
+            )
 
         # Generate embeddings
-        embed_result = await TextEmbedder().embed({
-            "chunks": chunks_data,
-            "model_id": "text-embedding-3-small",
-            "dimensions": 1536,
-        })
+        embed_result = await TextEmbedder().embed(
+            {
+                "chunks": chunks_data,
+                "model_id": "text-embedding-3-small",
+                "dimensions": 1536,
+            }
+        )
 
         embeddings = embed_result.get("embeddings", [])
 
@@ -195,7 +213,9 @@ class IngestWorker:
         # Update source status
         async with get_db() as session:
             source_repo = SourceRepository(session)
-            await source_repo.update_status(UUID(source_id), "ready", completed_at=datetime.utcnow())
+            await source_repo.update_status(
+                UUID(source_id), "ready", completed_at=datetime.utcnow()
+            )
             await session.commit()
 
         logger.info("Embedding completed", source_id=source_id, embeddings=len(embeddings))
@@ -235,12 +255,14 @@ class IngestWorker:
                 result = await session.execute(
                     select(SourceChunk).where(
                         SourceChunk.source_id == source_id,
-                        SourceChunk.chunk_index == emb_data["chunk_index"]
+                        SourceChunk.chunk_index == emb_data["chunk_index"],
                     )
                 )
                 chunk = result.scalar_one_or_none()
                 if not chunk:
-                    logger.warning("Chunk not found for embedding", chunk_index=emb_data["chunk_index"])
+                    logger.warning(
+                        "Chunk not found for embedding", chunk_index=emb_data["chunk_index"]
+                    )
                     continue
 
                 embedding = Embedding(

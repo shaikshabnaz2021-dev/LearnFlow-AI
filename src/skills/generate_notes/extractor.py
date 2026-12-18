@@ -13,7 +13,6 @@ class NotesGenerationError(SkillExecutionError):
     """Notes generation specific error."""
 
 
-
 class NotesGenerator:
     """Generates structured learning notes from source chunks."""
 
@@ -51,6 +50,7 @@ Output format (JSON):
     def _get_model_gateway(self):
         if self.model_gateway is None:
             from src.infrastructure.ai.model_gateway import get_model_gateway
+
             self.model_gateway = get_model_gateway()
         return self.model_gateway
 
@@ -89,7 +89,10 @@ Output format (JSON):
             logger.info("Requesting notes generation", model=model_id, chunks=len(chunks))
 
             messages = [
-                {"role": "system", "content": "You are an expert learning content creator. Output only valid JSON."},
+                {
+                    "role": "system",
+                    "content": "You are an expert learning content creator. Output only valid JSON.",
+                },
                 {"role": "user", "content": prompt},
             ]
 
@@ -105,7 +108,9 @@ Output format (JSON):
             try:
                 parsed = json.loads(result.content)
             except json.JSONDecodeError as e:
-                logger.error("Failed to parse notes JSON", error=str(e), content=result.content[:500])
+                logger.error(
+                    "Failed to parse notes JSON", error=str(e), content=result.content[:500]
+                )
                 # Try to extract JSON from markdown code block
                 if "```json" in result.content:
                     json_str = result.content.split("```json")[1].split("```")[0]
@@ -123,17 +128,24 @@ Output format (JSON):
             max_chunk_idx = max((c.get("chunk_index", 0) for c in chunks), default=0)
             for claim_id, chunk_idx in parsed.get("citations", {}).items():
                 if not isinstance(chunk_idx, int) or chunk_idx < 0 or chunk_idx > max_chunk_idx:
-                    logger.warning("Invalid citation", claim_id=claim_id, chunk_idx=chunk_idx, max=max_chunk_idx)
+                    logger.warning(
+                        "Invalid citation",
+                        claim_id=claim_id,
+                        chunk_idx=chunk_idx,
+                        max=max_chunk_idx,
+                    )
 
             # Validate key concepts
             key_concepts = []
             for kc in parsed.get("key_concepts", []):
                 if isinstance(kc, dict) and "name" in kc and "definition" in kc:
-                    key_concepts.append({
-                        "name": kc["name"],
-                        "definition": kc["definition"],
-                        "chunk_indices": kc.get("chunk_indices", []),
-                    })
+                    key_concepts.append(
+                        {
+                            "name": kc["name"],
+                            "definition": kc["definition"],
+                            "chunk_indices": kc.get("chunk_indices", []),
+                        }
+                    )
 
             # Build output
             output = {
@@ -150,7 +162,9 @@ Output format (JSON):
                 },
             }
 
-            logger.info("Notes generation completed", title=output["title"], concepts=len(key_concepts))
+            logger.info(
+                "Notes generation completed", title=output["title"], concepts=len(key_concepts)
+            )
             return output
 
         except Exception as e:
@@ -173,8 +187,16 @@ if __name__ == "__main__":
     async def test():
         test_input = {
             "chunks": [
-                {"chunk_index": 0, "content": "Machine learning is a subset of AI that enables systems to learn from data.", "token_count": 20},
-                {"chunk_index": 1, "content": "Supervised learning uses labeled data to train models for classification and regression.", "token_count": 25},
+                {
+                    "chunk_index": 0,
+                    "content": "Machine learning is a subset of AI that enables systems to learn from data.",
+                    "token_count": 20,
+                },
+                {
+                    "chunk_index": 1,
+                    "content": "Supervised learning uses labeled data to train models for classification and regression.",
+                    "token_count": 25,
+                },
             ],
             "source_title": "Introduction to Machine Learning",
             "source_type": "text",

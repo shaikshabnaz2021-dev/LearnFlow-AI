@@ -16,8 +16,13 @@ class TestSkillRegistry:
     def test_list_skills(self):
         skills = list_skills()
         expected = [
-            "extract_pdf", "extract_text", "extract_youtube",
-            "chunk_text", "embed_text", "generate_notes", "generate_concepts"
+            "extract_pdf",
+            "extract_text",
+            "extract_youtube",
+            "chunk_text",
+            "embed_text",
+            "generate_notes",
+            "generate_concepts",
         ]
         assert set(skills) == set(expected)
 
@@ -37,11 +42,13 @@ class TestTextChunker:
         chunker = TextChunker()
         text = "This is a test document. " * 50  # ~500 words
 
-        result = await chunker.chunk({
-            "text": text,
-            "target_tokens": 300,
-            "overlap_ratio": 0.15,
-        })
+        result = await chunker.chunk(
+            {
+                "text": text,
+                "target_tokens": 300,
+                "overlap_ratio": 0.15,
+            }
+        )
 
         assert result["total_chunks"] > 1
         assert result["total_tokens"] > 0
@@ -54,10 +61,12 @@ class TestTextChunker:
         chunker = TextChunker()
         text = "Short text."
 
-        result = await chunker.chunk({
-            "text": text,
-            "target_tokens": 300,
-        })
+        result = await chunker.chunk(
+            {
+                "text": text,
+                "target_tokens": 300,
+            }
+        )
 
         assert result["total_chunks"] == 1
         assert result["chunks"][0]["content"] == "Short text."
@@ -78,11 +87,13 @@ class TestTextChunker:
         chunker = TextChunker()
         text = "word " * 200  # 200 words
 
-        result = await chunker.chunk({
-            "text": text,
-            "target_tokens": 100,
-            "overlap_ratio": 0.2,
-        })
+        result = await chunker.chunk(
+            {
+                "text": text,
+                "target_tokens": 100,
+                "overlap_ratio": 0.2,
+            }
+        )
 
         # Should have multiple chunks due to overlap
         assert result["total_chunks"] >= 2
@@ -96,10 +107,12 @@ class TestTextExtractor:
         from src.skills.extract_text.extractor import TextExtractor
 
         extractor = TextExtractor()
-        result = await extractor.extract({
-            "content": "This is a test document.\n\nIt has multiple paragraphs.\n\n# Heading\n\nSome content.",
-            "source_type": "markdown",
-        })
+        result = await extractor.extract(
+            {
+                "content": "This is a test document.\n\nIt has multiple paragraphs.\n\n# Heading\n\nSome content.",
+                "source_type": "markdown",
+            }
+        )
 
         assert result["total_chunks"] > 0
         assert "cleaning_applied" in result
@@ -111,10 +124,12 @@ class TestTextExtractor:
 
         extractor = TextExtractor()
         content = "Test\x00with\x00null\x00bytes"
-        result = await extractor.extract({
-            "content": content,
-            "source_type": "text",
-        })
+        result = await extractor.extract(
+            {
+                "content": content,
+                "source_type": "text",
+            }
+        )
 
         assert "\x00" not in result["chunks"][0]["content"]
         assert "removed_null_bytes" in result["cleaning_applied"]
@@ -145,17 +160,21 @@ class TestSkillIntegration:
 
         # Extract
         extractor = TextExtractor()
-        extract_result = await extractor.extract({
-            "content": "This is a test document. " * 100,
-            "source_type": "text",
-        })
+        extract_result = await extractor.extract(
+            {
+                "content": "This is a test document. " * 100,
+                "source_type": "text",
+            }
+        )
 
         # Chunk
         chunker = TextChunker()
-        chunk_result = await chunker.chunk({
-            "text": extract_result["chunks"][0]["content"],
-            "target_tokens": 200,
-        })
+        chunk_result = await chunker.chunk(
+            {
+                "text": extract_result["chunks"][0]["content"],
+                "target_tokens": 200,
+            }
+        )
 
         assert chunk_result["total_chunks"] >= 1
 

@@ -39,6 +39,7 @@ class PgvectorRetrievalPort(RetrievalPort):
     def _get_model_gateway(self):
         if self._model_gateway is None:
             from src.infrastructure.ai.model_gateway import get_model_gateway
+
             self._model_gateway = get_model_gateway()
         return self._model_gateway
 
@@ -75,7 +76,9 @@ class PgvectorRetrievalPort(RetrievalPort):
         if not fused_chunk_ids:
             return []
 
-        chunks = await self.get_chunks_by_ids(fused_chunk_ids, UUID("00000000-0000-0000-0000-000000000000"))  # Will be filtered by RLS
+        chunks = await self.get_chunks_by_ids(
+            fused_chunk_ids, UUID("00000000-0000-0000-0000-000000000000")
+        )  # Will be filtered by RLS
 
         # Map results by chunk_id for ordering
         chunk_map = {c.chunk_id: c for c in chunks}
@@ -85,7 +88,7 @@ class PgvectorRetrievalPort(RetrievalPort):
                 results.append(chunk_map[chunk_id])
 
         logger.debug("Hybrid search completed", results=len(results), user_id=str(user_id))
-        return results[:self.config.rrf_final_k]
+        return results[: self.config.rrf_final_k]
 
     async def vector_search(
         self,
@@ -146,18 +149,20 @@ class PgvectorRetrievalPort(RetrievalPort):
                 "query_vector": str(query_embedding),
                 "user_id": user_id,
                 "k": k,
-            }
+            },
         )
 
         results = []
         for row in result:
-            results.append(RetrievalResult(
-                chunk_id=row.id,
-                content=row.content,
-                score=row.score,
-                source_id=row.source_id,
-                metadata=row.metadata or {},
-            ))
+            results.append(
+                RetrievalResult(
+                    chunk_id=row.id,
+                    content=row.content,
+                    score=row.score,
+                    source_id=row.source_id,
+                    metadata=row.metadata or {},
+                )
+            )
 
         logger.debug("Vector search completed", results=len(results))
         return results
@@ -193,18 +198,20 @@ class PgvectorRetrievalPort(RetrievalPort):
                 "fts_query": fts_query,
                 "user_id": user_id,
                 "k": k,
-            }
+            },
         )
 
         results = []
         for row in result:
-            results.append(RetrievalResult(
-                chunk_id=row.id,
-                content=row.content,
-                score=float(row.rank),
-                source_id=row.source_id,
-                metadata=row.metadata or {},
-            ))
+            results.append(
+                RetrievalResult(
+                    chunk_id=row.id,
+                    content=row.content,
+                    score=float(row.rank),
+                    source_id=row.source_id,
+                    metadata=row.metadata or {},
+                )
+            )
 
         logger.debug("FTS search completed", results=len(results))
         return results
@@ -230,21 +237,23 @@ class PgvectorRetrievalPort(RetrievalPort):
                     sc.metadata,
                     1.0 as score
                 FROM source_chunks sc
-                WHERE sc.id IN ({','.join([f':cid_{i}' for i in range(len(chunk_ids))])})
+                WHERE sc.id IN ({",".join([f":cid_{i}" for i in range(len(chunk_ids))])})
                   AND sc.user_id = :user_id
             """),
-            {f"cid_{i}": cid for i, cid in enumerate(chunk_ids)} | {"user_id": user_id}
+            {f"cid_{i}": cid for i, cid in enumerate(chunk_ids)} | {"user_id": user_id},
         )
 
         results = []
         for row in result:
-            results.append(RetrievalResult(
-                chunk_id=row.id,
-                content=row.content,
-                score=1.0,
-                source_id=row.source_id,
-                metadata=row.metadata or {},
-            ))
+            results.append(
+                RetrievalResult(
+                    chunk_id=row.id,
+                    content=row.content,
+                    score=1.0,
+                    source_id=row.source_id,
+                    metadata=row.metadata or {},
+                )
+            )
 
         return results
 
@@ -269,18 +278,20 @@ class PgvectorRetrievalPort(RetrievalPort):
                 ORDER BY sc.chunk_index
                 LIMIT :limit
             """),
-            {"source_id": source_id, "user_id": user_id, "limit": limit}
+            {"source_id": source_id, "user_id": user_id, "limit": limit},
         )
 
         results = []
         for row in result:
-            results.append(RetrievalResult(
-                chunk_id=row.id,
-                content=row.content,
-                score=1.0,
-                source_id=row.source_id,
-                metadata=row.metadata or {},
-            ))
+            results.append(
+                RetrievalResult(
+                    chunk_id=row.id,
+                    content=row.content,
+                    score=1.0,
+                    source_id=row.source_id,
+                    metadata=row.metadata or {},
+                )
+            )
 
         return results
 

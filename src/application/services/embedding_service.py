@@ -47,21 +47,26 @@ class EmbeddingService:
         # Prepare chunks for embedding
         chunks_data = []
         for chunk in chunks:
-            chunks_data.append({
-                "chunk_index": chunk.chunk_index,
-                "content": chunk.content,
-                "token_count": chunk.token_count,
-            })
+            chunks_data.append(
+                {
+                    "chunk_index": chunk.chunk_index,
+                    "content": chunk.content,
+                    "token_count": chunk.token_count,
+                }
+            )
 
         # Generate embeddings via skill
         from src.skills.embed_text.extractor import TextEmbedder
+
         embedder = TextEmbedder()
 
-        result = await embedder.embed({
-            "chunks": chunks_data,
-            "model_id": model_id,
-            "dimensions": 1536,
-        })
+        result = await embedder.embed(
+            {
+                "chunks": chunks_data,
+                "model_id": model_id,
+                "dimensions": 1536,
+            }
+        )
 
         embeddings = result.get("embeddings", [])
 
@@ -92,7 +97,12 @@ class EmbeddingService:
         to_version: int,
     ) -> dict:
         """Re-embed source chunks with new embedding model version."""
-        logger.info("Re-embedding source", source_id=str(source_id), from_version=from_version, to_version=to_version)
+        logger.info(
+            "Re-embedding source",
+            source_id=str(source_id),
+            from_version=from_version,
+            to_version=to_version,
+        )
 
         # Get new embedding version
         new_version = await self._get_embedding_version(to_version)
@@ -105,20 +115,25 @@ class EmbeddingService:
         # Generate new embeddings
         chunks_data = []
         for chunk in chunks:
-            chunks_data.append({
-                "chunk_index": chunk.chunk_index,
-                "content": chunk.content,
-                "token_count": chunk.token_count,
-            })
+            chunks_data.append(
+                {
+                    "chunk_index": chunk.chunk_index,
+                    "content": chunk.content,
+                    "token_count": chunk.token_count,
+                }
+            )
 
         from src.skills.embed_text.extractor import TextEmbedder
+
         embedder = TextEmbedder()
 
-        result = await embedder.embed({
-            "chunks": chunks_data,
-            "model_id": new_version.model_id,
-            "dimensions": new_version.dimension,
-        })
+        result = await embedder.embed(
+            {
+                "chunks": chunks_data,
+                "model_id": new_version.model_id,
+                "dimensions": new_version.dimension,
+            }
+        )
 
         embeddings = result.get("embeddings", [])
 
@@ -142,10 +157,14 @@ class EmbeddingService:
         user_id: UUID,
     ) -> list[Any]:
         """Get all chunks for a source."""
-        stmt = select(SourceChunk).where(
-            SourceChunk.source_id == source_id,
-            SourceChunk.user_id == user_id,
-        ).order_by(SourceChunk.chunk_index)
+        stmt = (
+            select(SourceChunk)
+            .where(
+                SourceChunk.source_id == source_id,
+                SourceChunk.user_id == user_id,
+            )
+            .order_by(SourceChunk.chunk_index)
+        )
 
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
@@ -167,7 +186,7 @@ class EmbeddingService:
             result = await self.session.execute(
                 select(SourceChunk).where(
                     SourceChunk.source_id == source_id,
-                    SourceChunk.chunk_index == emb_data["chunk_index"]
+                    SourceChunk.chunk_index == emb_data["chunk_index"],
                 )
             )
             chunk = result.scalar_one_or_none()
