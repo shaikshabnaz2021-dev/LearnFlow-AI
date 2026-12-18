@@ -1,8 +1,6 @@
 # LearnFlow AI - Embed Text Skill
 # Generate vector embeddings via ModelGateway
 
-import logging
-from typing import List, Dict, Any, Optional
 
 from src.shared import get_logger, get_model_gateway
 from src.shared.exceptions import SkillExecutionError
@@ -12,7 +10,7 @@ logger = get_logger("embed_text")
 
 class EmbeddingError(SkillExecutionError):
     """Embedding generation specific error."""
-    pass
+
 
 
 class TextEmbedder:
@@ -60,7 +58,7 @@ class TextEmbedder:
 
             # Build output embeddings
             embeddings_output = []
-            for i, (chunk, embedding) in enumerate(zip(valid_chunks, embeddings)):
+            for i, (chunk, embedding) in enumerate(zip(valid_chunks, embeddings, strict=False)):
                 embeddings_output.append({
                     "chunk_index": chunk.get("chunk_index", i),
                     "embedding": embedding,
@@ -68,7 +66,7 @@ class TextEmbedder:
                     "dimension": len(embedding),
                 })
 
-            total_tokens = sum(c.get("token_count", 0) for chunk in valid_chunks)
+            total_tokens = sum(chunk.get("token_count", 0) for chunk in valid_chunks)
 
             logger.info(
                 "Embedding generation completed",
@@ -86,7 +84,7 @@ class TextEmbedder:
 
         except Exception as e:
             logger.error("Embedding generation failed", error=str(e))
-            raise EmbeddingError(f"Embedding generation failed: {str(e)}")
+            raise EmbeddingError(f"Embedding generation failed: {e!s}")
 
 
 # Skill entry point
@@ -115,10 +113,9 @@ if __name__ == "__main__":
             print(f"Embeddings generated: {result['total_chunks']}")
             print(f"Model: {result['model_id']}")
             print(f"Dimension: {result['dimension']}")
-            for emb in result['embeddings']:
+            for emb in result["embeddings"]:
                 print(f"  Chunk {emb['chunk_index']}: dim={len(emb['embedding'])}, first 5={emb['embedding'][:5]}")
         except Exception as e:
             print(f"Error: {e}")
 
-    import asyncio
     asyncio.run(test())

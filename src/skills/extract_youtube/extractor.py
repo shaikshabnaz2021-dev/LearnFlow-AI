@@ -2,20 +2,21 @@
 # Extracts transcript and metadata from YouTube videos
 
 import re
-import logging
-from typing import List, Dict, Any, Optional
-from urllib.parse import urlparse, parse_qs
+from typing import Any
+from urllib.parse import parse_qs, urlparse
 
-from src.skills.extract_youtube.models import ExtractYouTubeInput, ExtractYouTubeOutput, YouTubeChunk
 from src.shared import get_logger
-from src.shared.exceptions import SkillExecutionError, DomainValidationError
+from src.shared.exceptions import DomainValidationError, SkillExecutionError
+from src.skills.extract_youtube.models import (
+    ExtractYouTubeInput,
+)
 
 logger = get_logger("extract_youtube")
 
 
 class YouTubeExtractionError(SkillExecutionError):
     """YouTube extraction specific error."""
-    pass
+
 
 
 class YouTubeExtractor:
@@ -27,7 +28,6 @@ class YouTubeExtractor:
 
     async def extract(self, input_data: dict) -> dict:
         """Extract transcript and metadata from YouTube video."""
-        from src.skills.extract_youtube.models import ExtractYouTubeInput
         input_model = ExtractYouTubeInput(**input_data)
 
         logger.info("Starting YouTube extraction", url=str(input_model.url))
@@ -48,7 +48,7 @@ class YouTubeExtractor:
             metadata = await self._get_video_metadata(video_id)
 
             # Combine transcript into full text
-            full_transcript = " ".join([c["text"] for c in transcript_data["chunks"]])
+            " ".join([c["text"] for c in transcript_data["chunks"]])
 
             # Chunk transcript with timestamps
             chunks = self._chunk_transcript(
@@ -73,7 +73,7 @@ class YouTubeExtractor:
 
         except Exception as e:
             logger.error("YouTube extraction failed", error=str(e))
-            raise YouTubeExtractionError(f"YouTube extraction failed: {str(e)}")
+            raise YouTubeExtractionError(f"YouTube extraction failed: {e!s}")
 
     def _extract_video_id(self, url: str) -> str:
         """Extract video ID from YouTube URL."""
@@ -108,15 +108,15 @@ class YouTubeExtractor:
         self,
         video_id: str,
         prefer_captions: bool = True,
-        languages: List[str] = None,
-    ) -> Dict[str, Any]:
+        languages: list[str] | None = None,
+    ) -> dict[str, Any]:
         """Get transcript using youtube-transcript-api."""
         # Lazy import to avoid dependency issues at import time
         try:
             from youtube_transcript_api import YouTubeTranscriptApi
             from youtube_transcript_api._errors import (
-                TranscriptsDisabled,
                 NoTranscriptFound,
+                TranscriptsDisabled,
                 VideoUnavailable,
             )
         except ImportError:
@@ -185,9 +185,9 @@ class YouTubeExtractor:
             raise YouTubeExtractionError(f"No transcript found for video {video_id} in languages {languages}")
         except Exception as e:
             logger.error("Transcript extraction failed", error=str(e))
-            raise YouTubeExtractionError(f"Transcript extraction failed: {str(e)}")
+            raise YouTubeExtractionError(f"Transcript extraction failed: {e!s}")
 
-    async def _get_video_metadata(self, video_id: str) -> Dict[str, Any]:
+    async def _get_video_metadata(self, video_id: str) -> dict[str, Any]:
         """Get video metadata using yt-dlp."""
         # Lazy import
         try:
@@ -220,24 +220,21 @@ class YouTubeExtractor:
 
     def _chunk_transcript(
         self,
-        transcript_chunks: List[Dict],
+        transcript_chunks: list[dict],
         target_tokens: int = 500,
         overlap_ratio: float = 0.15,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """Chunk transcript with timestamps preserved."""
         if not transcript_chunks:
             return []
 
         # Combine all text for token estimation
         full_text = " ".join([c["text"] for c in transcript_chunks])
-        words = full_text.split()
+        full_text.split()
         target_words = int(500 / 1.3)  # ~500 tokens
-        overlap_words = int(target_words * 0.15)
+        int(target_words * 0.15)
 
         chunks = []
-        chunk_index = 0
-        start_word_idx = 0
-        char_offset = 0
 
         # We need to map word indices back to timestamp chunks
         # Build word-to-timestamp mapping
@@ -283,8 +280,7 @@ class YouTubeExtractor:
 
             # Move with overlap
             start_idx = end_idx - int(len(chunk_words) * 0.15)
-            if start_idx < 0:
-                start_idx = 0
+            start_idx = max(start_idx, 0)
 
             if end_idx >= len(word_timestamps):
                 break
@@ -317,7 +313,7 @@ if __name__ == "__main__":
             print(f"Title: {result['title']}")
             print(f"Duration: {result['duration_seconds']}s")
             print(f"Chunks: {len(result['chunks'])}")
-            for chunk in result['chunks'][:3]:
+            for chunk in result["chunks"][:3]:
                 print(f"  Chunk {chunk['chunk_index']}: {chunk['content'][:50]}... ({chunk['start_seconds']}s-{chunk['end_seconds']}s)")
         except Exception as e:
             print(f"Error: {e}")

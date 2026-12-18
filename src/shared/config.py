@@ -2,7 +2,7 @@
 # Wave 0.6/0.8 compliant: Pydantic Settings with environment-driven config
 
 from functools import lru_cache
-from typing import Optional
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -48,15 +48,15 @@ class Settings(BaseSettings):
 
     # AWS
     AWS_REGION: str = Field(default="ap-south-1", description="AWS region (Mumbai)")
-    AWS_ACCESS_KEY_ID: Optional[str] = None
-    AWS_SECRET_ACCESS_KEY: Optional[str] = None
+    AWS_ACCESS_KEY_ID: str | None = None
+    AWS_SECRET_ACCESS_KEY: str | None = None
 
     # Cognito
-    COGNITO_USER_POOL_ID: Optional[str] = None
-    COGNITO_CLIENT_ID: Optional[str] = None
-    COGNITO_CLIENT_SECRET: Optional[str] = None
+    COGNITO_USER_POOL_ID: str | None = None
+    COGNITO_CLIENT_ID: str | None = None
+    COGNITO_CLIENT_SECRET: str | None = None
     COGNITO_REGION: str = Field(default="ap-south-1")
-    COGNITO_JWKS_URL: Optional[str] = None
+    COGNITO_JWKS_URL: str | None = None
 
     # JWT
     JWT_ALGORITHM: str = "RS256"
@@ -64,28 +64,28 @@ class Settings(BaseSettings):
     JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 30
 
     # Model Gateway (OpenAI)
-    OPENAI_API_KEY: Optional[str] = None
-    OPENAI_ORGANIZATION: Optional[str] = None
+    OPENAI_API_KEY: str | None = None
+    OPENAI_ORGANIZATION: str | None = None
     OPENAI_DEFAULT_MODEL: str = "gpt-4o-mini"
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
     OPENAI_EMBEDDING_DIMENSIONS: int = 1536
 
     # Ollama (optional, for private inference)
-    OLLAMA_BASE_URL: Optional[str] = None
+    OLLAMA_BASE_URL: str | None = None
     OLLAMA_MODEL: str = "llama3.1:8b"
 
     # S3
-    S3_BUCKET_NAME: Optional[str] = None
+    S3_BUCKET_NAME: str | None = None
     S3_REGION: str = Field(default="ap-south-1")
     S3_PRESIGNED_URL_EXPIRY: int = 3600
 
     # SQS
-    SQS_INGEST_QUEUE_URL: Optional[str] = None
-    SQS_AI_QUEUE_URL: Optional[str] = None
+    SQS_INGEST_QUEUE_URL: str | None = None
+    SQS_AI_QUEUE_URL: str | None = None
     SQS_REGION: str = Field(default="ap-south-1")
 
     # EventBridge
-    EVENTBRIDGE_BUS_NAME: Optional[str] = None
+    EVENTBRIDGE_BUS_NAME: str | None = None
 
     # Rate Limiting
     RATE_LIMIT_FREE_RPM: int = 60
@@ -106,12 +106,12 @@ class Settings(BaseSettings):
 
     # Pricing
     PRICE_PRO_MONTHLY_INR: int = 149
-    PRICE_PRO_ANNUAL_INR: Optional[int] = None
+    PRICE_PRO_ANNUAL_INR: int | None = None
 
     # Payment (Razorpay)
-    RAZORPAY_KEY_ID: Optional[str] = None
-    RAZORPAY_KEY_SECRET: Optional[str] = None
-    RAZORPAY_WEBHOOK_SECRET: Optional[str] = None
+    RAZORPAY_KEY_ID: str | None = None
+    RAZORPAY_KEY_SECRET: str | None = None
+    RAZORPAY_WEBHOOK_SECRET: str | None = None
 
     # Feature Flags
     FEATURE_VISUAL_STUDIO: bool = False
@@ -121,17 +121,17 @@ class Settings(BaseSettings):
 
     # Monitoring
     LOG_LEVEL: str = "INFO"
-    OTEL_EXPORTER_OTLP_ENDPOINT: Optional[str] = None
+    OTEL_EXPORTER_OTLP_ENDPOINT: str | None = None
     OTEL_SERVICE_NAME: str = "learnflow-api"
 
     # CORS
     CORS_ORIGINS: list[str] = Field(default_factory=lambda: ["http://localhost:8501", "http://localhost:3000"])
 
     # Email (for notifications)
-    SMTP_HOST: Optional[str] = None
+    SMTP_HOST: str | None = None
     SMTP_PORT: int = 587
-    SMTP_USER: Optional[str] = None
-    SMTP_PASSWORD: Optional[str] = None
+    SMTP_USER: str | None = None
+    SMTP_PASSWORD: str | None = None
     EMAIL_FROM: str = "noreply@learnflow.ai"
 
 

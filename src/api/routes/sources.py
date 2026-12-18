@@ -1,28 +1,34 @@
 # LearnFlow AI - Sources Routes
 # Knowledge Bank API endpoints
 
-from typing import Optional
-from uuid import UUID
+import json
+from datetime import datetime
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
-from fastapi.responses import JSONResponse
-
-from src.shared import get_logger
-from src.api.schemas.sources import (
-    SourceCreate,
-    SourceUpdate,
-    SourceResponse,
-    SourceDetailResponse,
-    SourceListResponse,
-    SourceStatusResponse,
-    SourceChunkResponse,
-    SourceChunkListResponse,
-    SearchRequest,
-    SearchResponse,
-    SourceRetryRequest,
-    SourceImportResponse,
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
 )
-from src.api.schemas.auth import UserProfileResponse
+
+from src.api.schemas.sources import (
+    SearchResponse,
+    SourceChunkListResponse,
+    SourceDetailResponse,
+    SourceImportResponse,
+    SourceListResponse,
+    SourceResponse,
+    SourceRetryRequest,
+    SourceStatusResponse,
+    SourceUpdate,
+)
+from src.shared import get_logger
 
 router = APIRouter(prefix="/sources", tags=["Sources"])
 logger = get_logger("sources")
@@ -37,19 +43,19 @@ async def get_current_user_id(request: Request) -> str:
 async def get_source_service():
     """Get source service instance."""
     # Placeholder - implement actual service
-    return None
+    return
 
 
 async def get_search_service():
     """Get search service instance."""
     # Placeholder - implement actual service
-    return None
+    return
 
 
 async def get_job_service():
     """Get job service instance."""
     # Placeholder - implement actual service
-    return None
+    return
 
 
 @router.post(
@@ -62,14 +68,13 @@ async def create_source(
     request: Request,
     source_type: str = Form(..., pattern="^(youtube|pdf|text|markdown|audio|video)$"),
     title: str = Form(..., min_length=1, max_length=500),
-    original_url: Optional[str] = Form(None),
-    file: Optional[UploadFile] = File(None),
-    metadata: Optional[str] = Form(None),
+    original_url: str | None = Form(None),
+    file: UploadFile | None = File(None),
+    metadata: str | None = Form(None),
     language: str = Form("en"),
     current_user_id: str = Depends(get_current_user_id),
 ) -> SourceImportResponse:
-    """
-    Import a new learning source.
+    """Import a new learning source.
 
     Supports multiple input types:
     - **YouTube**: Provide `original_url` with YouTube URL
@@ -126,11 +131,9 @@ async def create_source(
             )
 
     # Parse metadata if provided
-    parsed_metadata = {}
     if metadata:
         try:
-            import json
-            parsed_metadata = json.loads(metadata)
+            json.loads(metadata)
         except json.JSONDecodeError:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -150,7 +153,6 @@ async def create_source(
     # )
 
     # Mock response for development
-    from uuid import uuid4
     mock_source_id = uuid4()
     mock_job_id = uuid4()
 
@@ -176,15 +178,14 @@ async def create_source(
 )
 async def list_sources(
     request: Request,
-    cursor: Optional[str] = Query(None, description="Pagination cursor"),
+    cursor: str | None = Query(None, description="Pagination cursor"),
     limit: int = Query(20, ge=1, le=100, description="Page size"),
     sort: str = Query("-created_at", description="Sort field (prefix - for desc)"),
-    type: Optional[str] = Query(None, pattern="^(youtube|pdf|text|markdown|audio|video)$"),
-    status: Optional[str] = Query(None, pattern="^(queued|extracting|embedding|ready|failed)$"),
+    type: str | None = Query(None, pattern="^(youtube|pdf|text|markdown|audio|video)$"),
+    status: str | None = Query(None, pattern="^(queued|extracting|embedding|ready|failed)$"),
     current_user_id: str = Depends(get_current_user_id),
 ) -> SourceListResponse:
-    """
-    List user's sources with pagination, filtering, and sorting.
+    """List user's sources with pagination, filtering, and sorting.
 
     **Filters:**
     - `type`: Filter by source type
@@ -233,14 +234,13 @@ async def search_sources(
     request: Request,
     q: str = Query(..., min_length=1, max_length=1000, alias="query", description="Search query"),
     mode: str = Query("hybrid", pattern="^(hybrid|vector|fts)$"),
-    type: Optional[str] = Query(None, pattern="^(youtube|pdf|text|markdown|audio|video)$"),
-    status: Optional[str] = Query(None, pattern="^(queued|extracting|embedding|ready|failed)$"),
+    type: str | None = Query(None, pattern="^(youtube|pdf|text|markdown|audio|video)$"),
+    status: str | None = Query(None, pattern="^(queued|extracting|embedding|ready|failed)$"),
     limit: int = Query(10, ge=1, le=100),
-    cursor: Optional[str] = Query(None),
+    cursor: str | None = Query(None),
     current_user_id: str = Depends(get_current_user_id),
 ) -> SearchResponse:
-    """
-    Search user's sources using hybrid retrieval (vector + FTS via RRF).
+    """Search user's sources using hybrid retrieval (vector + FTS via RRF).
 
     **Modes:**
     - `hybrid`: Vector similarity + FTS fused by RRF (default)
@@ -295,7 +295,6 @@ async def get_source(
     #     raise HTTPException(status_code=404, detail="Source not found")
 
     # Mock response
-    from datetime import datetime
     return SourceDetailResponse(
         id=source_id,
         type="text",
@@ -348,8 +347,7 @@ async def delete_source(
     source_id: UUID,
     current_user_id: str = Depends(get_current_user_id),
 ) -> None:
-    """
-    Delete source and all derived data (chunks, embeddings, notes, concepts, cards).
+    """Delete source and all derived data (chunks, embeddings, notes, concepts, cards).
     Cascading delete with confirmation.
     """
     logger.warning("Source deletion requested", user_id=current_user_id, source_id=str(source_id))
@@ -389,7 +387,7 @@ async def get_source_status(
 async def list_source_chunks(
     request: Request,
     source_id: UUID,
-    cursor: Optional[str] = Query(None),
+    cursor: str | None = Query(None),
     limit: int = Query(20, ge=1, le=100),
     current_user_id: str = Depends(get_current_user_id),
 ) -> SourceChunkListResponse:

@@ -2,20 +2,20 @@
 # JWT verification, token management, Cognito integration
 
 import time
-from typing import Any, Dict, List, Optional
-from urllib.parse import urljoin
+from typing import Any
 
 import httpx
-from jose import jwt, JWTError
-from jose.utils import base64url_decode
+from fastapi import Request
+from jose import JWTError, jwt
 
-from src.shared import settings, get_logger
+from src.shared import get_logger, settings
 from src.shared.exceptions import (
     AuthenticationError,
+    ConfigurationError,
+    InvalidCredentialsError,
     TokenExpiredError,
     TokenInvalidError,
     TokenRevokedError,
-    InvalidCredentialsError,
 )
 
 logger = get_logger("cognito")
@@ -30,11 +30,11 @@ class CognitoAuth:
         self.client_secret = settings.COGNITO_CLIENT_SECRET
         self.region = settings.COGNITO_REGION
         self.jwks_url = settings.COGNITO_JWKS_URL or f"https://cognito-idp.{self.region}.amazonaws.com/{self.user_pool_id}/.well-known/jwks.json"
-        self._jwks_cache: Optional[Dict] = None
+        self._jwks_cache: dict | None = None
         self._jwks_fetched_at: float = 0
         self._jwks_ttl = 3600  # 1 hour cache
 
-    async def _fetch_jwks(self) -> Dict:
+    async def _fetch_jwks(self) -> dict:
         """Fetch JWKS from Cognito with caching."""
         now = time.time()
         if self._jwks_cache and (now - self._jwks_fetched_at) < self._jwks_ttl:
@@ -48,7 +48,7 @@ class CognitoAuth:
             logger.info("JWKS fetched and cached")
             return self._jwks_cache
 
-    def _get_signing_key(self, kid: str) -> Dict:
+    def _get_signing_key(self, kid: str) -> dict:
         """Get signing key from JWKS by key ID."""
         jwks = self._jwks_cache or {}
         for key in jwks.get("keys", []):
@@ -56,9 +56,8 @@ class CognitoAuth:
                 return key
         raise TokenInvalidError("Signing key not found in JWKS")
 
-    async def verify_token(self, token: str) -> Dict[str, Any]:
-        """
-        Verify Cognito JWT token.
+    async def verify_token(self, token: str) -> dict[str, Any]:
+        """Verify Cognito JWT token.
         Returns decoded claims if valid.
         """
         try:
@@ -88,36 +87,36 @@ class CognitoAuth:
         except jwt.ExpiredSignatureError:
             raise TokenExpiredError("Token has expired")
         except jwt.JWTClaimsError as e:
-            raise TokenInvalidError(f"Invalid token claims: {str(e)}")
+            raise TokenInvalidError(f"Invalid token claims: {e!s}")
         except JWTError as e:
-            raise TokenInvalidError(f"Token verification failed: {str(e)}")
+            raise TokenInvalidError(f"Token verification failed: {e!s}")
         except Exception as e:
             logger.error("Token verification error", error=str(e))
             raise TokenInvalidError("Token verification failed")
 
-    async def verify_access_token(self, token: str) -> Dict[str, Any]:
+    async def verify_access_token(self, token: str) -> dict[str, Any]:
         """Verify access token specifically."""
         claims = await self.verify_token(token)
         if claims.get("token_use") != "access":
             raise TokenInvalidError("Token is not an access token")
         return claims
 
-    async def verify_id_token(self, token: str) -> Dict[str, Any]:
+    async def verify_id_token(self, token: str) -> dict[str, Any]:
         """Verify ID token specifically."""
         claims = await self.verify_token(token)
         if claims.get("token_use") != "id":
             raise TokenInvalidError("Token is not an ID token")
         return claims
 
-    def get_user_id_from_claims(self, claims: Dict[str, Any]) -> str:
+    def get_user_id_from_claims(self, claims: dict[str, Any]) -> str:
         """Extract user ID (sub) from claims."""
         return claims.get("sub", "")
 
-    def get_token_expiry(self, claims: Dict[str, Any]) -> int:
+    def get_token_expiry(self, claims: dict[str, Any]) -> int:
         """Get token expiry timestamp."""
         return claims.get("exp", 0)
 
-    async def refresh_access_token(self, refresh_token: str) -> Dict[str, Any]:
+    async def refresh_access_token(self, refresh_token: str) -> dict[str, Any]:
         """Refresh access token using refresh token."""
         if not self.client_secret:
             raise ConfigurationError("Client secret required for token refresh")
@@ -170,7 +169,7 @@ class CognitoAuth:
 
         return response.status_code == 200
 
-    async def get_user_info(self, access_token: str) -> Dict[str, Any]:
+    async def get_user_info(self, access_token: str) -> dict[str, Any]:
         """Get user info from Cognito UserInfo endpoint."""
         userinfo_url = f"https://cognito-idp.{self.region}.amazonaws.com/{self.user_pool_id}/oauth2/userInfo"
 
@@ -184,7 +183,7 @@ class CognitoAuth:
 
         return response.json()
 
-    async def initiate_auth(self, username: str, password: str) -> Dict[str, Any]:
+    async def initiate_auth(self, username: str, password: str) -> dict[str, Any]:
         """Initiate authentication flow (USER_PASSWORD_AUTH)."""
         if not self.client_secret:
             raise ConfigurationError("Client secret required for authentication")
@@ -206,7 +205,7 @@ class CognitoAuth:
 
         if response.status_code != 200:
             logger.warning("Authentication failed", username=username, status=response.status_code)
-            raise InvalidCredentialsError()
+            raise InvalidCredentialsError
 
         tokens = response.json()
         logger.info("User authenticated", username=username)
@@ -218,7 +217,7 @@ class CognitoAuth:
             "token_type": tokens.get("token_type", "Bearer"),
         }
 
-    async def sign_up(self, email: str, password: str, attributes: Dict[str, str] = None) -> Dict[str, Any]:
+    async def sign_up(self, email: str, password: str, attributes: dict[str, str] | None = None) -> dict[str, Any]:
         """Sign up a new user (admin or self-signup)."""
         # For self-signup, use the Cognito hosted UI or admin API
         # This is a placeholder for admin-initiated signup
@@ -226,7 +225,7 @@ class CognitoAuth:
 
 
 # Global instance
-_cognito_auth: Optional[CognitoAuth] = None
+_cognito_auth: CognitoAuth | None = None
 
 
 def get_cognito_auth() -> CognitoAuth:
@@ -238,7 +237,7 @@ def get_cognito_auth() -> CognitoAuth:
 
 
 # Dependency for FastAPI
-async def get_current_user_id(token: str = None) -> str:
+async def get_current_user_id(token: str | None = None) -> str:
     """Extract user ID from JWT token."""
     if not token:
         raise AuthenticationError("Missing authorization token")

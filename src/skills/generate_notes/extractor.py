@@ -2,11 +2,8 @@
 # Generates structured learning notes from source chunks with citations
 
 import json
-import logging
-from typing import List, Dict, Any, Optional
 
-from src.skills.generate_notes.models import GenerateNotesInput, GenerateNotesOutput, KeyConcept
-from src.shared import get_logger, get_model_gateway
+from src.shared import get_logger
 from src.shared.exceptions import SkillExecutionError
 
 logger = get_logger("generate_notes")
@@ -14,7 +11,7 @@ logger = get_logger("generate_notes")
 
 class NotesGenerationError(SkillExecutionError):
     """Notes generation specific error."""
-    pass
+
 
 
 class NotesGenerator:
@@ -114,7 +111,7 @@ Output format (JSON):
                     json_str = result.content.split("```json")[1].split("```")[0]
                     parsed = json.loads(json_str)
                 else:
-                    raise NotesGenerationError(f"Failed to parse notes JSON: {str(e)}")
+                    raise NotesGenerationError(f"Failed to parse notes JSON: {e!s}")
 
             # Validate required fields
             required_fields = ["title", "content_md", "citations", "key_concepts"]
@@ -158,7 +155,7 @@ Output format (JSON):
 
         except Exception as e:
             logger.error("Notes generation failed", error=str(e))
-            raise NotesGenerationError(f"Notes generation failed: {str(e)}")
+            raise NotesGenerationError(f"Notes generation failed: {e!s}")
 
 
 # Skill entry point
@@ -176,8 +173,8 @@ if __name__ == "__main__":
     async def test():
         test_input = {
             "chunks": [
-                {"chunk_index": 0, "content": "Machine learning is a subset of AI that enables systems to learn from data.", "token_count": 20, "chunk_index": 0},
-                {"chunk_index": 1, "content": "Supervised learning uses labeled data to train models for classification and regression.", "token_count": 25, "chunk_index": 1},
+                {"chunk_index": 0, "content": "Machine learning is a subset of AI that enables systems to learn from data.", "token_count": 20},
+                {"chunk_index": 1, "content": "Supervised learning uses labeled data to train models for classification and regression.", "token_count": 25},
             ],
             "source_title": "Introduction to Machine Learning",
             "source_type": "text",
@@ -190,7 +187,7 @@ if __name__ == "__main__":
             print(f"Content length: {len(result['content_md'])}")
             print(f"Citations: {result['citations']}")
             print(f"Key concepts: {len(result['key_concepts'])}")
-            for kc in result['key_concepts']:
+            for kc in result["key_concepts"]:
                 print(f"  - {kc['name']}: {kc['definition'][:50]}...")
         except Exception as e:
             print(f"Error: {e}")

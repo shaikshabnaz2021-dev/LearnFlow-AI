@@ -1,8 +1,6 @@
 # LearnFlow AI - Text Chunking Skill
 # Splits text into overlapping chunks with token counting
 
-import logging
-from typing import List, Dict, Any, Optional
 
 from src.shared import get_logger
 from src.shared.exceptions import SkillExecutionError
@@ -12,7 +10,7 @@ logger = get_logger("chunk_text")
 
 class ChunkingError(SkillExecutionError):
     """Text chunking specific error."""
-    pass
+
 
 
 class TextChunker:
@@ -33,7 +31,7 @@ class TextChunker:
             target_tokens = input_data.get("target_tokens", 500)
             overlap_ratio = input_data.get("overlap_ratio", 0.15)
             min_chunk_tokens = input_data.get("min_chunk_tokens", 50)
-            metadata = input_data.get("metadata", {})
+            input_data.get("metadata", {})
 
             # Validate parameters
             if target_tokens < 50:
@@ -93,8 +91,7 @@ class TextChunker:
                     break
 
                 start = end - overlap_words
-                if start < 0:
-                    start = 0
+                start = max(start, 0)
 
             total_tokens = sum(c["token_count"] for c in chunks)
             avg_tokens = total_tokens / len(chunks) if chunks else 0
@@ -115,7 +112,7 @@ class TextChunker:
 
         except Exception as e:
             logger.error("Text chunking failed", error=str(e))
-            raise ChunkingError(f"Text chunking failed: {str(e)}")
+            raise ChunkingError(f"Text chunking failed: {e!s}")
 
     def _estimate_tokens(self, text: str) -> int:
         """Estimate token count (rough approximation: words * 1.3)."""
@@ -152,8 +149,7 @@ if __name__ == "__main__":
         print(f"Total chunks: {result['total_chunks']}")
         print(f"Total tokens: {result['total_tokens']}")
         print(f"Avg chunk tokens: {result['average_chunk_tokens']}")
-        for chunk in result['chunks'][:3]:
+        for chunk in result["chunks"][:3]:
             print(f"  Chunk {chunk['chunk_index']}: {chunk['token_count']} tokens - {chunk['content'][:50]}...")
 
-    import asyncio
     asyncio.run(test())

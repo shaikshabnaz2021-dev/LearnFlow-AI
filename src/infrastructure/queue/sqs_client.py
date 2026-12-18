@@ -2,12 +2,13 @@
 # Job queue operations with SQS
 
 import json
+from typing import Any
+
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
-from typing import Any, Dict, List, Optional
 
-from src.shared import settings, get_logger
+from src.shared import get_logger, settings
 from src.shared.exceptions import InternalError
 
 logger = get_logger("sqs")
@@ -34,7 +35,7 @@ class SQSClient:
             return self.ingest_queue_url
         return self.ai_queue_url
 
-    async def send_job(self, job_type: str, payload: Dict[str, Any]) -> str:
+    async def send_job(self, job_type: str, payload: dict[str, Any]) -> str:
         """Send job to appropriate queue."""
         queue_url = self._get_queue_url(job_type)
 
@@ -60,7 +61,7 @@ class SQSClient:
             logger.error("Failed to send job to SQS", error=str(e))
             raise InternalError("Failed to queue job")
 
-    async def send_batch_jobs(self, jobs: List[Dict[str, Any]]) -> List[str]:
+    async def send_batch_jobs(self, jobs: list[dict[str, Any]]) -> list[str]:
         """Send multiple jobs in batch (max 10)."""
         if not jobs:
             return []
@@ -118,7 +119,7 @@ class SQSClient:
         queue_type: str = "ingest",
         max_messages: int = 10,
         wait_time: int = 20,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Receive messages from queue."""
         queue_url = self.ingest_queue_url if queue_type == "ingest" else self.ai_queue_url
 

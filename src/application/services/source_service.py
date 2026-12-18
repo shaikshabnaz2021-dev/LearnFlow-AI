@@ -1,36 +1,31 @@
 # LearnFlow AI - Source Service
 # Knowledge Bank business logic
 
-import json
 import uuid
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
 from uuid import UUID
 
-from sqlalchemy import select, func, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
-from src.shared import get_logger, settings
-from src.shared.exceptions import (
-    NotFoundError,
-    ValidationError,
-    BusinessRuleViolationError,
-    DomainValidationError,
-)
 from src.infrastructure.database.models import (
-    Source,
-    SourceChunk,
-    Embedding,
     EmbeddingVersion,
     Job,
     OutboxEvent,
+    Source,
+    SourceChunk,
 )
-from src.infrastructure.repositories.source_repository import SourceRepository
-from src.infrastructure.repositories.job_repository import JobRepository
-from src.infrastructure.storage.s3_client import S3Client
 from src.infrastructure.queue.sqs_client import SQSClient
-
+from src.infrastructure.repositories.job_repository import JobRepository
+from src.infrastructure.repositories.source_repository import SourceRepository
+from src.infrastructure.storage.s3_client import S3Client
+from src.shared import get_logger, settings
+from src.shared.exceptions import (
+    BusinessRuleViolationError,
+    ConfigurationError,
+    DomainValidationError,
+    NotFoundError,
+)
 
 logger = get_logger("source_service")
 
@@ -57,14 +52,13 @@ class SourceService:
         user_id: UUID,
         source_type: str,
         title: str,
-        original_url: Optional[str] = None,
-        file_content: Optional[bytes] = None,
-        file_name: Optional[str] = None,
-        metadata: Optional[Dict] = None,
+        original_url: str | None = None,
+        file_content: bytes | None = None,
+        file_name: str | None = None,
+        metadata: dict | None = None,
         language: str = "en",
-    ) -> Tuple[Source, Job]:
-        """
-        Create a new source and enqueue import job.
+    ) -> tuple[Source, Job]:
+        """Create a new source and enqueue import job.
         Returns the created source and the import job.
         """
         # Check user source limit
@@ -145,18 +139,18 @@ class SourceService:
 
         return source, job
 
-    async def get_source(self, source_id: UUID, user_id: UUID) -> Optional[Source]:
+    async def get_source(self, source_id: UUID, user_id: UUID) -> Source | None:
         """Get source by ID (RLS enforced)."""
         return await self.source_repo.get_by_id(source_id, user_id)
 
     async def list_sources(
         self,
         user_id: UUID,
-        cursor: Optional[str] = None,
+        cursor: str | None = None,
         limit: int = 20,
         sort: str = "-created_at",
-        filters: Optional[Dict] = None,
-    ) -> Tuple[List[Source], Dict]:
+        filters: dict | None = None,
+    ) -> tuple[list[Source], dict]:
         """List sources with pagination and filtering."""
         return await self.source_repo.list_paginated(
             user_id=user_id,
@@ -170,8 +164,8 @@ class SourceService:
         self,
         source_id: UUID,
         user_id: UUID,
-        update_data: Dict,
-    ) -> Optional[Source]:
+        update_data: dict,
+    ) -> Source | None:
         """Update source metadata."""
         source = await self.source_repo.get_by_id(source_id, user_id)
         if not source:
@@ -204,7 +198,7 @@ class SourceService:
         await self.source_repo.delete(source)
         return True
 
-    async def get_source_status(self, source_id: UUID, user_id: UUID) -> Dict:
+    async def get_source_status(self, source_id: UUID, user_id: UUID) -> dict:
         """Get source import job status."""
         source = await self.source_repo.get_by_id(source_id, user_id)
         if not source:
@@ -259,9 +253,9 @@ class SourceService:
         self,
         source_id: UUID,
         user_id: UUID,
-        cursor: Optional[str] = None,
+        cursor: str | None = None,
         limit: int = 20,
-    ) -> Tuple[List[SourceChunk], Dict]:
+    ) -> tuple[list[SourceChunk], dict]:
         """List chunks for a source with pagination."""
         # Verify source ownership
         source = await self.source_repo.get_by_id(source_id, user_id)
@@ -323,10 +317,10 @@ class SourceService:
         self.session.add(outbox_event)
         await self.session.flush()
 
-    async def _get_active_embedding_version(self) -> Optional[EmbeddingVersion]:
+    async def _get_active_embedding_version(self) -> EmbeddingVersion | None:
         """Get active embedding version."""
         result = await self.session.execute(
-            select(EmbeddingVersion).where(EmbeddingVersion.is_active == True)
+            select(EmbeddingVersion).where(EmbeddingVersion.is_active)
         )
         return result.scalar_one_or_none()
 
@@ -351,11 +345,9 @@ class SourceSearchService:
         query: str,
         user_id: UUID,
         k: int = 10,
-        filters: Optional[Dict] = None,
-    ) -> List[Dict]:
-        """
-        Hybrid search: vector similarity + FTS fused by RRF.
-        """
+        filters: dict | None = None,
+    ) -> list[dict]:
+        """Hybrid search: vector similarity + FTS fused by RRF."""
         # Placeholder - implement actual hybrid search
         # This would use the RetrievalPort interface
         logger.info("Hybrid search requested", user_id=str(user_id), query=query)
@@ -363,10 +355,10 @@ class SourceSearchService:
 
     async def vector_search(
         self,
-        query_embedding: List[float],
+        query_embedding: list[float],
         user_id: UUID,
         k: int = 60,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """Pure vector similarity search."""
         logger.info("Vector search requested", user_id=str(user_id))
         return []
@@ -376,7 +368,7 @@ class SourceSearchService:
         query: str,
         user_id: UUID,
         k: int = 60,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """Pure full-text search."""
         logger.info("FTS search requested", user_id=str(user_id), query=query)
         return []

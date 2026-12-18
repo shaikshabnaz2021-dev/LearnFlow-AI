@@ -1,18 +1,10 @@
 # LearnFlow AI - Skill Unit Tests
 # Tests for individual skills and their integration
 
+
 import pytest
-import asyncio
-from unittest.mock import Mock, AsyncMock, patch
 
 from src.skills import (
-    PDFExtractor,
-    TextExtractor,
-    YouTubeExtractor,
-    TextChunker,
-    TextEmbedder,
-    NotesGenerator,
-    ConceptExtractor,
     execute_skill,
     list_skills,
 )
@@ -148,8 +140,8 @@ class TestSkillIntegration:
     @pytest.mark.asyncio
     async def test_extract_then_chunk_pipeline(self):
         """Test extract -> chunk pipeline."""
-        from src.skills.extract_text.extractor import TextExtractor
         from src.skills.chunk_text.extractor import TextChunker
+        from src.skills.extract_text.extractor import TextExtractor
 
         # Extract
         extractor = TextExtractor()

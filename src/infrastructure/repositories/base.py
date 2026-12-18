@@ -2,21 +2,20 @@
 # Abstract base class for all repositories with RLS enforcement
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Generic, List, Optional, Type, TypeVar
+from typing import Any, TypeVar
 from uuid import UUID
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.shared import get_logger
-from src.shared.exceptions import NotFoundError
 
 logger = get_logger("repository")
 
 T = TypeVar("T")
 
 
-class BaseRepository(ABC, Generic[T]):
+class BaseRepository[T](ABC):
     """Base repository with RLS enforcement and common CRUD operations."""
 
     def __init__(self, session: AsyncSession):
@@ -24,24 +23,19 @@ class BaseRepository(ABC, Generic[T]):
 
     @property
     @abstractmethod
-    def model(self) -> Type[T]:
+    def model(self) -> type[T]:
         """The SQLAlchemy model class."""
-        pass
 
     @property
     @abstractmethod
     def table_name(self) -> str:
         """Table name for audit logging."""
-        pass
 
-    async def _ensure_tenant_context(self, user_id: UUID) -> None:
+    async def _ensure_tenant_context(self, user_id: UUID) -> None:  # noqa: B027
         """Verify tenant context is set; fail fast if not."""
-        from src.shared.database import get_db_session
-        # This is called within a session that should have tenant context set
-        # The actual check happens at the database level via RLS
-        pass
+        # Actual enforcement happens at the database level via RLS
 
-    async def get_by_id(self, id: UUID, user_id: UUID) -> Optional[T]:
+    async def get_by_id(self, id: UUID, user_id: UUID) -> T | None:
         """Get entity by ID (RLS enforced)."""
         stmt = select(self.model).where(self.model.id == id)
         result = await self.session.execute(stmt)
@@ -72,7 +66,7 @@ class BaseRepository(ABC, Generic[T]):
         logger.debug("Entity deleted", table=self.table_name, id=str(entity.id))
         return True
 
-    async def count(self, user_id: UUID, filters: dict = None) -> int:
+    async def count(self, user_id: UUID, filters: dict | None = None) -> int:
         """Count entities for user."""
         stmt = select(func.count()).select_from(self.model)
         if filters:
@@ -89,13 +83,12 @@ class PaginatedRepository(BaseRepository[T], ABC):
     async def list_paginated(
         self,
         user_id: UUID,
-        cursor: Optional[str] = None,
+        cursor: str | None = None,
         limit: int = 20,
         sort: str = "-created_at",
-        filters: Optional[dict] = None,
-    ) -> tuple[List[T], Dict]:
-        """
-        List entities with cursor-based pagination.
+        filters: dict | None = None,
+    ) -> tuple[list[T], dict]:
+        """List entities with cursor-based pagination.
 
         Returns: (items, pagination_dict)
         """
@@ -130,7 +123,7 @@ class PaginatedRepository(BaseRepository[T], ABC):
 
         # Add tiebreaker (id) for consistent pagination
         if sort_field != "id":
-            id_column = getattr(self.model, "id")
+            id_column = self.model.id
             if sort.startswith("-"):
                 stmt = stmt.order_by(id_column.desc())
             else:
@@ -169,7 +162,7 @@ class PaginatedRepository(BaseRepository[T], ABC):
 
         sort_field = sort.lstrip("-")
         sort_value = getattr(item, sort_field)
-        tiebreaker = getattr(item, "id")
+        tiebreaker = item.id
 
         cursor_data = {
             "values": [str(sort_value), str(tiebreaker)],
@@ -177,7 +170,7 @@ class PaginatedRepository(BaseRepository[T], ABC):
         }
         return base64.urlsafe_b64encode(json.dumps(cursor_data).encode()).decode()
 
-    def _decode_cursor(self, cursor: str) -> List[str]:
+    def _decode_cursor(self, cursor: str) -> list[str]:
         """Decode cursor for pagination."""
         import base64
         import json
@@ -188,7 +181,7 @@ class PaginatedRepository(BaseRepository[T], ABC):
         except Exception:
             raise ValueError("Invalid cursor format")
 
-    def _apply_cursor_filter(self, stmt, sort_field: str, direction: str, cursor_values: List[str]) -> Any:
+    def _apply_cursor_filter(self, stmt, sort_field: str, direction: str, cursor_values: list[str]) -> Any:
         """Apply cursor-based filter to query."""
         if len(cursor_values) < 2:
             return stmt
@@ -197,7 +190,7 @@ class PaginatedRepository(BaseRepository[T], ABC):
         tiebreaker = cursor_values[1]
 
         sort_column = getattr(self.model, sort_field)
-        id_column = getattr(self.model, "id")
+        id_column = self.model.id
 
         if direction == "desc":
             # (sort_field, id) < (cursor_sort, cursor_id)

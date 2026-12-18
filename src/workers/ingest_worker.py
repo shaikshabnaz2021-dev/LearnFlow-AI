@@ -2,21 +2,19 @@
 # Processes source import jobs: extract → chunk → embed
 
 import asyncio
-import logging
-from typing import Any, Dict, List, Optional
+from datetime import datetime
 from uuid import UUID
 
-from src.shared import get_logger, get_db, get_settings
-from src.shared.exceptions import InternalError
-from src.infrastructure.database.models import Source, SourceChunk, Embedding, Job
+from sqlalchemy import select
+
+from src.infrastructure.database.models import Embedding, Job, SourceChunk
 from src.infrastructure.repositories.source_repository import SourceRepository
-from src.infrastructure.repositories.job_repository import JobRepository
-from src.infrastructure.storage.s3_client import get_s3_client
+from src.shared import get_db, get_logger
+from src.skills.chunk_text.extractor import TextChunker
+from src.skills.embed_text.extractor import TextEmbedder
 from src.skills.extract_pdf.extractor import PDFExtractor
 from src.skills.extract_text.extractor import TextExtractor
 from src.skills.extract_youtube.extractor import YouTubeExtractor
-from src.skills.chunk_text.extractor import TextChunker
-from src.skills.embed_text.extractor import TextEmbedder
 
 logger = get_logger("ingest_worker")
 
@@ -31,25 +29,24 @@ class IngestWorker:
         self.chunker = TextChunker()
         self.embedder = TextEmbedder()
 
-    async def process_job(self, job) -> Dict:
+    async def process_job(self, job) -> dict:
         """Process an ingestion job."""
         logger.info("Processing ingest job", job_id=str(job.id), job_type=job.job_type)
 
         try:
             if job.job_type == "ingest_extract":
                 return await self._process_extract(job)
-            elif job.job_type == "ingest_chunk":
+            if job.job_type == "ingest_chunk":
                 return await self._process_chunk(job)
-            elif job.job_type == "ingest_embed":
+            if job.job_type == "ingest_embed":
                 return await self._process_embed(job)
-            else:
-                raise ValueError(f"Unknown job type: {job.job_type}")
+            raise ValueError(f"Unknown job type: {job.job_type}")
 
         except Exception as e:
             logger.error("Job processing failed", job_id=str(job.id), error=str(e))
             raise
 
-    async def _process_extract(self, job) -> Dict:
+    async def _process_extract(self, job) -> dict:
         """Extract content from source (PDF, YouTube, text, etc.)."""
         payload = job.payload
         source_id = payload.get("source_id")
@@ -154,20 +151,19 @@ class IngestWorker:
             "extraction_method": extraction_method,
         }
 
-    async def _process_chunk(self, job) -> Dict:
+    async def _process_chunk(self, job) -> dict:
         """Chunk extracted text (if separate step)."""
         # This is now handled in _process_extract
         # But could be a separate step for very large documents
         return {"status": "success", "message": "Chunking handled in extract phase"}
 
-    async def _process_embed(self, job) -> Dict:
+    async def _process_embed(self, job) -> dict:
         """Generate embeddings for source chunks."""
         source_id = job.payload.get("source_id")
 
         logger.info("Generating embeddings", source_id=source_id)
 
         # Get chunks for source
-        from src.infrastructure.repositories.source_repository import SourceRepository
         async with get_db() as session:
             source_repo = SourceRepository(session)
             chunks, _ = await source_repo.list_chunks_paginated(source_id, limit=10000)
@@ -198,7 +194,6 @@ class IngestWorker:
 
         # Update source status
         async with get_db() as session:
-            from src.infrastructure.repositories.source_repository import SourceRepository
             source_repo = SourceRepository(session)
             await source_repo.update_status(UUID(source_id), "ready", completed_at=datetime.utcnow())
             await session.commit()
@@ -211,7 +206,7 @@ class IngestWorker:
             "model": embed_result.get("model_id"),
         }
 
-    async def _store_chunks(self, source_id: UUID, user_id: UUID, chunks: List[Dict]) -> None:
+    async def _store_chunks(self, source_id: UUID, user_id: UUID, chunks: list[dict]) -> None:
         """Store chunks in database."""
         async with get_db() as session:
             for chunk_data in chunks:
@@ -230,12 +225,11 @@ class IngestWorker:
         self,
         source_id: UUID,
         user_id: UUID,
-        embeddings: List[Dict],
+        embeddings: list[dict],
         model_id: str,
     ) -> None:
         """Store embeddings in database."""
         async with get_db() as session:
-            from src.infrastructure.database.models import Embedding, SourceChunk
             for emb_data in embeddings:
                 # Get chunk by index
                 result = await session.execute(
@@ -266,12 +260,11 @@ class IngestWorker:
 # Job handler for Celery/asyncio
 async def process_ingest_job(job_data: dict) -> dict:
     """Entry point for job processing."""
-    from src.infrastructure.database.models import Job
     from src.shared import get_db
 
     job = Job(**job_data)
 
-    async with get_db() as session:
+    async with get_db():
         worker = IngestWorker()
         result = await worker.process_job(job)
         return result
@@ -283,7 +276,6 @@ if __name__ == "__main__":
 
     async def test():
         # Test extraction
-        from src.skills.extract_pdf.extractor import PDFExtractor
         # Test would require actual PDF file
         pass
 

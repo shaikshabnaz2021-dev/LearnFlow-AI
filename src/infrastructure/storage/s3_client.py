@@ -1,13 +1,13 @@
 # LearnFlow AI - S3 Client
 # Presigned URLs and file operations
 
+from typing import BinaryIO
+
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
-from typing import Optional, BinaryIO
-from uuid import UUID
 
-from src.shared import settings, get_logger
+from src.shared import get_logger, settings
 from src.shared.exceptions import InternalError, NotFoundError
 
 logger = get_logger("s3")

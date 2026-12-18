@@ -1,13 +1,20 @@
 # LearnFlow AI - Skills Package
 # All agent skills for the 5-agent architecture
 
-from src.skills.extract_pdf.extractor import PDFExtractor, execute as extract_pdf_execute
-from src.skills.extract_text.extractor import TextExtractor, execute as extract_text_execute
-from src.skills.extract_youtube.extractor import YouTubeExtractor, execute as extract_youtube_execute
-from src.skills.chunk_text.extractor import TextChunker, execute as chunk_text_execute
-from src.skills.embed_text.extractor import TextEmbedder, execute as embed_text_execute
-from src.skills.generate_notes.extractor import NotesGenerator, execute as generate_notes_execute
-from src.skills.generate_concepts.extractor import ConceptExtractor, execute as generate_concepts_execute
+from src.skills.chunk_text.extractor import TextChunker
+from src.skills.chunk_text.extractor import execute as chunk_text_execute
+from src.skills.embed_text.extractor import TextEmbedder
+from src.skills.embed_text.extractor import execute as embed_text_execute
+from src.skills.extract_pdf.extractor import PDFExtractor
+from src.skills.extract_pdf.extractor import execute as extract_pdf_execute
+from src.skills.extract_text.extractor import TextExtractor
+from src.skills.extract_text.extractor import execute as extract_text_execute
+from src.skills.extract_youtube.extractor import YouTubeExtractor
+from src.skills.extract_youtube.extractor import execute as extract_youtube_execute
+from src.skills.generate_concepts.extractor import ConceptExtractor
+from src.skills.generate_concepts.extractor import execute as generate_concepts_execute
+from src.skills.generate_notes.extractor import NotesGenerator
+from src.skills.generate_notes.extractor import execute as generate_notes_execute
 
 # Skill registry for dynamic loading
 SKILL_REGISTRY = {
@@ -54,7 +61,7 @@ def get_skill(skill_name: str):
     return SKILL_REGISTRY.get(skill_name)
 
 
-def list_skills() -> List[str]:
+def list_skills() -> list[str]:
     """List all available skills."""
     return list(SKILL_REGISTRY.keys())
 
@@ -68,22 +75,22 @@ async def execute_skill(skill_name: str, input_data: dict) -> dict:
 
 
 __all__ = [
+    "SKILL_REGISTRY",
+    "ConceptExtractor",
+    "NotesGenerator",
     "PDFExtractor",
-    "TextExtractor",
-    "YouTubeExtractor",
     "TextChunker",
     "TextEmbedder",
-    "NotesGenerator",
-    "ConceptExtractor",
+    "TextExtractor",
+    "YouTubeExtractor",
+    "chunk_text_execute",
+    "embed_text_execute",
+    "execute_skill",
     "extract_pdf_execute",
     "extract_text_execute",
     "extract_youtube_execute",
-    "chunk_text_execute",
-    "embed_text_execute",
-    "generate_notes_execute",
     "generate_concepts_execute",
-    "SKILL_REGISTRY",
+    "generate_notes_execute",
     "get_skill",
     "list_skills",
-    "execute_skill",
 ]

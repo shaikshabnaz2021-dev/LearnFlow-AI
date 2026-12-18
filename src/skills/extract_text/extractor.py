@@ -2,19 +2,17 @@
 # Extracts and cleans plain text or markdown content
 
 import re
-import logging
-from typing import List, Dict, Any
 
-from src.skills.extract_text.skill_models import ExtractTextInput, ExtractTextOutput, TextChunk
 from src.shared import get_logger
 from src.shared.exceptions import SkillExecutionError
+from src.skills.extract_text.skill_models import ExtractTextInput
 
 logger = get_logger("extract_text")
 
 
 class TextExtractionError(SkillExecutionError):
     """Text extraction specific error."""
-    pass
+
 
 
 class TextExtractor:
@@ -25,7 +23,6 @@ class TextExtractor:
 
     async def extract(self, input_data: dict) -> dict:
         """Extract and clean text content."""
-        from src.skills.extract_text.skill_models import ExtractTextInput
         input_model = ExtractTextInput(**input_data)
 
         logger.info("Starting text extraction", source_type=input_model.source_type)
@@ -68,9 +65,9 @@ class TextExtractor:
 
         except Exception as e:
             logger.error("Text extraction failed", error=str(e))
-            raise TextExtractionError(f"Text extraction failed: {str(e)}")
+            raise TextExtractionError(f"Text extraction failed: {e!s}")
 
-    def _clean_text(self, text: str, source_type: str) -> tuple[str, List[str]]:
+    def _clean_text(self, text: str, source_type: str) -> tuple[str, list[str]]:
         """Clean text content based on source type."""
         cleaning_ops = []
         original_length = len(text)
@@ -103,7 +100,7 @@ class TextExtractor:
         logger.debug("Text cleaned", original_length=original_length, final_length=len(text))
         return text, cleaning_ops
 
-    def _clean_markdown(self, text: str) -> tuple[str, List[str]]:
+    def _clean_markdown(self, text: str) -> tuple[str, list[str]]:
         """Markdown-specific cleaning operations."""
         ops = []
 
@@ -130,7 +127,7 @@ class TextExtractor:
         text: str,
         target_tokens: int = 500,
         overlap_ratio: float = 0.15,
-    ) -> List[str]:
+    ) -> list[str]:
         """Split text into chunks with target token count and overlap."""
         words = text.split()
         if not words:
@@ -155,8 +152,7 @@ class TextExtractor:
 
             # Move start with overlap
             start = end - overlap_words
-            if start < 0:
-                start = 0
+            start = max(start, 0)
 
         return chunks
 
@@ -184,7 +180,7 @@ if __name__ == "__main__":
         }
         result = await execute(test_input)
         print(f"Chunks: {result['total_chunks']}")
-        for chunk in result['chunks']:
+        for chunk in result["chunks"]:
             print(f"  Chunk {chunk['chunk_index']}: {chunk['content'][:50]}...")
 
     asyncio.run(test())

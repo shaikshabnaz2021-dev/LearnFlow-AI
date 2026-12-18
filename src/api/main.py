@@ -1,64 +1,27 @@
 # LearnFlow AI - FastAPI Application
 # Main application entry point
 
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from src.shared import (
-    settings,
-    setup_logging,
-    get_logger,
-    init_db,
-    close_db,
-    get_trace_id,
-    set_trace_id,
-    clear_context,
-    LoggingMiddleware,
-    LearnFlowError,
-    ValidationError,
-    AuthenticationError,
-    AuthorizationError,
-    NotFoundError,
-    ConflictError,
-    RateLimitError,
-    ProviderError,
-    InternalError,
-    DatabaseError,
-)
-from src.shared.exceptions import (
-    TokenExpiredError,
-    TokenInvalidError,
-    TokenRevokedError,
-    InvalidCredentialsError,
-    PlanRequiredError,
-    FeatureDisabledError,
-    QuotaExhaustedError,
-    NotFoundError,
-    VersionConflictError,
-    IdempotencyKeyReusedError,
-    DuplicateResourceError,
-    StateConflictError,
-    RateLimitError,
-    QuotaExhaustedError,
-    ProviderError,
-    ProviderUnavailableError,
-    ProviderAuthFailedError,
-    ProviderQuotaExceededError,
-    WebhookVerificationError,
-    InternalError,
-    DatabaseError,
-    ConfigurationError,
-    MigrationError,
-    DomainValidationError,
-    BusinessRuleViolationError,
-)
-from src.api.routes import auth, sources
 from src.api.middleware.rate_limit import RateLimitMiddleware
 from src.api.middleware.tenant_context import TenantContextMiddleware
+from src.api.routes import analytics, auth, memory, plans, sources
+from src.shared import (
+    InternalError,
+    LearnFlowError,
+    LoggingMiddleware,
+    close_db,
+    get_logger,
+    get_trace_id,
+    init_db,
+    settings,
+    setup_logging,
+)
 
 
 @asynccontextmanager
@@ -86,7 +49,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
-
     app = FastAPI(
         title=settings.APP_NAME,
         version=settings.APP_VERSION,
@@ -128,7 +90,7 @@ def create_app() -> FastAPI:
     async def general_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         trace_id = get_trace_id()
         logger = get_logger("exception")
-        logger.exception("Unhandled exception", path=request.url.path, trace_id=trace_id)
+        logger.error("Unhandled exception", path=request.url.path, trace_id=trace_id)
 
         error = InternalError(message="An unexpected error occurred", trace_id=trace_id)
         return JSONResponse(
@@ -161,12 +123,10 @@ def create_app() -> FastAPI:
     # Include API routers
     app.include_router(auth.router, prefix=settings.API_PREFIX)
     app.include_router(sources.router, prefix=settings.API_PREFIX)
-    # app.include_router(memory.router, prefix=settings.API_PREFIX)
-    # app.include_router(plans.router, prefix=settings.API_PREFIX)
-    # app.include_router(analytics.router, prefix=settings.API_PREFIX)
-    # app.include_router(jobs.router, prefix=settings.API_PREFIX)
-    # app.include_router(webhooks.router, prefix=settings.API_PREFIX)
-    # app.include_router(admin.router, prefix=settings.API_PREFIX)
+    app.include_router(memory.router, prefix=settings.API_PREFIX)
+    app.include_router(plans.router, prefix=settings.API_PREFIX)
+    app.include_router(analytics.router, prefix=settings.API_PREFIX)
+    # TODO: add jobs, webhooks, admin routers
 
     return app
 

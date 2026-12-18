@@ -1,11 +1,15 @@
 # LearnFlow AI - Logging Configuration
 # Structured JSON logging with trace ID correlation
 
+import asyncio
+import functools
 import logging
 import sys
+import time
 import uuid
 from contextvars import ContextVar
-from typing import Any, Dict, Optional
+from datetime import UTC, datetime
+from typing import Any
 
 import structlog
 from pythonjsonlogger import jsonlogger
@@ -51,7 +55,7 @@ def clear_context() -> None:
     request_id_var.set("")
 
 
-def add_trace_id(logger: Any, method_name: str, event_dict: Dict[str, Any]) -> Dict[str, Any]:
+def add_trace_id(logger: Any, method_name: str, event_dict: dict[str, Any]) -> dict[str, Any]:
     """Add trace_id to log entries."""
     trace_id = get_trace_id()
     if trace_id:
@@ -59,7 +63,7 @@ def add_trace_id(logger: Any, method_name: str, event_dict: Dict[str, Any]) -> D
     return event_dict
 
 
-def add_user_id(logger: Any, method_name: str, event_dict: Dict[str, Any]) -> Dict[str, Any]:
+def add_user_id(logger: Any, method_name: str, event_dict: dict[str, Any]) -> dict[str, Any]:
     """Add user_id to log entries."""
     user_id = get_user_id()
     if user_id:
@@ -67,16 +71,14 @@ def add_user_id(logger: Any, method_name: str, event_dict: Dict[str, Any]) -> Di
     return event_dict
 
 
-def add_timestamp(logger: Any, method_name: str, event_dict: Dict[str, Any]) -> Dict[str, Any]:
+def add_timestamp(logger: Any, method_name: str, event_dict: dict[str, Any]) -> dict[str, Any]:
     """Add ISO timestamp to log entries."""
-    from datetime import datetime, timezone
-    event_dict["timestamp"] = datetime.now(timezone.utc).isoformat()
+    event_dict["timestamp"] = datetime.now(UTC).isoformat()
     return event_dict
 
 
 def setup_logging() -> None:
     """Configure structured logging for the application."""
-
     # Configure standard library logging
     logging.basicConfig(
         format="%(message)s",
@@ -137,11 +139,11 @@ def get_logger(name: str) -> structlog.BoundLogger:
 class LoggingMiddleware:
     """FastAPI middleware for request logging with trace correlation."""
 
-    def __init__(self, app):
+    def __init__(self, app: Any) -> None:
         self.app = app
         self.logger = get_logger("request")
 
-    async def __call__(self, scope, receive, send):
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -166,7 +168,7 @@ class LoggingMiddleware:
         # Track response
         status_code = 500
 
-        async def send_wrapper(message):
+        async def send_wrapper(message: Any) -> None:
             nonlocal status_code
             if message["type"] == "http.response.start":
                 status_code = message["status"]
@@ -185,41 +187,39 @@ class LoggingMiddleware:
             clear_context()
 
 
-def log_function_call(logger: structlog.BoundLogger):
+def log_function_call(logger: structlog.BoundLogger) -> Any:
     """Decorator to log function entry/exit with timing."""
-    import functools
-    import time
-
-    def decorator(func):
+    def decorator(func: Any) -> Any:
         @functools.wraps(func)
-        async def async_wrapper(*args, **kwargs):
+        async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
             start = time.perf_counter()
             logger.debug("Function called", function=func.__name__, args_count=len(args))
             try:
                 result = await func(*args, **kwargs)
                 elapsed = time.perf_counter() - start
                 logger.debug("Function completed", function=func.__name__, elapsed_ms=round(elapsed * 1000, 2))
-                return result
             except Exception as e:
                 elapsed = time.perf_counter() - start
-                logger.error("Function failed", function=func.__name__, elapsed_ms=round(elapsed * 1000, 2), error=str(e))
+                logger.exception("Function failed", function=func.__name__, elapsed_ms=round(elapsed * 1000, 2), error=str(e))
                 raise
+            else:
+                return result
 
         @functools.wraps(func)
-        def sync_wrapper(*args, **kwargs):
+        def sync_wrapper(*args: Any, **kwargs: Any) -> Any:
             start = time.perf_counter()
             logger.debug("Function called", function=func.__name__, args_count=len(args))
             try:
                 result = func(*args, **kwargs)
                 elapsed = time.perf_counter() - start
                 logger.debug("Function completed", function=func.__name__, elapsed_ms=round(elapsed * 1000, 2))
-                return result
             except Exception as e:
                 elapsed = time.perf_counter() - start
-                logger.error("Function failed", function=func.__name__, elapsed_ms=round(elapsed * 1000, 2), error=str(e))
+                logger.exception("Function failed", function=func.__name__, elapsed_ms=round(elapsed * 1000, 2), error=str(e))
                 raise
+            else:
+                return result
 
-        import asyncio
         if asyncio.iscoroutinefunction(func):
             return async_wrapper
         return sync_wrapper

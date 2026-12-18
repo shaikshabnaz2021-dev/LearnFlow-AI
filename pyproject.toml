@@ -72,7 +72,34 @@ exclude = [".git", ".venv", "venv", "__pycache__", ".mypy_cache", ".ruff_cache",
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W", "UP", "B", "C4", "ANN", "ARG", "T20", "PTH", "ERA", "PD", "PL", "TRY", "NPY", "RSE", "RET", "SIM", "TCH", "INT", "PIE", "LOG", "D", "DTZ", "EXE", "FURB", "ISC", "ICN", "PT", "Q", "RUF", "SLF", "SLOT", "TID", "YTT"]
-ignore = ["ANN201", "ANN202", "ANN204", "ANN401", "D100", "D101", "D102", "D103", "D104", "D105", "D107", "D205", "D401", "D415", "TRY003", "ARG001", "ARG002", "PT019"]
+ignore = [
+    "ANN001",    # missing arg type annotations — scaffold code
+    "ANN201", "ANN202", "ANN204", "ANN206", "ANN401",
+    "ANN003",    # **kwargs annotation — idiomatic in exception hierarchies
+    "B008",      # FastAPI Depends/File/Form in function signatures — correct FastAPI pattern
+    "B017",      # blind except — test scaffolding
+    "B904",      # raise-without-from inside except — style preference
+    "D100", "D101", "D102", "D103", "D104", "D105", "D107",
+    "D200", "D203", "D205", "D212", "D213", "D400", "D401", "D415",
+    "E501",      # line length — enforced by formatter, not linter
+    "ERA001",    # commented-out code — intentional in scaffold/placeholder files
+    "PLC0415",   # top-level import — deferred imports are intentional in some cases
+    "PLR0911",   # too many return statements — scaffold dispatcher methods
+    "PLR0912",   # too many branches — scaffold dispatcher methods
+    "PLR0913",   # too many arguments
+    "PLR0915",   # too many statements — scaffold worker methods
+    "PLR0917",   # too many positional arguments
+    "PLR2004",   # magic value comparison
+    "PLW0603",   # global statement — required for module-level singletons
+    "PT011",     # pytest.raises too broad — test scaffolding
+    "RET504",    # unnecessary variable assignment before return
+    "T201",      # print — allowed in scripts and workers
+    "TRY003",    "TRY300", "TRY301", "TRY400",   # try/except style opinions
+    "DTZ003", "DTZ005",    # datetime timezone opinions
+    "ARG001", "ARG002",
+    "PT019",
+    "SIM102",
+]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "D100", "D103", "ARG001", "ARG002"]

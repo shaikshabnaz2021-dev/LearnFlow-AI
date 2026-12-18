@@ -3,14 +3,13 @@
 
 import time
 from datetime import datetime
-import redis.asyncio as redis
-from typing import Dict, Optional
 
+import redis.asyncio as redis
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
-from src.shared import settings, get_logger
+from src.shared import get_logger
 
 logger = get_logger("rate_limit")
 
@@ -18,7 +17,7 @@ logger = get_logger("rate_limit")
 class RateLimitConfig:
     """Rate limit configuration per tier."""
 
-    TIERS = {
+    TIERS: dict = {  # noqa: RUF012
         "free": {
             "requests_per_minute": 60,
             "endpoint_limits": {
@@ -69,7 +68,7 @@ class RateLimitResult:
         limit: int,
         remaining: int,
         reset_at: int,
-        retry_after: Optional[int] = None
+        retry_after: int | None = None
     ):
         self.allowed = allowed
         self.limit = limit
@@ -85,7 +84,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.redis = redis_client
         self.config = RateLimitConfig()
-        self._local_cache: Dict[str, RateLimitResult] = {}  # Fallback if Redis unavailable
+        self._local_cache: dict[str, RateLimitResult] = {}  # Fallback if Redis unavailable
 
     async def dispatch(self, request: Request, call_next) -> Response:
         # Skip rate limiting for health checks
@@ -120,28 +119,27 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         """Map path to endpoint group for tiered limits."""
         if path.startswith("/api/v1/auth"):
             return "auth"
-        elif path.startswith("/api/v1/sources"):
+        if path.startswith("/api/v1/sources"):
             return "sources"
-        elif path.startswith("/api/v1/search"):
+        if path.startswith("/api/v1/search"):
             return "search"
-        elif path.startswith("/api/v1/memory"):
+        if path.startswith("/api/v1/memory"):
             return "memory"
-        elif path.startswith("/api/v1/plans") or path.startswith("/api/v1/sessions"):
+        if path.startswith(("/api/v1/plans", "/api/v1/sessions")):
             return "plans"
-        elif path.startswith("/api/v1/exercises"):
+        if path.startswith("/api/v1/exercises"):
             return "exercises"
-        elif path.startswith("/api/v1/analytics"):
+        if path.startswith("/api/v1/analytics"):
             return "analytics"
-        elif path.startswith("/api/v1/jobs"):
+        if path.startswith("/api/v1/jobs"):
             return "jobs"
-        elif path.startswith("/api/v1/admin"):
+        if path.startswith("/api/v1/admin"):
             return "admin"
-        elif path.startswith("/api/v1/integrations"):
+        if path.startswith("/api/v1/integrations"):
             return "integrations"
-        elif path.startswith("/api/v1/webhooks"):
+        if path.startswith("/api/v1/webhooks"):
             return "webhooks"
-        else:
-            return "other"
+        return "other"
 
     async def _check_limits(self, user_id: str, tier: str, endpoint_group: str) -> RateLimitResult:
         tier_config = self.config.TIERS.get(tier, self.config.TIERS["free"])
@@ -169,7 +167,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
                 global_count = results[0]
                 group_count = results[2]
-            except Exception as e:
+            except Exception:
                 # Fallback to local cache
                 return await self._check_local_cache(user_id, tier, endpoint_group, global_limit, group_limit)
         else:
@@ -287,7 +285,7 @@ class ApplicationRateLimiter:
         tier_limits = limits.get(user_tier, limits["free"])
         daily_limit = tier_limits.get(generation_type, 0)
 
-        if daily_limit == -1 or daily_limit == 0:
+        if daily_limit in (-1, 0):
             return True  # Unlimited or not tracked
 
         today = datetime.utcnow().date().isoformat()

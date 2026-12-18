@@ -2,23 +2,21 @@
 # Extracts text from PDF files using pypdf/pdfplumber
 
 import io
-import logging
-from typing import BinaryIO, List, Optional
-from uuid import UUID
+from pathlib import Path
 
-import pypdf
 import pdfplumber
+import pypdf
 
-from src.skills.extract_pdf.models import ExtractPDFInput, ExtractPDFOutput, PDFChunk
 from src.shared import get_logger, get_s3_client
-from src.shared.exceptions import SkillExecutionError, DomainValidationError
+from src.shared.exceptions import DomainValidationError, SkillExecutionError
+from src.skills.extract_pdf.models import ExtractPDFInput, ExtractPDFOutput
 
 logger = get_logger("extract_pdf")
 
 
 class PDFExtractionError(SkillExecutionError):
     """PDF extraction specific error."""
-    pass
+
 
 
 class PDFExtractor:
@@ -28,8 +26,7 @@ class PDFExtractor:
         self.s3_client = get_s3_client()
 
     async def extract(self, input_data: ExtractPDFInput) -> ExtractPDFOutput:
-        """
-        Extract text from PDF file.
+        """Extract text from PDF file.
         Supports local files, S3 files, and file-like objects.
         """
         logger.info("Starting PDF extraction", file_path=input_data.file_path)
@@ -70,7 +67,7 @@ class PDFExtractor:
 
         except Exception as e:
             logger.error("PDF extraction failed", error=str(e))
-            raise PDFExtractionError(f"PDF extraction failed: {str(e)}")
+            raise PDFExtractionError(f"PDF extraction failed: {e!s}")
 
     async def _get_file_content(self, input_data: ExtractPDFInput) -> bytes:
         """Get file content from local path or S3."""
@@ -84,7 +81,7 @@ class PDFExtractor:
 
         # Otherwise treat file_path as local path
         try:
-            with open(input_data.file_path, "rb") as f:
+            with Path(input_data.file_path).open("rb") as f:
                 return f.read()
         except FileNotFoundError:
             raise DomainValidationError(
@@ -97,7 +94,7 @@ class PDFExtractor:
         self,
         file_content: bytes,
         max_pages: int = 0,
-    ) -> List[dict]:
+    ) -> list[dict]:
         """Extract text using pdfplumber (better layout preservation)."""
         chunks = []
         chunk_index = 0
@@ -137,7 +134,7 @@ class PDFExtractor:
 
         return chunks
 
-    async def _extract_with_pypdf(self, file_content: bytes, max_pages: int = 0) -> List[dict]:
+    async def _extract_with_pypdf(self, file_content: bytes, max_pages: int = 0) -> list[dict]:
         """Fallback extraction using pypdf."""
         chunks = []
         chunk_index = 0
@@ -179,9 +176,8 @@ class PDFExtractor:
         page_number: int,
         target_tokens: int = 500,
         overlap_ratio: float = 0.15,
-    ) -> List[str]:
-        """
-        Split text into chunks with target token count and overlap.
+    ) -> list[str]:
+        """Split text into chunks with target token count and overlap.
         Target: 400-800 tokens, 15% overlap.
         """
         # Simple word-based chunking (approximate tokens ~ words * 1.3)
@@ -208,8 +204,7 @@ class PDFExtractor:
 
             # Move start with overlap
             start = end - overlap_words
-            if start < 0:
-                start = 0
+            start = max(start, 0)
 
         return chunks
 
@@ -221,7 +216,7 @@ class PDFExtractor:
 # Skill entry point
 async def execute(input_data: dict) -> dict:
     """Skill entry point for LangGraph invocation."""
-    input_model = ExtractPDFInput(**input_data)
+    ExtractPDFInput(**input_data)
     extractor = PDFExtractor()
     result = await extractor.extract(input_data)
     return result.model_dump()

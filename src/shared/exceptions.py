@@ -1,7 +1,7 @@
 # LearnFlow AI - Custom Exceptions
 # RFC 9457 ProblemDetail compliant error hierarchy
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 from uuid import UUID
 
 
@@ -13,8 +13,8 @@ class LearnFlowError(Exception):
         message: str,
         error_code: str,
         status_code: int = 500,
-        details: Optional[Dict[str, Any]] = None,
-        validation_errors: Optional[List[Dict[str, Any]]] = None,
+        details: dict[str, Any] | None = None,
+        validation_errors: list[dict[str, Any]] | None = None,
     ):
         self.message = message
         self.error_code = error_code
@@ -23,7 +23,7 @@ class LearnFlowError(Exception):
         self.validation_errors = validation_errors or []
         super().__init__(message)
 
-    def to_problem_detail(self, instance: str, trace_id: str) -> Dict[str, Any]:
+    def to_problem_detail(self, instance: str, trace_id: str) -> dict[str, Any]:
         """Convert to RFC 9457 ProblemDetail format."""
         return {
             "type": f"https://api.learnflow.ai/errors/{self.error_code.lower().replace('_', '-')}",
@@ -41,7 +41,12 @@ class LearnFlowError(Exception):
 class ValidationError(LearnFlowError):
     """Request validation failed."""
 
-    def __init__(self, message: str = "Validation failed", validation_errors: List[Dict[str, Any]] = None, **kwargs):
+    def __init__(
+        self,
+        message: str = "Validation failed",
+        validation_errors: list[dict[str, Any]] | None = None,
+        **kwargs: Any,
+    ):
         super().__init__(
             message=message,
             error_code="VALIDATION_FAILED",
@@ -76,7 +81,7 @@ class InvalidTypeError(ValidationError):
 class InvalidEnumError(ValidationError):
     """Invalid enum value."""
 
-    def __init__(self, field: str, allowed_values: List[str], **kwargs):
+    def __init__(self, field: str, allowed_values: list[str], **kwargs):
         super().__init__(
             message=f"Field '{field}' must be one of: {', '.join(allowed_values)}",
             validation_errors=[{"field": field, "message": f"Field '{field}' must be one of: {', '.join(allowed_values)}", "code": "INVALID_ENUM"}],
@@ -189,7 +194,7 @@ class FeatureDisabledError(AuthorizationError):
 
     def __init__(self, feature: str, **kwargs):
         super().__init__(
-            message=f"This feature is not available",
+            message="This feature is not available",
             error_code="FEATURE_DISABLED",
             details={"feature": feature},
             **kwargs
@@ -212,7 +217,7 @@ class QuotaExhaustedError(AuthorizationError):
 class NotFoundError(LearnFlowError):
     """Resource not found."""
 
-    def __init__(self, resource_type: str, resource_id: str = None, **kwargs):
+    def __init__(self, resource_type: str, resource_id: str | None = None, **kwargs):
         msg = f"{resource_type} not found"
         if resource_id:
             msg = f"{resource_type} '{resource_id}' not found"
@@ -301,10 +306,10 @@ class RateLimitError(LearnFlowError):
         )
 
 
-class QuotaExhaustedError(LearnFlowError):
-    """Daily quota exhausted."""
+class RateLimitQuotaExhaustedError(LearnFlowError):
+    """Daily quota exhausted (rate-limit 429)."""
 
-    def __init__(self, resource: str, reset_time: str = None, **kwargs):
+    def __init__(self, resource: str, reset_time: str | None = None, **kwargs: Any) -> None:
         msg = f"Daily {resource} quota exhausted"
         if reset_time:
             msg += f". Resets at {reset_time}"
@@ -363,7 +368,7 @@ class WebhookVerificationError(ProviderError):
 class InternalError(LearnFlowError):
     """Internal server error."""
 
-    def __init__(self, message: str = "An unexpected error occurred", trace_id: str = None, **kwargs):
+    def __init__(self, message: str = "An unexpected error occurred", trace_id: str | None = None, **kwargs):
         super().__init__(
             message=message,
             error_code="INTERNAL_ERROR",
@@ -376,7 +381,7 @@ class InternalError(LearnFlowError):
 class DatabaseError(LearnFlowError):
     """Database operation failed."""
 
-    def __init__(self, operation: str, trace_id: str = None, **kwargs):
+    def __init__(self, operation: str, trace_id: str | None = None, **kwargs):
         super().__init__(
             message=f"Database operation failed: {operation}",
             error_code="DATABASE_ERROR",
@@ -401,7 +406,7 @@ class ConfigurationError(LearnFlowError):
 class MigrationError(LearnFlowError):
     """Database migration failed."""
 
-    def __init__(self, message: str, trace_id: str = None, **kwargs):
+    def __init__(self, message: str, trace_id: str | None = None, **kwargs):
         super().__init__(
             message=message,
             error_code="MIGRATION_ERROR",
@@ -457,7 +462,7 @@ class JobMaxRetriesError(JobError):
 class DomainValidationError(LearnFlowError):
     """Domain validation failed."""
 
-    def __init__(self, code: str, message: str, field: str = None, context: Dict = None, **kwargs):
+    def __init__(self, code: str, message: str, field: str | None = None, context: dict | None = None, **kwargs):
         validation_errors = None
         if field:
             validation_errors = [{"field": field, "message": message, "code": code}]
@@ -474,7 +479,7 @@ class DomainValidationError(LearnFlowError):
 class BusinessRuleViolationError(LearnFlowError):
     """Business rule violated."""
 
-    def __init__(self, code: str, message: str, resource_type: str, resource_id: str = None, **kwargs):
+    def __init__(self, code: str, message: str, resource_type: str, resource_id: str | None = None, **kwargs):
         super().__init__(
             message=message,
             error_code=code,

@@ -2,7 +2,7 @@
 # SQLAlchemy 2.x models matching Alembic migrations
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import (
@@ -24,13 +24,14 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.shared.database import Base
 
 
 class User(Base):
     """User model - core identity."""
+
     __tablename__ = "users"
 
     id: Mapped[UUID] = mapped_column(
@@ -39,38 +40,38 @@ class User(Base):
         server_default=text("gen_random_uuid()"),
     )
     email: Mapped[str] = mapped_column(String, nullable=False, unique=True)
-    full_name: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    avatar_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    full_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    avatar_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     timezone: Mapped[str] = mapped_column(Text, nullable=False, server_default="UTC")
     locale: Mapped[str] = mapped_column(Text, nullable=False, server_default="en-IN")
     weekly_time_budget_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="300")
-    learning_goals: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
-    interests: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
+    learning_goals: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
+    interests: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
     preferred_depth: Mapped[str] = mapped_column(Text, nullable=False, server_default="standard")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
 
     # Relationships
-    subscriptions: Mapped[List["Subscription"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    usage_meters: Mapped[List["UsageMeter"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    sources: Mapped[List["Source"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    concepts: Mapped[List["Concept"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    notes: Mapped[List["Note"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    memory_cards: Mapped[List["MemoryCard"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    review_logs: Mapped[List["ReviewLog"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    study_plans: Mapped[List["StudyPlan"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    plan_items: Mapped[List["PlanItem"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    focus_sessions: Mapped[List["FocusSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    application_exercises: Mapped[List["ApplicationExercise"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    exercise_attempts: Mapped[List["ExerciseAttempt"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    analytics_events: Mapped[List["AnalyticsEvent"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    concept_mastery_snapshots: Mapped[List["ConceptMasterySnapshot"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    jobs: Mapped[List["Job"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    integration_tokens: Mapped[List["IntegrationToken"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    consent_records: Mapped[List["ConsentRecord"]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    audit_logs: Mapped[List["AuditLog"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    subscriptions: Mapped[list["Subscription"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    usage_meters: Mapped[list["UsageMeter"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    sources: Mapped[list["Source"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    concepts: Mapped[list["Concept"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    notes: Mapped[list["Note"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    memory_cards: Mapped[list["MemoryCard"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    review_logs: Mapped[list["ReviewLog"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    study_plans: Mapped[list["StudyPlan"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    plan_items: Mapped[list["PlanItem"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    focus_sessions: Mapped[list["FocusSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    application_exercises: Mapped[list["ApplicationExercise"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    exercise_attempts: Mapped[list["ExerciseAttempt"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    analytics_events: Mapped[list["AnalyticsEvent"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    concept_mastery_snapshots: Mapped[list["ConceptMasterySnapshot"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    jobs: Mapped[list["Job"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    integration_tokens: Mapped[list["IntegrationToken"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    consent_records: Mapped[list["ConsentRecord"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     deletion_certificate: Mapped[Optional["DeletionCertificate"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
     __table_args__ = (
@@ -81,6 +82,7 @@ class User(Base):
 
 class Subscription(Base):
     """User subscription model."""
+
     __tablename__ = "subscriptions"
 
     id: Mapped[UUID] = mapped_column(
@@ -95,13 +97,13 @@ class Subscription(Base):
     )
     plan: Mapped[str] = mapped_column(Text, nullable=False)
     provider: Mapped[str] = mapped_column(Text, nullable=False)
-    provider_subscription_id: Mapped[Optional[str]] = mapped_column(Text, nullable=True, unique=True)
-    provider_customer_id: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    provider_subscription_id: Mapped[str | None] = mapped_column(Text, nullable=True, unique=True)
+    provider_customer_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     current_period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     current_period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
-    metadata: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
@@ -117,6 +119,7 @@ class Subscription(Base):
 
 class UsageMeter(Base):
     """Usage meter for plan limits."""
+
     __tablename__ = "usage_meters"
 
     id: Mapped[UUID] = mapped_column(
@@ -152,6 +155,7 @@ class UsageMeter(Base):
 
 class Source(Base):
     """Learning source model."""
+
     __tablename__ = "sources"
 
     id: Mapped[UUID] = mapped_column(
@@ -166,25 +170,25 @@ class Source(Base):
     )
     type: Mapped[str] = mapped_column(Text, nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
-    original_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    s3_key: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    s3_bucket: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    file_size_bytes: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    original_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    s3_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    s3_bucket: Mapped[str | None] = mapped_column(Text, nullable=True)
+    file_size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="queued")
-    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     language: Mapped[str] = mapped_column(Text, nullable=False, server_default="en")
-    duration_seconds: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    metadata: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
     chunk_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    embedding_model_version: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    embedding_model_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="sources")
-    chunks: Mapped[List["SourceChunk"]] = relationship(back_populates="source", cascade="all, delete-orphan")
-    notes: Mapped[List["Note"]] = relationship(back_populates="source", cascade="all, delete-orphan")
-    concepts: Mapped[List["Concept"]] = relationship(back_populates="source", cascade="all, delete-orphan")
+    chunks: Mapped[list["SourceChunk"]] = relationship(back_populates="source", cascade="all, delete-orphan")
+    notes: Mapped[list["Note"]] = relationship(back_populates="source", cascade="all, delete-orphan")
+    concepts: Mapped[list["Concept"]] = relationship(back_populates="source", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("idx_sources_user_id", "user_id"),
@@ -198,6 +202,7 @@ class Source(Base):
 
 class SourceChunk(Base):
     """Source text chunk model."""
+
     __tablename__ = "source_chunks"
 
     id: Mapped[UUID] = mapped_column(
@@ -218,8 +223,8 @@ class SourceChunk(Base):
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     token_count: Mapped[int] = mapped_column(Integer, nullable=False)
-    embedding_id: Mapped[Optional[UUID]] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
-    metadata: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    embedding_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     source: Mapped["Source"] = relationship(back_populates="chunks")
@@ -236,6 +241,7 @@ class SourceChunk(Base):
 
 class Embedding(Base):
     """Vector embedding model."""
+
     __tablename__ = "embeddings"
 
     id: Mapped[UUID] = mapped_column(
@@ -249,7 +255,7 @@ class Embedding(Base):
         nullable=False,
         unique=True,
     )
-    embedding: Mapped[List[float]] = mapped_column(nullable=False)  # pgvector type
+    embedding: Mapped[list[float]] = mapped_column(nullable=False)  # pgvector type
     model_id: Mapped[str] = mapped_column(Text, nullable=False)
     dimension: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -263,6 +269,7 @@ class Embedding(Base):
 
 class EmbeddingVersion(Base):
     """Embedding model version tracking."""
+
     __tablename__ = "embedding_versions"
 
     version: Mapped[int] = mapped_column(
@@ -273,9 +280,9 @@ class EmbeddingVersion(Base):
     model_id: Mapped[str] = mapped_column(Text, nullable=False)
     dimension: Mapped[int] = mapped_column(Integer, nullable=False)
     distance_metric: Mapped[str] = mapped_column(Text, nullable=False, server_default="cosine")
-    hnsw_params: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'{\"m\": 16, \"ef_construction\": 64}'::jsonb"))
+    hnsw_params: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{\"m\": 16, \"ef_construction\": 64}'::jsonb"))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
-    activated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     __table_args__ = (
@@ -285,6 +292,7 @@ class EmbeddingVersion(Base):
 
 class Concept(Base):
     """Extracted concept model."""
+
     __tablename__ = "concepts"
 
     id: Mapped[UUID] = mapped_column(
@@ -297,26 +305,26 @@ class Concept(Base):
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
-    source_id: Mapped[Optional[UUID]] = mapped_column(
+    source_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("sources.id", ondelete="SET NULL"),
         nullable=True,
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
-    definition: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    aliases: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
-    relationships: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    definition: Mapped[str | None] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    aliases: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
+    relationships: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
     mastery_score: Mapped[float] = mapped_column(Numeric(3, 2), nullable=False, server_default="0.0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="concepts")
     source: Mapped[Optional["Source"]] = relationship(back_populates="concepts")
-    source_links: Mapped[List["ConceptSourceLink"]] = relationship(back_populates="concept", cascade="all, delete-orphan")
-    memory_cards: Mapped[List["MemoryCard"]] = relationship(back_populates="concept", cascade="all, delete-orphan")
-    application_exercises: Mapped[List["ApplicationExercise"]] = relationship(back_populates="concept", cascade="all, delete-orphan")
-    mastery_snapshots: Mapped[List["ConceptMasterySnapshot"]] = relationship(back_populates="concept", cascade="all, delete-orphan")
+    source_links: Mapped[list["ConceptSourceLink"]] = relationship(back_populates="concept", cascade="all, delete-orphan")
+    memory_cards: Mapped[list["MemoryCard"]] = relationship(back_populates="concept", cascade="all, delete-orphan")
+    application_exercises: Mapped[list["ApplicationExercise"]] = relationship(back_populates="concept", cascade="all, delete-orphan")
+    mastery_snapshots: Mapped[list["ConceptMasterySnapshot"]] = relationship(back_populates="concept", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("idx_concepts_user_id", "user_id"),
@@ -329,6 +337,7 @@ class Concept(Base):
 
 class ConceptSourceLink(Base):
     """Link between concept and source chunk."""
+
     __tablename__ = "concept_source_links"
 
     concept_id: Mapped[UUID] = mapped_column(
@@ -353,6 +362,7 @@ class ConceptSourceLink(Base):
 
 class Note(Base):
     """User-editable note model."""
+
     __tablename__ = "notes"
 
     id: Mapped[UUID] = mapped_column(
@@ -373,19 +383,19 @@ class Note(Base):
     title: Mapped[str] = mapped_column(Text, nullable=False)
     content_md: Mapped[str] = mapped_column(Text, nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
-    parent_note_id: Mapped[Optional[UUID]] = mapped_column(
+    parent_note_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("notes.id", ondelete="SET NULL"),
         nullable=True,
     )
-    citations: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    citations: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="notes")
     source: Mapped["Source"] = relationship(back_populates="notes")
     parent_note: Mapped[Optional["Note"]] = relationship(back_populates="child_notes", remote_side="Note.id")
-    child_notes: Mapped[List["Note"]] = relationship(back_populates="parent_note")
+    child_notes: Mapped[list["Note"]] = relationship(back_populates="parent_note")
 
     __table_args__ = (
         Index("idx_notes_user_id", "user_id"),
@@ -396,6 +406,7 @@ class Note(Base):
 
 class MemoryCard(Base):
     """Memory card for spaced repetition."""
+
     __tablename__ = "memory_cards"
 
     id: Mapped[UUID] = mapped_column(
@@ -408,17 +419,17 @@ class MemoryCard(Base):
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
-    concept_id: Mapped[Optional[UUID]] = mapped_column(
+    concept_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("concepts.id", ondelete="SET NULL"),
         nullable=True,
     )
-    source_id: Mapped[Optional[UUID]] = mapped_column(
+    source_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("sources.id", ondelete="SET NULL"),
         nullable=True,
     )
-    chunk_id: Mapped[Optional[UUID]] = mapped_column(
+    chunk_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("source_chunks.id", ondelete="SET NULL"),
         nullable=True,
@@ -426,12 +437,12 @@ class MemoryCard(Base):
     card_type: Mapped[str] = mapped_column(Text, nullable=False, server_default="basic")
     front_md: Mapped[str] = mapped_column(Text, nullable=False)
     back_md: Mapped[str] = mapped_column(Text, nullable=False)
-    extra_data: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    extra_data: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="new")
     fsrs_stability: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
     fsrs_difficulty: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     fsrs_due: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    fsrs_last_review: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    fsrs_last_review: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     fsrs_reps: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     fsrs_lapses: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -439,7 +450,7 @@ class MemoryCard(Base):
 
     user: Mapped["User"] = relationship(back_populates="memory_cards")
     concept: Mapped[Optional["Concept"]] = relationship(back_populates="memory_cards")
-    reviews: Mapped[List["ReviewLog"]] = relationship(back_populates="card", cascade="all, delete-orphan")
+    reviews: Mapped[list["ReviewLog"]] = relationship(back_populates="card", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("idx_cards_user_id", "user_id"),
@@ -455,6 +466,7 @@ class MemoryCard(Base):
 
 class ReviewLog(Base):
     """Review log for FSRS algorithm."""
+
     __tablename__ = "review_logs"
 
     id: Mapped[UUID] = mapped_column(
@@ -475,12 +487,12 @@ class ReviewLog(Base):
     rating: Mapped[int] = mapped_column(Integer, nullable=False)
     elapsed_ms: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    fsrs_stability_before: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
-    fsrs_difficulty_before: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    fsrs_stability_after: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
-    fsrs_difficulty_after: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    fsrs_due_before: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    fsrs_due_after: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    fsrs_stability_before: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    fsrs_difficulty_before: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fsrs_stability_after: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    fsrs_difficulty_after: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fsrs_due_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    fsrs_due_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="review_logs")
     card: Mapped["MemoryCard"] = relationship(back_populates="reviews")
@@ -495,6 +507,7 @@ class ReviewLog(Base):
 
 class StudyPlan(Base):
     """Study plan model."""
+
     __tablename__ = "study_plans"
 
     id: Mapped[UUID] = mapped_column(
@@ -508,18 +521,18 @@ class StudyPlan(Base):
         nullable=False,
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    goals: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    goals: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
     start_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    end_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    weekly_availability: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    end_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    weekly_availability: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
     session_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="30")
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="study_plans")
-    items: Mapped[List["PlanItem"]] = relationship(back_populates="plan", cascade="all, delete-orphan")
+    items: Mapped[list["PlanItem"]] = relationship(back_populates="plan", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("idx_plans_user_id", "user_id"),
@@ -531,6 +544,7 @@ class StudyPlan(Base):
 
 class PlanItem(Base):
     """Study plan item model."""
+
     __tablename__ = "plan_items"
 
     id: Mapped[UUID] = mapped_column(
@@ -548,24 +562,24 @@ class PlanItem(Base):
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
-    concept_id: Mapped[Optional[UUID]] = mapped_column(
+    concept_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("concepts.id", ondelete="SET NULL"),
         nullable=True,
     )
-    source_id: Mapped[Optional[UUID]] = mapped_column(
+    source_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("sources.id", ondelete="SET NULL"),
         nullable=True,
     )
     item_type: Mapped[str] = mapped_column(Text, nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     scheduled_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     scheduled_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     priority: Mapped[int] = mapped_column(Integer, nullable=False, server_default="3")
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="planned")
-    actual_session_id: Mapped[Optional[UUID]] = mapped_column(
+    actual_session_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("focus_sessions.id", ondelete="SET NULL"),
         nullable=True,
@@ -589,6 +603,7 @@ class PlanItem(Base):
 
 class FocusSession(Base):
     """Focus session model."""
+
     __tablename__ = "focus_sessions"
 
     id: Mapped[UUID] = mapped_column(
@@ -601,22 +616,22 @@ class FocusSession(Base):
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
-    plan_item_id: Mapped[Optional[UUID]] = mapped_column(
+    plan_item_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("plan_items.id", ondelete="SET NULL"),
         nullable=True,
     )
-    concept_id: Mapped[Optional[UUID]] = mapped_column(
+    concept_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("concepts.id", ondelete="SET NULL"),
         nullable=True,
     )
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    planned_duration_minutes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    actual_duration_minutes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    planned_duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    actual_duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     session_type: Mapped[str] = mapped_column(Text, nullable=False, server_default="free")
-    metrics: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    metrics: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="focus_sessions")
@@ -632,6 +647,7 @@ class FocusSession(Base):
 
 class ApplicationExercise(Base):
     """Application exercise model (P1)."""
+
     __tablename__ = "application_exercises"
 
     id: Mapped[UUID] = mapped_column(
@@ -651,14 +667,14 @@ class ApplicationExercise(Base):
     )
     exercise_type: Mapped[str] = mapped_column(Text, nullable=False)
     prompt_md: Mapped[str] = mapped_column(Text, nullable=False)
-    rubric: Mapped[Dict] = mapped_column(JSON, nullable=False)
+    rubric: Mapped[dict] = mapped_column(JSON, nullable=False)
     difficulty: Mapped[str] = mapped_column(Text, nullable=False, server_default="beginner")
-    expected_answer_shape: Mapped[Optional[Dict]] = mapped_column(JSON, nullable=True)
+    expected_answer_shape: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="application_exercises")
     concept: Mapped["Concept"] = relationship(back_populates="application_exercises")
-    attempts: Mapped[List["ExerciseAttempt"]] = relationship(back_populates="exercise", cascade="all, delete-orphan")
+    attempts: Mapped[list["ExerciseAttempt"]] = relationship(back_populates="exercise", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("idx_exercises_user_id", "user_id"),
@@ -671,6 +687,7 @@ class ApplicationExercise(Base):
 
 class ExerciseAttempt(Base):
     """Exercise attempt model (P1)."""
+
     __tablename__ = "exercise_attempts"
 
     id: Mapped[UUID] = mapped_column(
@@ -689,10 +706,10 @@ class ExerciseAttempt(Base):
         nullable=False,
     )
     answer_md: Mapped[str] = mapped_column(Text, nullable=False)
-    evaluation: Mapped[Dict] = mapped_column(JSON, nullable=False)
+    evaluation: Mapped[dict] = mapped_column(JSON, nullable=False)
     mastery_delta: Mapped[float] = mapped_column(Numeric(4, 3), nullable=False, server_default="0.0")
     attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    duration_seconds: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="exercise_attempts")
     exercise: Mapped["ApplicationExercise"] = relationship(back_populates="attempts")
@@ -706,6 +723,7 @@ class ExerciseAttempt(Base):
 
 class AnalyticsEvent(Base):
     """Analytics event model."""
+
     __tablename__ = "analytics_events"
 
     id: Mapped[UUID] = mapped_column(
@@ -719,7 +737,7 @@ class AnalyticsEvent(Base):
         nullable=False,
     )
     event_type: Mapped[str] = mapped_column(Text, nullable=False)
-    payload: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="analytics_events")
@@ -739,6 +757,7 @@ class AnalyticsEvent(Base):
 
 class ConceptMasterySnapshot(Base):
     """Concept mastery snapshot for analytics."""
+
     __tablename__ = "concept_mastery_snapshots"
 
     id: Mapped[UUID] = mapped_column(
@@ -774,6 +793,7 @@ class ConceptMasterySnapshot(Base):
 
 class Job(Base):
     """Async job model."""
+
     __tablename__ = "jobs"
 
     id: Mapped[UUID] = mapped_column(
@@ -788,22 +808,22 @@ class Job(Base):
     )
     job_type: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="queued")
-    payload: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
-    result: Mapped[Optional[Dict]] = mapped_column(JSON, nullable=True)
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     attempt: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="3")
     idempotency_key: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
-    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    locked_by: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    locked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    locked_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     queued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="jobs")
-    outbox_events: Mapped[List["OutboxEvent"]] = relationship(back_populates="job", cascade="all, delete-orphan")
+    outbox_events: Mapped[list["OutboxEvent"]] = relationship(back_populates="job", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("idx_jobs_user_id", "user_id"),
@@ -826,6 +846,7 @@ class Job(Base):
 
 class OutboxEvent(Base):
     """Outbox event for reliable publishing."""
+
     __tablename__ = "outbox_events"
 
     id: Mapped[UUID] = mapped_column(
@@ -839,11 +860,11 @@ class OutboxEvent(Base):
         nullable=False,
     )
     event_type: Mapped[str] = mapped_column(Text, nullable=False)
-    payload: Mapped[Dict] = mapped_column(JSON, nullable=False)
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False)
     sent: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     send_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     job: Mapped["Job"] = relationship(back_populates="outbox_events")
 
@@ -855,18 +876,19 @@ class OutboxEvent(Base):
 
 class ProcessedEvent(Base):
     """Processed webhook events for idempotency."""
+
     __tablename__ = "processed_events"
 
     event_id: Mapped[str] = mapped_column(Text, primary_key=True)
     provider: Mapped[str] = mapped_column(Text, nullable=False)
-    user_id: Mapped[Optional[UUID]] = mapped_column(
+    user_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
     event_type: Mapped[str] = mapped_column(Text, nullable=False)
     processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    payload: Mapped[Optional[Dict]] = mapped_column(JSON, nullable=True)
+    payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     __table_args__ = (
         Index("idx_processed_user", "user_id"),
@@ -881,6 +903,7 @@ class ProcessedEvent(Base):
 
 class ConsentRecord(Base):
     """User consent record for integrations."""
+
     __tablename__ = "consent_records"
 
     id: Mapped[UUID] = mapped_column(
@@ -897,11 +920,11 @@ class ConsentRecord(Base):
     scopes: Mapped[str] = mapped_column(Text, nullable=False)
     surface: Mapped[str] = mapped_column(Text, nullable=False)
     granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    withdrawn_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    metadata: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
 
     user: Mapped["User"] = relationship(back_populates="consent_records")
-    integration_tokens: Mapped[List["IntegrationToken"]] = relationship(back_populates="consent")
+    integration_tokens: Mapped[list["IntegrationToken"]] = relationship(back_populates="consent")
 
     __table_args__ = (
         Index("idx_consent_user_id", "user_id"),
@@ -912,6 +935,7 @@ class ConsentRecord(Base):
 
 class IntegrationToken(Base):
     """Encrypted integration tokens (OAuth)."""
+
     __tablename__ = "integration_tokens"
 
     id: Mapped[UUID] = mapped_column(
@@ -935,10 +959,10 @@ class IntegrationToken(Base):
         nullable=False,
     )
     key_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
-    last_refreshed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="integration_tokens")
     consent: Mapped["ConsentRecord"] = relationship(back_populates="integration_tokens")
@@ -956,6 +980,7 @@ class IntegrationToken(Base):
 
 class AuditLog(Base):
     """Audit log for security and compliance."""
+
     __tablename__ = "audit_logs"
 
     id: Mapped[UUID] = mapped_column(
@@ -963,18 +988,18 @@ class AuditLog(Base):
         primary_key=True,
         server_default=text("gen_random_uuid()"),
     )
-    user_id: Mapped[Optional[UUID]] = mapped_column(
+    user_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
     action: Mapped[str] = mapped_column(Text, nullable=False)
     resource_type: Mapped[str] = mapped_column(Text, nullable=False)
-    resource_id: Mapped[Optional[UUID]] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
-    old_values: Mapped[Optional[Dict]] = mapped_column(JSON, nullable=True)
-    new_values: Mapped[Optional[Dict]] = mapped_column(JSON, nullable=True)
-    ip_hash: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    user_agent_hash: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    resource_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    old_values: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    new_values: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    ip_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+    user_agent_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     user: Mapped[Optional["User"]] = relationship(back_populates="audit_logs")
@@ -989,6 +1014,7 @@ class AuditLog(Base):
 
 class DeletionCertificate(Base):
     """Account deletion certificate."""
+
     __tablename__ = "deletion_certificates"
 
     id: Mapped[UUID] = mapped_column(
@@ -1002,10 +1028,10 @@ class DeletionCertificate(Base):
         nullable=False,
         unique=True,
     )
-    reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    deleted_counts: Mapped[Dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    deleted_counts: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
     requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     certificate_hash: Mapped[str] = mapped_column(Text, nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="deletion_certificate")

@@ -1,37 +1,34 @@
 # LearnFlow AI - Auth Routes
 # Authentication endpoints: login, refresh, logout, signup, profile
 
-from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from src.shared import settings, get_logger
+from src.api.schemas.auth import (
+    EmailVerificationRequest,
+    MagicLinkRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
+    PlanLimitResponse,
+    SubscriptionCreateRequest,
+    SubscriptionPortalRequest,
+    SubscriptionResponse,
+    TokenRefreshRequest,
+    TokenResponse,
+    TokenRevokeRequest,
+    UsageMeterResponse,
+    UserLoginRequest,
+    UserProfileResponse,
+    UserProfileUpdateRequest,
+    UserSignupRequest,
+)
+from src.infrastructure.auth.cognito import get_cognito_auth, get_current_user_id
+from src.shared import get_logger
 from src.shared.exceptions import (
     AuthenticationError,
     InvalidCredentialsError,
-    TokenExpiredError,
-    TokenInvalidError,
     TokenRevokedError,
-)
-from src.infrastructure.auth.cognito import get_cognito_auth, get_current_user_id
-from src.api.schemas.auth import (
-    TokenResponse,
-    TokenRefreshRequest,
-    TokenRevokeRequest,
-    UserLoginRequest,
-    UserSignupRequest,
-    UserProfileResponse,
-    UserProfileUpdateRequest,
-    SubscriptionResponse,
-    SubscriptionCreateRequest,
-    SubscriptionPortalRequest,
-    UsageMeterResponse,
-    PlanLimitResponse,
-    MagicLinkRequest,
-    PasswordResetRequest,
-    PasswordResetConfirmRequest,
-    EmailVerificationRequest,
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])

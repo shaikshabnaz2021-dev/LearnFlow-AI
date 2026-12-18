@@ -2,11 +2,8 @@
 # Extracts key concepts from source chunks with definitions and relationships
 
 import json
-import logging
-from typing import List, Dict, Any, Optional
 
-from src.skills.generate_concepts.models import ExtractConceptsInput, ExtractConceptsOutput, ExtractedConcept
-from src.shared import get_logger, get_model_gateway
+from src.shared import get_logger
 from src.shared.exceptions import SkillExecutionError
 
 logger = get_logger("generate_concepts")
@@ -14,7 +11,7 @@ logger = get_logger("generate_concepts")
 
 class ConceptExtractionError(SkillExecutionError):
     """Concept extraction specific error."""
-    pass
+
 
 
 class ConceptExtractor:
@@ -115,7 +112,7 @@ Output format (JSON):
                     json_str = result.content.split("```json")[1].split("```")[0]
                     parsed = json.loads(json_str)
                 else:
-                    raise ConceptExtractionError(f"Failed to parse concepts JSON: {str(e)}")
+                    raise ConceptExtractionError(f"Failed to parse concepts JSON: {e!s}")
 
             # Validate required fields
             if "concepts" not in parsed:
@@ -157,7 +154,7 @@ Output format (JSON):
 
         except Exception as e:
             logger.error("Concept extraction failed", error=str(e))
-            raise ConceptExtractionError(f"Concept extraction failed: {str(e)}")
+            raise ConceptExtractionError(f"Concept extraction failed: {e!s}")
 
 
 # Skill entry point
@@ -175,9 +172,9 @@ if __name__ == "__main__":
     async def test():
         test_input = {
             "chunks": [
-                {"chunk_index": 0, "content": "Machine learning is a subset of AI that enables systems to learn from data without explicit programming.", "chunk_index": 0},
-                {"chunk_index": 1, "content": "Supervised learning uses labeled data to train models for classification and regression tasks.", "chunk_index": 1},
-                {"chunk_index": 2, "content": "Unsupervised learning finds patterns in unlabeled data through clustering and dimensionality reduction.", "chunk_index": 2},
+                {"chunk_index": 0, "content": "Machine learning is a subset of AI that enables systems to learn from data without explicit programming."},
+                {"chunk_index": 1, "content": "Supervised learning uses labeled data to train models for classification and regression tasks."},
+                {"chunk_index": 2, "content": "Unsupervised learning finds patterns in unlabeled data through clustering and dimensionality reduction."},
             ],
             "source_title": "Introduction to Machine Learning",
             "source_type": "text",
@@ -186,7 +183,7 @@ if __name__ == "__main__":
         try:
             result = await execute(test_input)
             print(f"Concepts extracted: {len(result['concepts'])}")
-            for c in result['concepts']:
+            for c in result["concepts"]:
                 print(f"  - {c['name']}: {c['definition'][:60]}... (confidence: {c['confidence']})")
         except Exception as e:
             print(f"Error: {e}")

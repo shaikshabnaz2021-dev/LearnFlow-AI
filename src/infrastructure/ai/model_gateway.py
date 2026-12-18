@@ -1,23 +1,20 @@
 # LearnFlow AI - ModelGateway
 # Provider-neutral LLM/Embedding interface with cost tracking, budgets, egress control
 
-import asyncio
-import logging
 import time
 from abc import ABC, abstractmethod
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, AsyncGenerator
 
-import openai
 import httpx
+import openai
 
-from src.shared import settings, get_logger
+from src.shared import get_logger, settings
 from src.shared.exceptions import (
-    ProviderError,
-    ProviderUnavailableError,
+    ConfigurationError,
     ProviderAuthFailedError,
     ProviderQuotaExceededError,
-    ConfigurationError,
+    ProviderUnavailableError,
 )
 
 logger = get_logger("model_gateway")
@@ -26,6 +23,7 @@ logger = get_logger("model_gateway")
 @dataclass
 class ModelCallResult:
     """Result of a model call with metadata."""
+
     content: str
     model: str
     input_tokens: int
@@ -38,7 +36,8 @@ class ModelCallResult:
 @dataclass
 class EmbeddingResult:
     """Result of an embedding call."""
-    embedding: List[float]
+
+    embedding: list[float]
     model: str
     input_tokens: int
     latency_ms: int
@@ -51,7 +50,7 @@ class ModelProvider(ABC):
     @abstractmethod
     async def complete(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         model: str,
         max_tokens: int = 4096,
         temperature: float = 0.7,
@@ -59,50 +58,46 @@ class ModelProvider(ABC):
         **kwargs,
     ) -> ModelCallResult:
         """Generate completion."""
-        pass
 
     @abstractmethod
     async def complete_stream(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         model: str,
         max_tokens: int = 4096,
         temperature: float = 0.7,
         **kwargs,
     ) -> AsyncGenerator[str, None]:
         """Stream completion."""
-        pass
 
     @abstractmethod
     async def embed(
         self,
-        texts: List[str],
+        texts: list[str],
         model: str,
-        dimensions: Optional[int] = None,
-    ) -> List[List[float]]:
+        dimensions: int | None = None,
+    ) -> list[list[float]]:
         """Generate embeddings for multiple texts."""
-        pass
 
     @abstractmethod
     def estimate_cost(self, model: str, input_tokens: int, output_tokens: int = 0) -> float:
         """Estimate cost in USD."""
-        pass
 
 
 class OpenAIProvider(ModelProvider):
     """OpenAI API provider."""
 
-    def __init__(self, api_key: str, organization: Optional[str] = None):
+    def __init__(self, api_key: str, organization: str | None = None):
         self.client = openai.AsyncOpenAI(
             api_key=api_key,
             organization=organization,
             timeout=httpx.Timeout(60.0, connect=10.0),
         )
-        self._cost_cache: Dict[str, Dict] = {}
+        self._cost_cache: dict[str, dict] = {}
 
     async def complete(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         model: str,
         max_tokens: int = 4096,
         temperature: float = 0.7,
@@ -149,14 +144,14 @@ class OpenAIProvider(ModelProvider):
             raise ProviderAuthFailedError("OpenAI authentication failed")
         except openai.APIError as e:
             logger.error("OpenAI API error", error=str(e))
-            raise ProviderUnavailableError(f"OpenAI API error: {str(e)}")
+            raise ProviderUnavailableError(f"OpenAI API error: {e!s}")
         except Exception as e:
             logger.error("OpenAI unexpected error", error=str(e))
-            raise ProviderUnavailableError(f"OpenAI error: {str(e)}")
+            raise ProviderUnavailableError(f"OpenAI error: {e!s}")
 
     async def complete_stream(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         model: str,
         max_tokens: int = 4096,
         temperature: float = 0.7,
@@ -178,14 +173,14 @@ class OpenAIProvider(ModelProvider):
 
         except Exception as e:
             logger.error("OpenAI streaming error", error=str(e))
-            raise ProviderUnavailableError(f"OpenAI streaming error: {str(e)}")
+            raise ProviderUnavailableError(f"OpenAI streaming error: {e!s}")
 
     async def embed(
         self,
-        texts: List[str],
+        texts: list[str],
         model: str,
-        dimensions: Optional[int] = None,
-    ) -> List[List[float]]:
+        dimensions: int | None = None,
+    ) -> list[list[float]]:
         """Generate embeddings for multiple texts."""
         start = time.time()
 
@@ -208,13 +203,13 @@ class OpenAIProvider(ModelProvider):
 
             return embeddings
 
-        except openai.RateLimitError as e:
+        except openai.RateLimitError:
             raise ProviderQuotaExceededError("OpenAI rate limit exceeded")
-        except openai.AuthenticationError as e:
+        except openai.AuthenticationError:
             raise ProviderAuthFailedError("OpenAI authentication failed")
         except Exception as e:
             logger.error("OpenAI embedding error", error=str(e))
-            raise ProviderUnavailableError(f"OpenAI embedding error: {str(e)}")
+            raise ProviderUnavailableError(f"OpenAI embedding error: {e!s}")
 
     def estimate_cost(self, model: str, input_tokens: int, output_tokens: int = 0) -> float:
         """Estimate cost in USD based on model pricing."""
@@ -244,7 +239,7 @@ class OllamaProvider(ModelProvider):
 
     async def complete(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         model: str,
         max_tokens: int = 4096,
         temperature: float = 0.7,
@@ -285,11 +280,11 @@ class OllamaProvider(ModelProvider):
             raise ProviderUnavailableError(f"Ollama error: {e.response.text}")
         except Exception as e:
             logger.error("Ollama error", error=str(e))
-            raise ProviderUnavailableError(f"Ollama error: {str(e)}")
+            raise ProviderUnavailableError(f"Ollama error: {e!s}")
 
     async def complete_stream(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         model: str,
         max_tokens: int = 4096,
         temperature: float = 0.7,
@@ -313,10 +308,10 @@ class OllamaProvider(ModelProvider):
 
     async def embed(
         self,
-        texts: List[str],
+        texts: list[str],
         model: str,
-        dimensions: Optional[int] = None,
-    ) -> List[List[float]]:
+        dimensions: int | None = None,
+    ) -> list[list[float]]:
         embeddings = []
         for text in texts:
             response = await self.client.post("/api/embeddings", json={
@@ -333,8 +328,7 @@ class OllamaProvider(ModelProvider):
 
 
 class ModelGateway:
-    """
-    Provider-neutral ModelGateway with:
+    """Provider-neutral ModelGateway with:
     - Capability-based routing (not model-specific)
     - Per-call budgets, timeouts, retries
     - Cost accounting and egress control
@@ -342,7 +336,7 @@ class ModelGateway:
     """
 
     # Capability profiles -> model mapping
-    CAPABILITY_PROFILES = {
+    CAPABILITY_PROFILES: dict = {  # noqa: RUF012
         "text-gen/premium": {"provider": "openai", "model": "gpt-4o"},
         "text-gen/standard": {"provider": "openai", "model": "gpt-4o-mini"},
         "text-gen/cheap": {"provider": "openai", "model": "gpt-3.5-turbo"},
@@ -351,9 +345,9 @@ class ModelGateway:
     }
 
     def __init__(self):
-        self.providers: Dict[str, ModelProvider] = {}
+        self.providers: dict[str, ModelProvider] = {}
         self._init_providers()
-        self._call_log: List[Dict] = []
+        self._call_log: list[dict] = []
 
     def _init_providers(self):
         """Initialize providers based on configuration."""
@@ -389,12 +383,12 @@ class ModelGateway:
 
     async def complete(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         capability: str = "text-gen/standard",
         max_tokens: int = 4096,
         temperature: float = 0.7,
-        user_id: str = None,
-        trace_id: str = None,
+        user_id: str | None = None,
+        trace_id: str | None = None,
         **kwargs,
     ) -> ModelCallResult:
         """Generate completion with capability-based routing."""
@@ -424,7 +418,7 @@ class ModelGateway:
 
     async def complete_stream(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         capability: str = "text-gen/standard",
         max_tokens: int = 4096,
         temperature: float = 0.7,
@@ -444,10 +438,10 @@ class ModelGateway:
 
     async def embed(
         self,
-        texts: List[str],
+        texts: list[str],
         capability: str = "embedding/default",
-        dimensions: Optional[int] = None,
-    ) -> List[List[float]]:
+        dimensions: int | None = None,
+    ) -> list[list[float]]:
         """Generate embeddings."""
         provider_name, model = self._resolve_model(capability)
         provider = self._get_provider(provider_name)
@@ -469,10 +463,10 @@ class ModelGateway:
 
     async def embed_batch(
         self,
-        texts: List[str],
+        texts: list[str],
         model: str = "text-embedding-3-small",
-        dimensions: Optional[int] = None,
-    ) -> List[List[float]]:
+        dimensions: int | None = None,
+    ) -> list[list[float]]:
         """Direct batch embedding with explicit model."""
         provider = self._get_provider("openai")
         return await provider.embed(texts, model, dimensions)
@@ -489,8 +483,8 @@ class ModelGateway:
         provider: str,
         model: str,
         result: ModelCallResult,
-        user_id: str = None,
-        trace_id: str = None,
+        user_id: str | None = None,
+        trace_id: str | None = None,
     ):
         """Log model call for auditing and cost tracking."""
         log_entry = {
@@ -509,20 +503,20 @@ class ModelGateway:
         self._call_log.append(log_entry)
         logger.info("ModelGateway call", **log_entry)
 
-    def get_call_logs(self, user_id: str = None, since: float = None) -> List[Dict]:
+    def get_call_logs(self, user_id: str | None = None, since: float | None = None) -> list[dict]:
         """Get call logs for user/time range."""
         logs = self._call_log
         if user_id:
-            logs = [l for l in logs if l.get("user_id") == user_id]
+            logs = [entry for entry in logs if entry.get("user_id") == user_id]
         if since:
-            logs = [l for l in logs if l["timestamp"] >= since]
+            logs = [entry for entry in logs if entry["timestamp"] >= since]
         return logs
 
-    def get_cost_summary(self, user_id: str = None, since: float = None) -> Dict:
+    def get_cost_summary(self, user_id: str | None = None, since: float | None = None) -> dict:
         """Get cost summary for user/time range."""
         logs = self.get_call_logs(user_id, since)
-        total_cost = sum(l["cost_usd"] for l in logs)
-        total_tokens = sum(l["input_tokens"] + l["output_tokens"] for l in logs)
+        total_cost = sum(entry["cost_usd"] for entry in logs)
+        total_tokens = sum(entry["input_tokens"] + entry["output_tokens"] for entry in logs)
         return {
             "total_cost_usd": total_cost,
             "total_tokens": total_tokens,
@@ -531,7 +525,7 @@ class ModelGateway:
 
 
 # Global instance
-_model_gateway: Optional[ModelGateway] = None
+_model_gateway: ModelGateway | None = None
 
 
 def get_model_gateway() -> ModelGateway:

@@ -1,14 +1,13 @@
 # LearnFlow AI - Tenant Context Middleware
 # Sets RLS tenant context for each request
 
-from typing import Callable
-from uuid import UUID
+from collections.abc import Callable
 
 from fastapi import Request, Response
+from sqlalchemy import text
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from src.shared import get_logger, get_db_session
-from src.shared.exceptions import AuthenticationError
+from src.shared import get_db_session, get_logger
 
 logger = get_logger("tenant_context")
 
@@ -51,8 +50,7 @@ class TenantContextMiddleware(BaseHTTPMiddleware):
 
 # Alternative: Dependency-based approach for more granular control
 async def set_tenant_context_dependency(request: Request) -> None:
-    """
-    Dependency to set tenant context.
+    """Dependency to set tenant context.
     Use this in routes that need database access with RLS.
     """
     user_id = getattr(request.state, "user_id", None)

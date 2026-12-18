@@ -1,8 +1,8 @@
 # LearnFlow AI - Database Configuration
 # Async SQLAlchemy 2.x with pgvector support
 
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -20,7 +20,7 @@ settings = get_settings()
 
 class Base(DeclarativeBase):
     """Base class for all SQLAlchemy models."""
-    pass
+
 
 
 # Global engine and session factory
@@ -64,7 +64,7 @@ async def init_db() -> None:
     # Tables are created via Alembic migrations, not here
     # This just verifies connectivity
     async with engine.begin() as conn:
-        await conn.run_sync(lambda sync: None)  # Just test connection
+        await conn.run_sync(lambda _sync: None)
 
 
 async def close_db() -> None:
@@ -77,8 +77,7 @@ async def close_db() -> None:
 
 @asynccontextmanager
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
-    """
-    Get a database session with automatic transaction management.
+    """Get a database session with automatic transaction management.
     Usage:
         async with get_db_session() as session:
             # Use session
