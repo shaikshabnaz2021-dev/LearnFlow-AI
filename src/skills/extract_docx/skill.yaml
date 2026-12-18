@@ -1,0 +1,83 @@
+name: extract_docx
+version: "1.0.0"
+description: "Extract content from DOCX documents"
+owning_agent: "knowledge"
+tags: ["extraction", "docx", "word", "document"]
+
+inputs:
+  file_path:
+    type: string
+    description: "Local file path to DOCX file"
+    required: true
+  s3_key:
+    type: string
+    description: "S3 key if file is in S3"
+    required: false
+  s3_bucket:
+    type: string
+    description: "S3 bucket if file is in S3"
+    required: false
+  extract_images:
+    type: boolean
+    description: "Whether to extract images (future)"
+    required: false
+    default: false
+
+outputs:
+  title:
+    type: string
+    description: "Document title"
+  content:
+    type: string
+    description: "Extracted document content"
+  chunks:
+    type: array
+    items:
+      type: object
+      properties:
+        chunk_index:
+          type: integer
+        content:
+          type: string
+        token_count:
+          type: integer
+        metadata:
+          type: object
+    description: "Text chunks ready for embedding"
+  paragraphs:
+    type: array
+    items:
+      type: object
+      properties:
+        index:
+          type: integer
+        text:
+          type: string
+        style:
+          type: string
+    description: "Extracted paragraphs with styles"
+  tables:
+    type: array
+    items:
+      type: object
+      properties:
+        index:
+          type: integer
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+    description: "Extracted tables"
+
+permissions: []
+budgets:
+  timeout_seconds: 60
+  max_tokens: 0
+  max_cost_usd: 0.0
+
+data_egress: none
+provenance:
+  extractor: "python-docx"
+  version: "1.0.0"

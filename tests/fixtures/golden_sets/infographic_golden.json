@@ -1,0 +1,26 @@
+{
+  "version": "1.0",
+  "description": "Golden infographic evaluation cases for regression testing",
+  "cases": [
+    {
+      "id": "inf-001",
+      "description": "6-panel ML infographic with process, comparison, and statistics panels",
+      "input_concept_sets": [
+        {"concept_id": "c1", "name": "ML Overview", "key_points": ["Definition", "Types", "Applications"], "visual_type": "concept_map", "priority": 1},
+        {"concept_id": "c2", "name": "Supervised Learning", "key_points": ["Classification", "Regression"], "visual_type": "process", "priority": 2},
+        {"concept_id": "c3", "name": "Unsupervised Learning", "key_points": ["Clustering", "Dimensionality Reduction"], "visual_type": "comparison", "priority": 3},
+        {"concept_id": "c4", "name": "Training Process", "key_points": ["Forward Pass", "Loss", "Backprop"], "visual_type": "process", "priority": 4},
+        {"concept_id": "c5", "name": "Evaluation", "key_points": ["Metrics", "Validation"], "visual_type": "statistics", "priority": 5},
+        {"concept_id": "c6", "name": "Deployment", "key_points": ["Serving", "Monitoring"], "visual_type": "timeline", "priority": 6}
+      ],
+      "source_title": "Machine Learning Fundamentals",
+      "theme": "educational",
+      "expected": {
+        "panel_count": 6,
+        "has_mermaid": true,
+        "layout_grid": "2x3",
+        "theme": "educational"
+      }
+    }
+  ]
+}

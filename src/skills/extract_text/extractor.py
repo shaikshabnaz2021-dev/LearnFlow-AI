@@ -2,6 +2,7 @@
 # Extracts and cleans plain text or markdown content
 
 import re
+from typing import Any
 
 from src.shared import get_logger
 from src.shared.exceptions import SkillExecutionError
@@ -45,9 +46,9 @@ class TextExtractor:
             )
 
             # Create chunk objects
-            chunks = []
+            chunk_dicts: list[dict[str, Any]] = []
             for i, chunk_text in enumerate(chunks):
-                chunks.append(
+                chunk_dicts.append(
                     {
                         "chunk_index": i,
                         "content": chunk_text,
@@ -56,11 +57,11 @@ class TextExtractor:
                     }
                 )
 
-            logger.info("Text extraction completed", total_chunks=len(chunks))
+            logger.info("Text extraction completed", total_chunks=len(chunk_dicts))
 
             return {
-                "chunks": chunks,
-                "total_chunks": len(chunks),
+                "chunks": chunk_dicts,
+                "total_chunks": len(chunk_dicts),
                 "cleaning_applied": cleaning_ops,
             }
 
@@ -168,8 +169,7 @@ class TextExtractor:
 async def execute(input_data: dict) -> dict:
     """Skill entry point for LangGraph invocation."""
     extractor = TextExtractor()
-    result = await extractor.extract(input_data)
-    return result
+    return await extractor.extract(input_data)
 
 
 # For testing

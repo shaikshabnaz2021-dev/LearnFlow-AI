@@ -38,8 +38,7 @@ class TenantContextMiddleware(BaseHTTPMiddleware):
                 await session.execute(text("SELECT set_tenant_context(:uid)"), {"uid": user_id})
                 # Store session in request state for use in route handlers
                 request.state.db_session = session
-                response = await call_next(request)
-                return response
+                return await call_next(request)
         except Exception as e:
             logger.error("Failed to set tenant context", user_id=user_id, error=str(e))
             raise

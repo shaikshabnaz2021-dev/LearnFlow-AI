@@ -57,7 +57,7 @@ class CognitoAuth:
         for key in jwks.get("keys", []):
             if key.get("kid") == kid:
                 return key
-        raise TokenInvalidError("Signing key not found in JWKS")
+        raise TokenInvalidError  # Signing key not found in JWKS
 
     async def verify_token(self, token: str) -> dict[str, Any]:
         """Verify Cognito JWT token.
@@ -68,7 +68,7 @@ class CognitoAuth:
             unverified_header = jwt.get_unverified_header(token)
             kid = unverified_header.get("kid")
             if not kid:
-                raise TokenInvalidError("Token missing 'kid' header")
+                raise TokenInvalidError  # Token missing 'kid' header
 
             # Fetch JWKS and get signing key
             await self._fetch_jwks()
@@ -88,27 +88,27 @@ class CognitoAuth:
             return claims
 
         except jwt.ExpiredSignatureError:
-            raise TokenExpiredError("Token has expired")
+            raise TokenExpiredError  # Token has expired
         except jwt.JWTClaimsError as e:
             raise TokenInvalidError(f"Invalid token claims: {e!s}")
         except JWTError as e:
             raise TokenInvalidError(f"Token verification failed: {e!s}")
         except Exception as e:
             logger.error("Token verification error", error=str(e))
-            raise TokenInvalidError("Token verification failed")
+            raise TokenInvalidError  # Token verification failed
 
     async def verify_access_token(self, token: str) -> dict[str, Any]:
         """Verify access token specifically."""
         claims = await self.verify_token(token)
         if claims.get("token_use") != "access":
-            raise TokenInvalidError("Token is not an access token")
+            raise TokenInvalidError  # Token is not an access token
         return claims
 
     async def verify_id_token(self, token: str) -> dict[str, Any]:
         """Verify ID token specifically."""
         claims = await self.verify_token(token)
         if claims.get("token_use") != "id":
-            raise TokenInvalidError("Token is not an ID token")
+            raise TokenInvalidError  # Token is not an ID token
         return claims
 
     def get_user_id_from_claims(self, claims: dict[str, Any]) -> str:
@@ -144,7 +144,7 @@ class CognitoAuth:
                 "Token refresh failed", status=response.status_code, response=response.text
             )
             if response.status_code == 400:
-                raise TokenRevokedError("Refresh token revoked or invalid")
+                raise TokenRevokedError  # Refresh token revoked or invalid
             raise AuthenticationError("Token refresh failed")
 
         tokens = response.json()
@@ -262,7 +262,7 @@ async def get_current_user_id(token: str | None = None) -> str:
     user_id = cognito.get_user_id_from_claims(claims)
 
     if not user_id:
-        raise TokenInvalidError("Token missing user ID (sub)")
+        raise TokenInvalidError  # Token missing user ID (sub)
 
     return user_id
 

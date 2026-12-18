@@ -301,8 +301,7 @@ class YouTubeExtractor:
 async def execute(input_data: dict) -> dict:
     """Skill entry point for LangGraph invocation."""
     extractor = YouTubeExtractor()
-    result = await extractor.extract(input_data)
-    return result
+    return await extractor.extract(input_data)
 
 
 # For testing

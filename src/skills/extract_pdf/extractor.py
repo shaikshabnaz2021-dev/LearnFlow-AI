@@ -7,7 +7,8 @@ from pathlib import Path
 import pdfplumber
 import pypdf
 
-from src.shared import get_logger, get_s3_client
+from src.infrastructure.storage.s3_client import get_s3_client
+from src.shared import get_logger
 from src.shared.exceptions import DomainValidationError, SkillExecutionError
 from src.skills.extract_pdf.models import ExtractPDFInput, ExtractPDFOutput
 
@@ -48,7 +49,7 @@ class PDFExtractor:
                     max_pages=input_data.max_pages,
                 )
 
-            total_pages = max((c.page_number for c in chunks), default=0)
+            total_pages = max((c.get("page_number", 0) for c in chunks), default=0)
             total_chunks = len(chunks)
 
             logger.info(
@@ -62,7 +63,7 @@ class PDFExtractor:
                 total_pages=total_pages,
                 total_chunks=total_chunks,
                 extraction_method="pdfplumber"
-                if chunks and chunks[0].metadata.get("extractor") == "pdfplumber"
+                if chunks and chunks[0].get("metadata", {}).get("extractor") == "pdfplumber"
                 else "pypdf",
             )
 

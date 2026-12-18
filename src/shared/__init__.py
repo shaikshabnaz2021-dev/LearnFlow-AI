@@ -47,6 +47,7 @@ from src.shared.exceptions import (
     RateLimitError,
     RateLimitQuotaExhaustedError,
     RequiredFieldError,
+    SkillExecutionError,
     StateConflictError,
     TokenExpiredError,
     TokenInvalidError,
@@ -110,6 +111,7 @@ __all__ = [
     "RequiredFieldError",
     # Config
     "Settings",
+    "SkillExecutionError",
     "StateConflictError",
     "TokenExpiredError",
     "TokenInvalidError",

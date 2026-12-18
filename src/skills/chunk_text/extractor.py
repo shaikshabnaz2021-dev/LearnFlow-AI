@@ -124,8 +124,7 @@ class TextChunker:
 async def execute(input_data: dict) -> dict:
     """Skill entry point for LangGraph invocation."""
     chunker = TextChunker()
-    result = await chunker.chunk(input_data)
-    return result
+    return await chunker.chunk(input_data)
 
 
 # For testing

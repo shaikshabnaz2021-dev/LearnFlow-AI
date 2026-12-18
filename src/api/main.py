@@ -9,8 +9,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from src.api.middleware.rate_limit import RateLimitMiddleware
+from src.api.middleware.security import (
+    AuditLoggingMiddleware,
+    RequestSizeLimitMiddleware,
+    RequestValidationMiddleware,
+    SecurityHeadersMiddleware,
+)
 from src.api.middleware.tenant_context import TenantContextMiddleware
-from src.api.routes import analytics, auth, memory, plans, sources
+from src.api.routes import analytics, auth, exercises, memory, plans, sources, visual, webhooks
 from src.shared import (
     InternalError,
     LearnFlowError,
@@ -72,6 +78,12 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    # Security middleware (should be first after CORS)
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(RequestValidationMiddleware)
+    app.add_middleware(AuditLoggingMiddleware)
+    app.add_middleware(RequestSizeLimitMiddleware)
+
     # Rate limiting middleware (order matters - should be after CORS)
     app.add_middleware(RateLimitMiddleware)
 
@@ -132,7 +144,10 @@ def create_app() -> FastAPI:
     app.include_router(memory.router, prefix=settings.API_PREFIX)
     app.include_router(plans.router, prefix=settings.API_PREFIX)
     app.include_router(analytics.router, prefix=settings.API_PREFIX)
-    # TODO: add jobs, webhooks, admin routers
+    app.include_router(exercises.router, prefix=settings.API_PREFIX)
+    app.include_router(visual.router, prefix=settings.API_PREFIX)
+    app.include_router(webhooks.router, prefix=settings.API_PREFIX)
+    # TODO: add jobs, admin routers
 
     return app
 

@@ -1,0 +1,52 @@
+name: export_ics
+version: "1.0.0"
+description: "Export study plans as ICS calendar files"
+owning_agent: "planning"
+tags: ["export", "ics", "calendar", "export"]
+
+inputs:
+  plan_id:
+    type: string
+    format: uuid
+    description: "Study plan ID to export"
+    required: true
+  include_reviews:
+    type: boolean
+    description: "Include review sessions in export"
+    required: false
+    default: true
+  date_range:
+    type: object
+    properties:
+      start:
+        type: string
+        format: date-time
+      end:
+        type: string
+        format: date-time
+    description: "Date range for export (optional, defaults to plan duration)"
+    required: false
+
+outputs:
+  ics_content:
+    type: string
+    description: "ICS file content"
+  filename:
+    type: string
+    description: "Suggested filename"
+  events_count:
+    type: integer
+    description: "Number of events exported"
+
+permissions:
+  - calendar:read
+
+budgets:
+  timeout_seconds: 30
+  max_tokens: 0
+  max_cost_usd: 0.0
+
+data_egress: none
+provenance:
+  generator: "ICS Generator"
+  version: "1.0.0"

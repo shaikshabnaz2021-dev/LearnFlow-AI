@@ -1,7 +1,11 @@
 # LearnFlow AI - Plans Routes
 # Study Coach API endpoints
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from datetime import datetime
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import status as http_status
 
 from src.api.schemas.plans import (
     FocusSessionCreate,
@@ -22,7 +26,12 @@ from src.api.schemas.plans import (
     StudyPlanUpdate,
     TodayPlanResponse,
 )
+from src.infrastructure.repositories.memory_repository import MemoryCardRepository
+from src.infrastructure.repositories.plan_repository import (
+    StudyPlanRepository,
+)
 from src.shared import get_logger
+from src.shared.database import get_db_session
 
 router = APIRouter(prefix="/plans", tags=["Study Coach"])
 logger = get_logger("plans")
@@ -36,7 +45,7 @@ async def get_current_user_id(request: Request) -> str:
 @router.post(
     "",
     response_model=StudyPlanResponse,
-    status_code=status.HTTP_201_CREATED,
+    status_code=http_status.HTTP_201_CREATED,
     summary="Create study plan",
 )
 async def create_study_plan(
@@ -47,10 +56,38 @@ async def create_study_plan(
     """Create a new study plan."""
     logger.info("Study plan creation requested", user_id=current_user_id)
 
-    # Placeholder - implement actual service call
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Study plan creation not implemented yet",
+    async with get_db_session() as session:
+        plan_repo = StudyPlanRepository(session)
+
+        from src.infrastructure.database.models import StudyPlan
+
+        plan = StudyPlan(
+            user_id=UUID(current_user_id),
+            name=plan_data.name,
+            description=plan_data.description,
+            goals=plan_data.goals or [],
+            start_date=plan_data.start_date,
+            end_date=plan_data.end_date,
+            weekly_availability=plan_data.weekly_availability or {},
+            session_duration_minutes=plan_data.session_duration_minutes or 30,
+            status="active",
+        )
+        result = await plan_repo.create(plan)
+        await session.commit()
+
+    return StudyPlanResponse(
+        id=result.id,
+        user_id=str(result.user_id),
+        name=result.name,
+        description=result.description,
+        goals=result.goals,
+        start_date=result.start_date,
+        end_date=result.end_date,
+        weekly_availability=result.weekly_availability,
+        session_duration_minutes=result.session_duration_minutes,
+        status=result.status,
+        created_at=result.created_at,
+        updated_at=result.updated_at,
     )
 
 
@@ -70,7 +107,7 @@ async def list_study_plans(
     logger.debug("Study plans list requested", user_id=current_user_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Study plan listing not implemented yet",
     )
 
@@ -89,7 +126,7 @@ async def get_study_plan(
     logger.debug("Study plan requested", user_id=current_user_id, plan_id=plan_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Study plan retrieval not implemented yet",
     )
 
@@ -109,14 +146,14 @@ async def update_study_plan(
     logger.info("Study plan update requested", user_id=current_user_id, plan_id=plan_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Study plan update not implemented yet",
     )
 
 
 @router.delete(
     "/{plan_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
+    status_code=http_status.HTTP_204_NO_CONTENT,
     summary="Delete study plan",
 )
 async def delete_study_plan(
@@ -128,7 +165,7 @@ async def delete_study_plan(
     logger.warning("Study plan deletion requested", user_id=current_user_id, plan_id=plan_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Study plan deletion not implemented yet",
     )
 
@@ -136,7 +173,7 @@ async def delete_study_plan(
 @router.post(
     "/{plan_id}/items",
     response_model=PlanItemResponse,
-    status_code=status.HTTP_201_CREATED,
+    status_code=http_status.HTTP_201_CREATED,
     summary="Add plan item",
 )
 async def add_plan_item(
@@ -151,12 +188,12 @@ async def add_plan_item(
     # Validate plan_id matches
     if str(item_data.plan_id) != plan_id:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=http_status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="plan_id in body must match URL",
         )
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Plan item creation not implemented yet",
     )
 
@@ -177,7 +214,7 @@ async def list_plan_items(
     logger.debug("Plan items list requested", user_id=current_user_id, plan_id=plan_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Plan item listing not implemented yet",
     )
 
@@ -197,14 +234,14 @@ async def update_plan_item(
     logger.info("Plan item update requested", user_id=current_user_id, item_id=item_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Plan item update not implemented yet",
     )
 
 
 @router.delete(
     "/items/{item_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
+    status_code=http_status.HTTP_204_NO_CONTENT,
     summary="Delete plan item",
 )
 async def delete_plan_item(
@@ -216,7 +253,7 @@ async def delete_plan_item(
     logger.warning("Plan item deletion requested", item_id=item_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Plan item deletion not implemented yet",
     )
 
@@ -236,7 +273,7 @@ async def propose_reschedule(
     logger.info("Reschedule proposal requested", user_id=current_user_id, plan_id=plan_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Reschedule proposal not implemented yet",
     )
 
@@ -255,7 +292,7 @@ async def apply_reschedule(
     logger.info("Reschedule application requested", user_id=current_user_id, plan_id=plan_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Reschedule application not implemented yet",
     )
 
@@ -272,9 +309,40 @@ async def get_today_plan(
     """Get today's plan (merged plan items + due reviews)."""
     logger.debug("Today's plan requested", user_id=current_user_id)
 
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Today's plan not implemented yet",
+    async with get_db_session() as session:
+        card_repo = MemoryCardRepository(session)
+
+        # Get due cards for today
+        due_cards = await card_repo.list_due_cards(UUID(current_user_id), limit=50)
+        total_due = await card_repo.count_due_cards(UUID(current_user_id))
+
+        # Build plan items from due cards (review items)
+        plan_items = []
+        for card in due_cards:
+            plan_items.append(
+                {
+                    "id": str(card.id),
+                    "title": f"Review: {card.front_md[:50]}..."
+                    if len(card.front_md) > 50
+                    else f"Review: {card.front_md}",
+                    "concept_id": str(card.concept_id) if card.concept_id else None,
+                    "source_id": str(card.source_id) if card.source_id else None,
+                    "scheduled_start": datetime.utcnow().isoformat(),
+                    "scheduled_end": datetime.utcnow().isoformat(),
+                    "priority": 1,
+                    "status": "planned",
+                }
+            )
+
+        # Calculate total estimated minutes
+        total_minutes = len(plan_items) * 30  # Default 30 min per session
+
+    today = datetime.utcnow().date()
+    return TodayPlanResponse(
+        date=today.isoformat(),
+        plan_items=plan_items,
+        due_reviews=[{"card_id": str(c.id), "concept_name": "Unknown"} for c in due_cards],
+        total_estimated_minutes=total_minutes,
     )
 
 
@@ -291,7 +359,7 @@ async def export_plan_ics(
     logger.info("Plan export requested", user_id=current_user_id, plan_id=plan_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Plan export not implemented yet",
     )
 
@@ -300,7 +368,7 @@ async def export_plan_ics(
 @router.post(
     "/sessions",
     response_model=FocusSessionResponse,
-    status_code=status.HTTP_201_CREATED,
+    status_code=http_status.HTTP_201_CREATED,
     summary="Start focus session",
 )
 async def start_focus_session(
@@ -312,7 +380,7 @@ async def start_focus_session(
     logger.info("Focus session start requested", user_id=current_user_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Focus session start not implemented yet",
     )
 
@@ -332,7 +400,7 @@ async def list_focus_sessions(
     logger.debug("Focus sessions list requested", user_id=current_user_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Focus session listing not implemented yet",
     )
 
@@ -351,7 +419,7 @@ async def get_focus_session(
     logger.debug("Focus session requested", session_id=session_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Focus session retrieval not implemented yet",
     )
 
@@ -371,7 +439,7 @@ async def end_focus_session(
     logger.info("Focus session end requested", session_id=session_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Focus session end not implemented yet",
     )
 
@@ -389,6 +457,6 @@ async def get_session_stats(
     logger.debug("Session stats requested", user_id=current_user_id)
 
     raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Session stats not implemented yet",
     )

@@ -17,7 +17,7 @@ logger = get_logger("rate_limit")
 class RateLimitConfig:
     """Rate limit configuration per tier."""
 
-    TIERS: dict = {  # noqa: RUF012
+    TIERS: dict = {
         "free": {
             "requests_per_minute": 60,
             "endpoint_limits": {

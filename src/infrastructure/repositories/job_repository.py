@@ -86,12 +86,12 @@ class JobRepository(PaginatedRepository[Job]):
     async def complete_job(
         self,
         job_id: UUID,
-        result: dict,
+        result: dict[str, Any],
         status: str = "completed",
         error_message: str | None = None,
     ) -> Job | None:
         """Mark job as completed or failed."""
-        values = {
+        values: dict[str, Any] = {
             "status": status,
             "result": result,
             "completed_at": datetime.utcnow(),
@@ -101,8 +101,8 @@ class JobRepository(PaginatedRepository[Job]):
             values["error_message"] = error_message
 
         stmt = update(Job).where(Job.id == job_id).values(**values).returning(Job)
-        result = await self.session.execute(stmt)
-        return result.scalar_one_or_none()
+        execute_result = await self.session.execute(stmt)
+        return execute_result.scalar_one_or_none()
 
     async def increment_attempt(self, job_id: UUID) -> Job | None:
         """Increment job attempt counter."""
@@ -153,7 +153,7 @@ class JobRepository(PaginatedRepository[Job]):
 
         stmt = (
             select(OutboxEvent)
-            .where(not OutboxEvent.sent)
+            .where(OutboxEvent.sent == False)  # noqa: E712
             .order_by(OutboxEvent.created_at.asc())
             .limit(limit)
         )

@@ -2,7 +2,8 @@
 # Generate vector embeddings via ModelGateway
 
 
-from src.shared import get_logger, get_model_gateway
+from src.infrastructure.ai.model_gateway import get_model_gateway
+from src.shared import get_logger
 from src.shared.exceptions import SkillExecutionError
 
 logger = get_logger("embed_text")
@@ -94,8 +95,7 @@ class TextEmbedder:
 async def execute(input_data: dict) -> dict:
     """Skill entry point for LangGraph invocation."""
     embedder = TextEmbedder()
-    result = await embedder.embed(input_data)
-    return result
+    return await embedder.embed(input_data)
 
 
 # For testing

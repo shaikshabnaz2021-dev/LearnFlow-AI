@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from src.infrastructure.database.models import Embedding, Job, SourceChunk
 from src.infrastructure.repositories.source_repository import SourceRepository
-from src.shared import get_db, get_logger
+from src.shared import get_db_session, get_logger
 from src.skills.chunk_text.extractor import TextChunker
 from src.skills.embed_text.extractor import TextEmbedder
 from src.skills.extract_pdf.extractor import PDFExtractor
@@ -55,7 +55,7 @@ class IngestWorker:
         logger.info("Extracting content", source_id=source_id, type=source_type)
 
         # Get source from database
-        async with get_db() as session:
+        async with get_db_session() as session:
             from src.infrastructure.repositories.source_repository import SourceRepository
 
             source_repo = SourceRepository(session)
@@ -120,7 +120,7 @@ class IngestWorker:
         # Update source status
         from src.infrastructure.repositories.source_repository import SourceRepository
 
-        async with get_db() as session:
+        async with get_db_session() as session:
             source_repo = SourceRepository(session)
             await source_repo.update_status(
                 UUID(source_id),
@@ -146,7 +146,7 @@ class IngestWorker:
         await self._store_chunks(source_id, job.user_id, all_chunks)
 
         # Update source with chunk count
-        async with get_db() as session:
+        async with get_db_session() as session:
             from src.infrastructure.repositories.source_repository import SourceRepository
 
             source_repo = SourceRepository(session)
@@ -178,7 +178,7 @@ class IngestWorker:
         logger.info("Generating embeddings", source_id=source_id)
 
         # Get chunks for source
-        async with get_db() as session:
+        async with get_db_session() as session:
             source_repo = SourceRepository(session)
             chunks, _ = await source_repo.list_chunks_paginated(source_id, limit=10000)
 
@@ -211,7 +211,7 @@ class IngestWorker:
         await self._store_embeddings(source_id, job.user_id, embeddings, embed_result["model_id"])
 
         # Update source status
-        async with get_db() as session:
+        async with get_db_session() as session:
             source_repo = SourceRepository(session)
             await source_repo.update_status(
                 UUID(source_id), "ready", completed_at=datetime.utcnow()
@@ -228,7 +228,7 @@ class IngestWorker:
 
     async def _store_chunks(self, source_id: UUID, user_id: UUID, chunks: list[dict]) -> None:
         """Store chunks in database."""
-        async with get_db() as session:
+        async with get_db_session() as session:
             for chunk_data in chunks:
                 chunk = SourceChunk(
                     source_id=source_id,
@@ -249,7 +249,7 @@ class IngestWorker:
         model_id: str,
     ) -> None:
         """Store embeddings in database."""
-        async with get_db() as session:
+        async with get_db_session() as session:
             for emb_data in embeddings:
                 # Get chunk by index
                 result = await session.execute(
@@ -282,14 +282,11 @@ class IngestWorker:
 # Job handler for Celery/asyncio
 async def process_ingest_job(job_data: dict) -> dict:
     """Entry point for job processing."""
-    from src.shared import get_db
-
     job = Job(**job_data)
 
-    async with get_db():
+    async with get_db_session():
         worker = IngestWorker()
-        result = await worker.process_job(job)
-        return result
+        return await worker.process_job(job)
 
 
 # For testing

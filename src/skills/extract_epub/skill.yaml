@@ -1,0 +1,68 @@
+name: extract_epub
+version: "1.0.0"
+description: "Extract content from EPUB ebooks"
+owning_agent: "knowledge"
+tags: ["extraction", "epub", "ebook", "ebooklib"]
+
+inputs:
+  file_path:
+    type: string
+    description: "Local file path to EPUB file"
+    required: true
+  s3_key:
+    type: string
+    description: "S3 key if file is in S3"
+    required: false
+  s3_bucket:
+    type: string
+    description: "S3 bucket if file is in S3"
+    required: false
+  max_chapters:
+    type: integer
+    description: "Maximum chapters to extract (0 = all)"
+    required: false
+    default: 0
+
+outputs:
+  title:
+    type: string
+    description: "Book title"
+  author:
+    type: string
+    description: "Book author"
+  chapters:
+    type: array
+    items:
+      type: object
+      properties:
+        chapter_index:
+          type: integer
+        title:
+          type: string
+        content:
+          type: string
+        token_count:
+          type: integer
+        metadata:
+          type: object
+    description: "Extracted chapters"
+  metadata:
+    type: object
+    description: "Book metadata (publisher, ISBN, language, etc.)"
+  total_chapters:
+    type: integer
+    description: "Total chapters extracted"
+  total_chunks:
+    type: integer
+    description: "Total chunks after chunking"
+
+permissions: []
+budgets:
+  timeout_seconds: 120
+  max_tokens: 0
+  max_cost_usd: 0.0
+
+data_egress: none
+provenance:
+  extractor: "ebooklib"
+  version: "1.0.0"

@@ -5,6 +5,14 @@ from typing import Any
 from uuid import UUID
 
 
+class SkillExecutionError(Exception):
+    """Raised when a skill encounters an execution error."""
+
+    def __init__(self, message: str = "Skill execution failed") -> None:
+        self.message = message
+        super().__init__(message)
+
+
 class LearnFlowError(Exception):
     """Base exception for LearnFlow AI with RFC 9457 support."""
 

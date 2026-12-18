@@ -1,9 +1,7 @@
 # LearnFlow AI - Sources Routes
 # Knowledge Bank API endpoints
 
-import json
-from datetime import datetime
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import (
     APIRouter,
@@ -28,34 +26,44 @@ from src.api.schemas.sources import (
     SourceStatusResponse,
     SourceUpdate,
 )
+from src.application.services.source_service import SourceSearchService, SourceService
+from src.infrastructure.queue.sqs_client import SQSClient
+from src.infrastructure.repositories.job_repository import JobRepository
+from src.infrastructure.repositories.source_repository import SourceRepository
+from src.infrastructure.storage.s3_client import S3Client
 from src.shared import get_logger
+from src.shared.database import get_db_session
 
 router = APIRouter(prefix="/sources", tags=["Sources"])
 logger = get_logger("sources")
 
 
-# Mock dependencies - replace with actual implementations
+# Auth dependency - uses JWT validation
 async def get_current_user_id(request: Request) -> str:
     """Get current user ID from request state (set by auth middleware)."""
     return getattr(request.state, "user_id", "test-user-id")
 
 
-async def get_source_service():
-    """Get source service instance."""
-    # Placeholder - implement actual service
-    return
+async def get_source_service() -> SourceService:
+    """Get source service instance with dependencies."""
+    async with get_db_session() as session:
+        source_repo = SourceRepository(session)
+        job_repo = JobRepository(session)
+        s3_client = S3Client()
+        sqs_client = SQSClient()
+        yield SourceService(session, source_repo, job_repo, s3_client, sqs_client)
 
 
-async def get_search_service():
+async def get_search_service() -> SourceSearchService:
     """Get search service instance."""
-    # Placeholder - implement actual service
-    return
+    async with get_db_session() as session:
+        yield SourceSearchService(session)
 
 
-async def get_job_service():
-    """Get job service instance."""
-    # Placeholder - implement actual service
-    return
+async def get_db():
+    """Get database session."""
+    async with get_db_session() as session:
+        yield session
 
 
 @router.post(
@@ -66,7 +74,9 @@ async def get_job_service():
 )
 async def create_source(
     request: Request,
-    source_type: str = Form(..., pattern="^(youtube|pdf|text|markdown|audio|video)$"),
+    source_type: str = Form(
+        ..., pattern="^(youtube|pdf|text|markdown|audio|video|web|gdrive|notion|epub|docx|pptx)$"
+    ),
     title: str = Form(..., min_length=1, max_length=500),
     original_url: str | None = Form(None),
     file: UploadFile | None = File(None),
@@ -74,13 +84,18 @@ async def create_source(
     language: str = Form("en"),
     current_user_id: str = Depends(get_current_user_id),
 ) -> SourceImportResponse:
-    """Import a new learning source.
+    """
+    Import a new learning source.
 
     Supports multiple input types:
     - **YouTube**: Provide `original_url` with YouTube URL
     - **PDF**: Upload file via `file` parameter
     - **Text/Markdown**: Provide `title` and content via `file` or `metadata`
     - **Audio/Video**: Upload file via `file` parameter
+    - **Web/Article**: Provide `original_url` with article URL
+    - **Google Drive**: Provide `original_url` with Drive file URL or `file_id` in metadata
+    - **Notion**: Provide `page_id` or `database_id` in metadata
+    - **EPUB/DOCX/PPTX**: Upload file via `file` parameter
 
     Returns a job ID for tracking the async import process.
     """
@@ -105,7 +120,7 @@ async def create_source(
                 detail="Invalid YouTube URL",
             )
 
-    elif source_type in ["pdf", "audio", "video"]:
+    elif source_type in ["pdf", "audio", "video", "epub", "docx", "pptx"]:
         if not file:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -116,6 +131,9 @@ async def create_source(
             "pdf": ["application/pdf"],
             "audio": ["audio/mpeg", "audio/wav", "audio/mp4", "audio/m4a"],
             "video": ["video/mp4", "video/webm", "video/quicktime"],
+            "epub": ["application/epub+zip"],
+            "docx": ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+            "pptx": ["application/vnd.openxmlformats-officedocument.presentationml.presentation"],
         }
         if file.content_type not in allowed_types.get(source_type, []):
             raise HTTPException(
@@ -130,6 +148,54 @@ async def create_source(
                 detail="Text/Markdown sources require content via file or metadata",
             )
 
+    elif source_type == "web":
+        if not original_url:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Web sources require original_url",
+            )
+        # Validate URL format
+        if not (original_url.startswith(("http://", "https://"))):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Invalid URL format",
+            )
+
+    elif source_type == "gdrive":
+        if not original_url:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Google Drive sources require original_url",
+            )
+        # Validate Google Drive URL
+        if "drive.google.com" not in original_url:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Invalid Google Drive URL",
+            )
+
+    elif source_type == "notion":
+        if not metadata:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Notion sources require metadata with page_id or database_id",
+            )
+        # Parse metadata for page_id or database_id
+        try:
+            import json
+
+            meta = json.loads(metadata)
+            if not meta.get("page_id") and not meta.get("database_id"):
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="Notion sources require page_id or database_id in metadata",
+                )
+        except json.JSONDecodeError:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Invalid metadata JSON",
+            )
+
     # Parse metadata if provided
     if metadata:
         try:
@@ -141,31 +207,41 @@ async def create_source(
             )
 
     # Create source and enqueue import job
-    # Placeholder - implement actual service call
-    # job = await source_service.create_and_import(
-    #     user_id=current_user_id,
-    #     type=source_type,
-    #     title=title,
-    #     original_url=original_url,
-    #     file=file,
-    #     metadata=parsed_metadata,
-    #     language=language,
-    # )
+    parsed_metadata = json.loads(metadata) if metadata else {}
+    file_content = None
+    file_name = None
+    if file:
+        file_content = await file.read()
+        file_name = file.filename
 
-    # Mock response for development
-    mock_source_id = uuid4()
-    mock_job_id = uuid4()
+    async with get_db_session() as session:
+        source_repo = SourceRepository(session)
+        job_repo = JobRepository(session)
+        s3_client = S3Client()
+        sqs_client = SQSClient()
+        source_service = SourceService(session, source_repo, job_repo, s3_client, sqs_client)
+
+        source, job = await source_service.create_source(
+            user_id=UUID(current_user_id),
+            source_type=source_type,
+            title=title,
+            original_url=original_url,
+            file_content=file_content,
+            file_name=file_name,
+            metadata=parsed_metadata,
+            language=language,
+        )
 
     logger.info(
         "Source import job created",
         user_id=current_user_id,
-        source_id=str(mock_source_id),
-        job_id=str(mock_job_id),
+        source_id=str(source.id),
+        job_id=str(job.id),
     )
 
     return SourceImportResponse(
-        id=mock_source_id,
-        job_id=mock_job_id,
+        id=source.id,
+        job_id=job.id,
         status="queued",
         message="Source import job created successfully",
     )
@@ -179,9 +255,11 @@ async def create_source(
 async def list_sources(
     request: Request,
     cursor: str | None = Query(None, description="Pagination cursor"),
-    limit: int = Query(20, ge=1, le=100, description="Page size"),
+    limit: int = Query(20, ge=1, le=100),
     sort: str = Query("-created_at", description="Sort field (prefix - for desc)"),
-    type: str | None = Query(None, pattern="^(youtube|pdf|text|markdown|audio|video)$"),
+    type: str | None = Query(
+        None, pattern="^(youtube|pdf|text|markdown|audio|video|web|gdrive|notion|epub|docx|pptx)$"
+    ),
     status: str | None = Query(None, pattern="^(queued|extracting|embedding|ready|failed)$"),
     current_user_id: str = Depends(get_current_user_id),
 ) -> SourceListResponse:
@@ -204,24 +282,25 @@ async def list_sources(
         status=status,
     )
 
-    # Placeholder - implement actual service call with pagination
-    # sources, pagination = await source_service.list_sources(
-    #     user_id=current_user_id,
-    #     cursor=cursor,
-    #     limit=limit,
-    #     sort=sort,
-    #     filters={"type": type, "status": status} if type or status else None,
-    # )
+    filters = {}
+    if type:
+        filters["type"] = type
+    if status:
+        filters["status"] = status
 
-    # Mock response for development
+    async with get_db_session() as session:
+        source_repo = SourceRepository(session)
+        sources, pagination = await source_repo.list_paginated(
+            user_id=UUID(current_user_id),
+            cursor=cursor,
+            limit=limit,
+            sort=sort,
+            filters=filters or None,
+        )
+
     return SourceListResponse(
-        items=[],
-        pagination={
-            "next_cursor": None,
-            "prev_cursor": None,
-            "limit": limit,
-            "has_more": False,
-        },
+        items=sources,
+        pagination=pagination,
     )
 
 
@@ -234,13 +313,16 @@ async def search_sources(
     request: Request,
     q: str = Query(..., min_length=1, max_length=1000, alias="query", description="Search query"),
     mode: str = Query("hybrid", pattern="^(hybrid|vector|fts)$"),
-    type: str | None = Query(None, pattern="^(youtube|pdf|text|markdown|audio|video)$"),
+    type: str | None = Query(
+        None, pattern="^(youtube|pdf|text|markdown|audio|video|web|gdrive|notion|epub|docx|pptx)$"
+    ),
     status: str | None = Query(None, pattern="^(queued|extracting|embedding|ready|failed)$"),
     limit: int = Query(10, ge=1, le=100),
     cursor: str | None = Query(None),
     current_user_id: str = Depends(get_current_user_id),
 ) -> SearchResponse:
-    """Search user's sources using hybrid retrieval (vector + FTS via RRF).
+    """
+    Search user's sources using hybrid retrieval (vector + FTS via RRF).
 
     **Modes:**
     - `hybrid`: Vector similarity + FTS fused by RRF (default)
@@ -255,18 +337,24 @@ async def search_sources(
         limit=limit,
     )
 
-    # Placeholder - implement actual search service
-    # results, pagination = await search_service.search(
-    #     user_id=current_user_id,
-    #     query=q,
-    #     mode=mode,
-    #     filters={"type": type, "status": status} if type or status else None,
-    #     limit=limit,
-    #     cursor=cursor,
-    # )
+    # Implement actual search service
+    filters = {}
+    if type:
+        filters["type"] = type
+    if status:
+        filters["status"] = status
+
+    search_service = SourceSearchService(request.state.db_session)
+    if mode == "hybrid":
+        results = await search_service.hybrid_search(q, UUID(current_user_id), limit, filters)
+    elif mode == "vector":
+        # Would need query embedding first
+        raise HTTPException(status_code=400, detail="Vector search requires query embedding")
+    else:
+        results = await search_service.fts_search(q, UUID(current_user_id), limit, filters)
 
     return SearchResponse(
-        items=[],
+        items=results,
         pagination={
             "next_cursor": None,
             "prev_cursor": None,
@@ -289,30 +377,30 @@ async def get_source(
     """Get detailed source information."""
     logger.debug("Source detail requested", user_id=current_user_id, source_id=str(source_id))
 
-    # Placeholder - implement actual service call
-    # source = await source_service.get_by_id(source_id, current_user_id)
-    # if not source:
-    #     raise HTTPException(status_code=404, detail="Source not found")
+    async with get_db_session() as session:
+        source_repo = SourceRepository(session)
+        source = await source_repo.get_by_id(source_id, UUID(current_user_id))
+        if not source:
+            raise HTTPException(status_code=404, detail="Source not found")
 
-    # Mock response
     return SourceDetailResponse(
-        id=source_id,
-        type="text",
-        title="Sample Source",
-        original_url=None,
-        status="ready",
-        error_message=None,
-        language="en",
-        duration_seconds=None,
-        metadata={},
-        chunk_count=0,
-        embedding_model_version=1,
-        created_at=datetime.now(),
-        updated_at=datetime.now(),
-        completed_at=datetime.now(),
-        s3_key=None,
-        s3_bucket=None,
-        file_size_bytes=None,
+        id=source.id,
+        type=source.type,
+        title=source.title,
+        original_url=source.original_url,
+        status=source.status,
+        error_message=source.error_message,
+        language=source.language,
+        duration_seconds=source.duration_seconds,
+        metadata=source.metadata,
+        chunk_count=source.chunk_count,
+        embedding_model_version=source.embedding_model_version,
+        created_at=source.created_at,
+        updated_at=source.updated_at,
+        completed_at=source.completed_at,
+        s3_key=source.s3_key,
+        s3_bucket=source.s3_bucket,
+        file_size_bytes=source.file_size_bytes,
     )
 
 
@@ -330,11 +418,22 @@ async def update_source(
     """Update source metadata (title, metadata, language)."""
     logger.info("Source update requested", user_id=current_user_id, source_id=str(source_id))
 
-    # Placeholder - implement actual service call
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Source update not implemented yet",
-    )
+    async with get_db_session() as session:
+        source_repo = SourceRepository(session)
+        job_repo = JobRepository(session)
+        s3_client = S3Client()
+        sqs_client = SQSClient()
+        source_service = SourceService(session, source_repo, job_repo, s3_client, sqs_client)
+
+        updated = await source_service.update_source(
+            source_id=source_id,
+            user_id=UUID(current_user_id),
+            update_data=update_data.model_dump(exclude_unset=True),
+        )
+        if not updated:
+            raise HTTPException(status_code=404, detail="Source not found")
+
+    return SourceResponse.model_validate(updated)
 
 
 @router.delete(
@@ -352,11 +451,14 @@ async def delete_source(
     """
     logger.warning("Source deletion requested", user_id=current_user_id, source_id=str(source_id))
 
-    # Placeholder - implement actual service call with cascade
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Source deletion not implemented yet",
-    )
+    async with get_db_session() as session:
+        source_repo = SourceRepository(session)
+        job_repo = JobRepository(session)
+        s3_client = S3Client()
+        sqs_client = SQSClient()
+        source_service = SourceService(session, source_repo, job_repo, s3_client, sqs_client)
+
+        await source_service.delete_source(source_id, UUID(current_user_id))
 
 
 @router.get(
@@ -372,10 +474,21 @@ async def get_source_status(
     """Get source import job status."""
     logger.debug("Source status requested", user_id=current_user_id, source_id=str(source_id))
 
-    # Placeholder - implement actual service call
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Source status not implemented yet",
+    async with get_db_session() as session:
+        source_repo = SourceRepository(session)
+        job_repo = JobRepository(session)
+        s3_client = S3Client()
+        sqs_client = SQSClient()
+        source_service = SourceService(session, source_repo, job_repo, s3_client, sqs_client)
+
+        status_info = await source_service.get_source_status(source_id, UUID(current_user_id))
+
+    return SourceStatusResponse(
+        id=UUID(status_info["id"]),
+        status=status_info["status"],
+        error_message=status_info.get("error_message"),
+        progress=status_info.get("progress"),
+        completed_at=status_info.get("completed_at"),
     )
 
 
@@ -394,10 +507,17 @@ async def list_source_chunks(
     """List chunks for a source with pagination."""
     logger.debug("Source chunks requested", user_id=current_user_id, source_id=str(source_id))
 
-    # Placeholder - implement actual service call
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Source chunks not implemented yet",
+    async with get_db_session() as session:
+        source_repo = SourceRepository(session)
+        chunks, pagination = await source_repo.list_chunks_paginated(
+            source_id=source_id,
+            cursor=cursor,
+            limit=limit,
+        )
+
+    return SourceChunkListResponse(
+        items=chunks,
+        pagination=pagination,
     )
 
 

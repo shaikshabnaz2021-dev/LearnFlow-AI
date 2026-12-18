@@ -350,7 +350,7 @@ class ModelGateway:
     """
 
     # Capability profiles -> model mapping
-    CAPABILITY_PROFILES: dict = {  # noqa: RUF012
+    CAPABILITY_PROFILES: dict = {
         "text-gen/premium": {"provider": "openai", "model": "gpt-4o"},
         "text-gen/standard": {"provider": "openai", "model": "gpt-4o-mini"},
         "text-gen/cheap": {"provider": "openai", "model": "gpt-3.5-turbo"},

@@ -1,22 +1,36 @@
 # LearnFlow AI - Memory Routes
 # Memory Coach API endpoints
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from datetime import datetime
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import status as http_status
 
 from src.api.schemas.memory import (
     CardReviewRequest,
     CardReviewResponse,
     MasteryListResponse,
+    MasteryResponse,
     MemoryCardCreate,
     MemoryCardDueResponse,
     MemoryCardListResponse,
     MemoryCardResponse,
     MemoryCardUpdate,
     ReviewLogListResponse,
+    ReviewLogResponse,
     ReviewStatsResponse,
     WeakConceptsResponse,
 )
+from src.application.services.memory_service import MemoryService
+from src.domain.fsrs.service import get_fsrs_service
+from src.infrastructure.database.models import MemoryCard, ReviewLog
+from src.infrastructure.repositories.memory_repository import (
+    MemoryCardRepository,
+    ReviewLogRepository,
+)
 from src.shared import get_logger
+from src.shared.database import get_db_session
 
 router = APIRouter(prefix="/memory", tags=["Memory Coach"])
 logger = get_logger("memory")
@@ -27,25 +41,50 @@ async def get_current_user_id(request: Request) -> str:
     return getattr(request.state, "user_id", "test-user-id")
 
 
+async def get_memory_service():
+    """Get memory service instance."""
+    async with get_db_session() as session:
+        yield MemoryService(session)
+
+
 @router.post(
     "/cards",
     response_model=MemoryCardResponse,
-    status_code=status.HTTP_201_CREATED,
+    status_code=http_status.HTTP_201_CREATED,
     summary="Create memory card",
 )
 async def create_memory_card(
     request: Request,
     card_data: MemoryCardCreate,
     current_user_id: str = Depends(get_current_user_id),
+    memory_service: MemoryService = Depends(get_memory_service),
 ) -> MemoryCardResponse:
     """Create a new memory card manually."""
     logger.info("Memory card creation requested", user_id=current_user_id)
 
-    # Placeholder - implement actual service call
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Memory card creation not implemented yet",
-    )
+    async with get_db_session() as session:
+        card_repo = MemoryCardRepository(session)
+        card = await card_repo.create(
+            MemoryCard(
+                user_id=UUID(current_user_id),
+                concept_id=card_data.concept_id,
+                source_id=card_data.source_id,
+                chunk_id=card_data.chunk_id,
+                card_type=card_data.card_type,
+                front_md=card_data.front_md,
+                back_md=card_data.back_md,
+                extra_data=card_data.extra_data or {},
+                status="new",
+                fsrs_stability=0,
+                fsrs_difficulty=0,
+                fsrs_due=datetime.utcnow(),
+                fsrs_reps=0,
+                fsrs_lapses=0,
+            )
+        )
+        await session.commit()
+
+    return MemoryCardResponse.model_validate(card)
 
 
 @router.get(
@@ -65,10 +104,27 @@ async def list_memory_cards(
     """List user's memory cards with pagination and filtering."""
     logger.debug("Memory cards list requested", user_id=current_user_id)
 
-    # Placeholder - implement actual service call
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Memory card listing not implemented yet",
+    filters = {}
+    if status:
+        filters["status"] = status
+    if concept_id:
+        filters["concept_id"] = UUID(concept_id)
+    if source_id:
+        filters["source_id"] = UUID(source_id)
+
+    async with get_db_session() as session:
+        card_repo = MemoryCardRepository(session)
+        cards, pagination = await card_repo.list_paginated(
+            user_id=UUID(current_user_id),
+            cursor=cursor,
+            limit=limit,
+            sort="-created_at",
+            filters=filters or None,
+        )
+
+    return MemoryCardListResponse(
+        items=[MemoryCardResponse.model_validate(c) for c in cards],
+        pagination=pagination,
     )
 
 
@@ -85,10 +141,20 @@ async def get_due_cards(
     """Get cards due for review (FSRS due date <= now)."""
     logger.debug("Due cards requested", user_id=current_user_id)
 
-    # Placeholder - implement actual service call
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Due cards not implemented yet",
+    async with get_db_session() as session:
+        card_repo = MemoryCardRepository(session)
+        due_cards = await card_repo.list_due_cards(UUID(current_user_id), limit=limit)
+        total_due = await card_repo.count_due_cards(UUID(current_user_id))
+
+    # Group by status
+    by_status = {}
+    for card in due_cards:
+        by_status[card.status] = by_status.get(card.status, 0) + 1
+
+    return MemoryCardDueResponse(
+        items=[MemoryCardResponse.model_validate(c) for c in due_cards],
+        total_due=total_due,
+        by_status=by_status,
     )
 
 
@@ -105,10 +171,13 @@ async def get_memory_card(
     """Get memory card by ID."""
     logger.debug("Memory card requested", user_id=current_user_id, card_id=card_id)
 
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Memory card retrieval not implemented yet",
-    )
+    async with get_db_session() as session:
+        card_repo = MemoryCardRepository(session)
+        card = await card_repo.get_by_id(UUID(card_id), UUID(current_user_id))
+        if not card:
+            raise HTTPException(status_code=404, detail="Memory card not found")
+
+    return MemoryCardResponse.model_validate(card)
 
 
 @router.patch(
@@ -125,15 +194,25 @@ async def update_memory_card(
     """Update memory card."""
     logger.info("Memory card update requested", user_id=current_user_id, card_id=card_id)
 
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Memory card update not implemented yet",
-    )
+    async with get_db_session() as session:
+        card_repo = MemoryCardRepository(session)
+        card = await card_repo.get_by_id(UUID(card_id), UUID(current_user_id))
+        if not card:
+            raise HTTPException(status_code=404, detail="Memory card not found")
+
+        update_dict = update_data.model_dump(exclude_unset=True)
+        for key, value in update_dict.items():
+            setattr(card, key, value)
+        card.updated_at = datetime.utcnow()
+        await session.commit()
+        await session.refresh(card)
+
+    return MemoryCardResponse.model_validate(card)
 
 
 @router.delete(
     "/cards/{card_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
+    status_code=http_status.HTTP_204_NO_CONTENT,
     summary="Delete memory card",
 )
 async def delete_memory_card(
@@ -144,10 +223,14 @@ async def delete_memory_card(
     """Delete memory card."""
     logger.warning("Memory card deletion requested", user_id=current_user_id, card_id=card_id)
 
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Memory card deletion not implemented yet",
-    )
+    async with get_db_session() as session:
+        card_repo = MemoryCardRepository(session)
+        card = await card_repo.get_by_id(UUID(card_id), UUID(current_user_id))
+        if not card:
+            raise HTTPException(status_code=404, detail="Memory card not found")
+
+        await card_repo.delete(card)
+        await session.commit()
 
 
 @router.post(
@@ -169,14 +252,66 @@ async def review_memory_card(
     # Validate rating
     if review_data.rating not in [1, 2, 3, 4]:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=http_status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Rating must be 1 (Again), 2 (Hard), 3 (Good), or 4 (Easy)",
         )
 
-    # Placeholder - implement actual FSRS service call
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Card review not implemented yet",
+    async with get_db_session() as session:
+        card_repo = MemoryCardRepository(session)
+        review_repo = ReviewLogRepository(session)
+        fsrs_service = get_fsrs_service()
+
+        # Get card
+        card = await card_repo.get_by_id(UUID(card_id), UUID(current_user_id))
+        if not card:
+            raise HTTPException(status_code=404, detail="Memory card not found")
+
+        # Create review log entry (captures state before review)
+        review = await review_repo.create_review(
+            user_id=UUID(current_user_id),
+            card_id=UUID(card_id),
+            rating=review_data.rating,
+            elapsed_ms=review_data.elapsed_ms,
+        )
+
+        # Convert card to FSRS state
+        card_state = fsrs_service.get_state_from_card(card)
+
+        # Process review with FSRS
+        fsrs_review = fsrs_service.review_card(card_state, review_data.rating)
+
+        # Update card with new FSRS state
+        updated_card = await card_repo.update_card_after_review(
+            card_id=UUID(card_id),
+            user_id=UUID(current_user_id),
+            rating=review_data.rating,
+            new_stability=int(fsrs_review.stability * 1000),
+            new_difficulty=int(fsrs_review.difficulty),
+            new_due=fsrs_review.due,
+        )
+
+        # Update review log with after state
+        from sqlalchemy import update
+
+        stmt = (
+            update(ReviewLog)
+            .where(ReviewLog.id == review.id)
+            .values(
+                fsrs_stability_after=int(fsrs_review.stability * 1000),
+                fsrs_difficulty_after=int(fsrs_review.difficulty),
+                fsrs_due_after=fsrs_review.due,
+            )
+        )
+        await session.execute(stmt)
+        await session.commit()
+        await session.refresh(updated_card)
+
+    return CardReviewResponse(
+        card=MemoryCardResponse.model_validate(updated_card),
+        next_due=fsrs_review.due,
+        stability_change=fsrs_review.stability - (card.fsrs_stability / 1000.0),
+        difficulty_change=fsrs_review.difficulty - card.fsrs_difficulty,
+        interval_days=fsrs_review.interval_days,
     )
 
 
@@ -194,9 +329,17 @@ async def list_reviews(
     """List review history with pagination."""
     logger.debug("Review history requested", user_id=current_user_id)
 
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Review history not implemented yet",
+    async with get_db_session() as session:
+        review_repo = ReviewLogRepository(session)
+        reviews, pagination = await review_repo.list_by_user(
+            user_id=UUID(current_user_id),
+            limit=limit,
+            cursor=cursor,
+        )
+
+    return ReviewLogListResponse(
+        items=[ReviewLogResponse.model_validate(r) for r in reviews],
+        pagination=pagination,
     )
 
 
@@ -212,9 +355,18 @@ async def get_review_stats(
     """Get review statistics (streak, total reviews, etc.)."""
     logger.debug("Review stats requested", user_id=current_user_id)
 
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Review stats not implemented yet",
+    async with get_db_session() as session:
+        review_repo = ReviewLogRepository(session)
+        stats = await review_repo.get_review_stats(UUID(current_user_id))
+
+    return ReviewStatsResponse(
+        total_reviews=stats["total_reviews"],
+        successful_reviews=stats["successful_reviews"],
+        avg_rating=stats["avg_rating"],
+        reviews_today=0,  # TODO: implement
+        cards_due_today=0,  # TODO: implement
+        current_streak=0,  # TODO: implement
+        longest_streak=0,  # TODO: implement
     )
 
 
@@ -230,10 +382,22 @@ async def get_mastery_overview(
     """Get concept mastery overview."""
     logger.debug("Mastery overview requested", user_id=current_user_id)
 
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Mastery overview not implemented yet",
-    )
+    async with get_db_session() as session:
+        from src.infrastructure.repositories.memory_repository import ConceptMasteryRepository
+
+        mastery_repo = ConceptMasteryRepository(session)
+        # Get weak concepts count
+        weak = await mastery_repo.get_weak_concepts(
+            UUID(current_user_id), threshold=0.5, limit=1000
+        )
+        weak_count = len(weak)
+        # Total concepts would need a separate query
+        # For now, return empty list
+        return MasteryListResponse(
+            items=[],
+            weak_concepts_count=weak_count,
+            strong_concepts_count=0,
+        )
 
 
 @router.get(
@@ -250,7 +414,29 @@ async def get_weak_concepts(
     """Get weak concepts below mastery threshold."""
     logger.debug("Weak concepts requested", user_id=current_user_id, threshold=threshold)
 
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Weak concepts not implemented yet",
+    async with get_db_session() as session:
+        from src.infrastructure.repositories.memory_repository import ConceptMasteryRepository
+
+        mastery_repo = ConceptMasteryRepository(session)
+        weak_concepts = await mastery_repo.get_weak_concepts(
+            UUID(current_user_id), threshold, limit
+        )
+
+    items = []
+    for snapshot, concept in weak_concepts:
+        items.append(
+            MasteryResponse(
+                concept_id=concept.id,
+                concept_name=concept.name,
+                mastery_score=float(snapshot.mastery_score),
+                total_reviews=snapshot.total_reviews,
+                successful_reviews=snapshot.successful_reviews,
+                last_reviewed=snapshot.snapshot_at,
+                trend="stable",  # TODO: calculate trend
+            )
+        )
+
+    return WeakConceptsResponse(
+        items=items,
+        total=len(items),
     )

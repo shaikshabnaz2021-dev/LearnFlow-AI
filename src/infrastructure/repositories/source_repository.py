@@ -28,6 +28,23 @@ class SourceRepository(PaginatedRepository[Source]):
     def table_name(self) -> str:
         return "sources"
 
+    async def list_paginated(
+        self,
+        user_id: UUID,
+        cursor: str | None = None,
+        limit: int = 20,
+        sort: str = "-created_at",
+        filters: dict | None = None,
+    ) -> tuple[list[Source], dict[str, Any]]:
+        """List sources with cursor-based pagination and filtering."""
+        return await super().list_paginated(
+            user_id=user_id,
+            cursor=cursor,
+            limit=limit,
+            sort=sort,
+            filters=filters,
+        )
+
     async def get_by_id(self, source_id: UUID, user_id: UUID) -> Source | None:
         """Get source by ID (RLS enforced)."""
         stmt = select(Source).where(Source.id == source_id)

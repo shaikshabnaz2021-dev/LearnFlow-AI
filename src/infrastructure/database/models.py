@@ -151,7 +151,7 @@ class Subscription(Base):
     cancel_at_period_end: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="false"
     )
-    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))  # type: ignore[misc]
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -186,12 +186,8 @@ class UsageMeter(Base):
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
-    period_start: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True).with_variant(None, "postgresql"), nullable=False
-    )
-    period_end: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True).with_variant(None, "postgresql"), nullable=False
-    )
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     sources_imported: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     storage_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
     ai_note_generations: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
@@ -242,7 +238,7 @@ class Source(Base):
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     language: Mapped[str] = mapped_column(Text, nullable=False, server_default="en")
     duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))  # type: ignore[misc]
     chunk_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     embedding_model_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -304,7 +300,7 @@ class SourceChunk(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     token_count: Mapped[int] = mapped_column(Integer, nullable=False)
     embedding_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
-    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))  # type: ignore[misc]
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -1119,7 +1115,7 @@ class ConsentRecord(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))
+    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'{}'::jsonb"))  # type: ignore[misc]
 
     user: Mapped["User"] = relationship(back_populates="consent_records")
     integration_tokens: Mapped[list["IntegrationToken"]] = relationship(back_populates="consent")

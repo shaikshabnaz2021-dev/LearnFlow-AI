@@ -176,8 +176,7 @@ Output format (JSON):
 async def execute(input_data: dict) -> dict:
     """Skill entry point for LangGraph invocation."""
     generator = NotesGenerator()
-    result = await generator.generate(input_data)
-    return result
+    return await generator.generate(input_data)
 
 
 # For testing
