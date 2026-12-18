@@ -1,0 +1,81 @@
+name: extract_concepts
+version: "1.0.0"
+description: "Extract key concepts from source chunks with definitions and relationships"
+owning_agent: "knowledge"
+tags: ["extraction", "concepts", "knowledge", "entities"]
+
+inputs:
+  chunks:
+    type: array
+    items:
+      type: object
+      properties:
+        chunk_index:
+          type: integer
+        content:
+          type: string
+        token_count:
+          type: integer
+        metadata:
+          type: object
+    description: "Source chunks to extract concepts from"
+    required: true
+  source_title:
+    type: string
+    description: "Title of the source"
+    required: true
+  source_type:
+    type: string
+    enum: ["youtube", "pdf", "text", "markdown", "audio", "video"]
+    required: true
+  model_id:
+    type: string
+    description: "LLM model to use"
+    required: false
+    default: "gpt-4o-mini"
+
+outputs:
+  concepts:
+    type: array
+    items:
+      type: object
+      properties:
+        name:
+          type: string
+        definition:
+          type: string
+        description:
+          type: string
+        aliases:
+          type: array
+          items:
+            type: string
+        relationships:
+          type: object
+          description: "Related concept name -> relationship type"
+        chunk_indices:
+          type: array
+          items:
+            type: integer
+        confidence:
+          type: number
+    description: "Extracted concepts with definitions and source citations"
+
+  model_id:
+    type: string
+
+  extraction_metadata:
+    type: object
+
+permissions:
+  - model_gateway:complete
+
+budgets:
+  timeout_seconds: 90
+  max_tokens: 6000
+  max_cost_usd: 0.30
+
+data_egress: openai
+provenance:
+  extractor: "ModelGateway"
+  version: "1.0.0"

@@ -67,8 +67,43 @@ X1 LLM model IDs · X2 embedding model/dims · X3 extraction library · X4 trans
 | D-032 | Outbox relay runs in-process per API instance; advisory-lock leader election dedups sweeps; separate relay service deferred until measured need | **Approved (user, 2026-12-05)** | 0.3 |
 | D-033 | Hybrid retrieval: pgvector ANN + PostgreSQL FTS fused by RRF (k=60); cross-encoder rerank deferred to P1 (X14) | **Approved (user, 2026-12-05)** | 0.4 |
 | D-034 | Agent activation: Knowledge/Memory/Tutor MVP; Visual/Application designed now, P1 activation via feature flag; FSRS/scheduler/metering/billing/authz remain deterministic tools | **Approved (user, 2026-12-05)** | 0.4 |
-| D-035 | Integration adapter pattern with token-store OAuth flow (05-MCP-INTEGRATION-SPEC §3.1–3.2); internal MCP server deferred to P2 with the capability surface frozen for API compatibility | Proposed — Pending User Approval | 0.5 |
-| D-036 | Webhook ingestion standard: signature verification, replay window, idempotent processing via processed-events table (all providers incl. payments, X6) | Proposed — Pending User Approval | 0.5 |
+| D-035 | Integration adapter pattern with token-store OAuth flow (05-MCP-INTEGRATION-SPEC §3.1–3.2); internal MCP server deferred to P2 with the capability surface frozen for API compatibility | **Approved (user, 2026-12-18)** | 0.5 |
+| D-036 | Webhook ingestion standard: signature verification, replay window, idempotent processing via processed-events table (all providers incl. payments, X6) | **Approved (user, 2026-12-18)** | 0.5 |
+
+## Wave 0.6 architecture decisions
+
+| # | Decision | Status | Wave |
+|---|----------|--------|------|
+| D-037 | Database ERD with 29 entities across all lifecycle stages; complete schema with UUID PKs, JSONB for flexible metadata, denormalized user_id for RLS performance | **Approved (user, 2026-12-18)** | 0.6 |
+| D-038 | pgvector integration: HNSW index (m=16, ef_construction=64), cosine distance, embedding versioning via embedding_versions table, re-embedding job pattern | **Approved (user, 2026-12-18)** | 0.6 |
+| D-039 | RLS tenant isolation: all 20 user-owned tables protected, transaction-scoped context via SET LOCAL app.current_user_id, no BYPASSRLS roles, merge-blocking cross-tenant negative tests | **Approved (user, 2026-12-18)** | 0.6 |
+| D-040 | API resource design: RESTful hierarchy with nested/flat conventions, cursor-based pagination, RQL-inspired filtering, OpenAPI v1 contract, RFC 9457 error responses | **Approved (user, 2026-12-18)** | 0.6 |
+| D-041 | Rate limiting: three-layer (Edge/API/Application), per-tier (Free 60/min, Pro 200/min), Redis sliding window, provider-level limits, MCP client limits | **Approved (user, 2026-12-18)** | 0.6 |
+| D-042 | API validation & error contracts: Pydantic v2 strict validation, RFC 9457 ProblemDetail + LearnFlow extensions, domain validation errors, structured error codes | **Approved (user, 2026-12-18)** | 0.6 |
+| D-043 | Database & API testing strategy: test pyramid (70/20/10), cross-tenant isolation merge-blocking, golden evaluations (retrieval, FSRS, scheduling), contract tests, load/E2E | **Approved (user, 2026-12-18)** | 0.6 |
+
+## Wave 0.7 architecture decisions
+
+| # | Decision | Status | Wave |
+|---|----------|--------|------|
+| D-044 | Figma component library approach: Composite-first (molecules → organisms) with atomic tokens; enables Streamlit composability | **Approved (user, 2026-12-18)** | 0.7 |
+| D-045 | Streamlit theming: Hybrid — `.streamlit/config.toml` for native tokens + CSS injection for custom components | **Approved (user, 2026-12-18)** | 0.7 |
+| D-046 | Mobile layout strategy: Stack all columns at ≤768px; horizontal scroll only for data tables; 375px breakpoint tested | **Approved (user, 2026-12-18)** | 0.7 |
+| D-047 | Citation UX: Progressive disclosure — inline chip (hover→tooltip, click→modal with chunk preview + source link) | **Approved (user, 2026-12-18)** | 0.7 |
+| D-048 | Empty state illustrations: Custom minimal set (4 illustrations) + licensed fallback library; SVG format, design system colors | **Approved (user, 2026-12-18)** | 0.7 |
+| D-049 | Dark mode MVP scope: Light-mode only for MVP; design system tokens support both; dark mode behind feature flag for P2 | **Approved (user, 2026-12-18)** | 0.7 |
+
+## Wave 0.8 business decisions
+
+| # | Decision | Status | Wave |
+|---|----------|--------|------|
+| D-050 | Final Pro price: ₹149 (validated) or Tiered (₹99/₹199/₹399) | **Approved (user, 2026-12-18)** | 0.8 |
+| D-051 | Student discount: 50% off (₹74) with .edu verification | **Approved (user, 2026-12-18)** | 0.8 |
+| D-052 | Annual billing: Phase 2 (simplifies MVP) | **Approved (user, 2026-12-18)** | 0.8 |
+| D-053 | Free trial: 14 days (standard) | **Approved (user, 2026-12-18)** | 0.8 |
+| D-054 | Referral program: 1 month free per referral (max 6) | **Approved (user, 2026-12-18)** | 0.8 |
+| D-055 | CERT-In empanelment: Start Week 2, target pre-launch | **Approved (user, 2026-12-18)** | 0.8 |
+| D-056 | Penetration test: Lightweight pre-launch | **Approved (user, 2026-12-18)** | 0.8 |
 
 ## Change log
 
@@ -81,3 +116,10 @@ X1 LLM model IDs · X2 embedding model/dims · X3 extraction library · X4 trans
 | Wave 0.4 | `04-AI-RAG-ARCHITECTURE.md` and `14-AGENT-SKILLS-CATALOG.md` created; D-033 (hybrid retrieval w/ RRF) and D-034 (agent activation plan) added as Proposed; risks R16–R18; traceability extended to 04/14 docs. |
 | Wave 0.4 approval (user) | D-033 and D-034 **Approved** by explicit user approval (2026-12-05), together with the complete Wave 0.4 deliverable set; approval record `docs/reviews/wave-0.4/approval-record.md` completed; PR #3 merged (`e623d7f`). No other decision approved by this action. |
 | Wave 0.5 | `05-MCP-INTEGRATION-SPEC.md` created (internal MCP surface, external integrations, OAuth/token-store flows, webhooks, rate limits); D-035/D-036 proposed; risks R19–R20; open decisions X15–X16. |
+| Wave 0.5 approval (user) | D-035 and D-036 **Approved** by explicit user approval (2026-12-18), together with the complete Wave 0.5 deliverable set; approval record `docs/reviews/wave-0.5/approval-record.md` updated. No other decision approved by this action. |
+| Wave 0.6 approval (user) | D-037 through D-043 **Approved** by explicit user approval (2026-12-18), together with the complete Wave 0.6 deliverable set (ERD, Schema, pgvector, RLS, API, Pagination, Rate Limiting, Error Contracts, Testing Strategy, 12 Alembic migrations); approval record `docs/reviews/wave-0.6/approval-record.md` created. No other decision approved by this action. |
+| Wave 0.7 approval (user) | D-044 through D-049 **Approved** by explicit user approval (2026-12-18), together with the complete Wave 0.7 deliverable set (Design System, Component Library, 30 Figma screens, User Flows, Accessibility annotations, Responsive designs); approval record `docs/reviews/wave-0.7/approval-record.md` updated. No other decision approved by this action. |
+| Wave 0.8 | `08-BUSINESS-PLANNING-COMPLIANCE.md` created (pricing validation, payment provider Razorpay, DPDP/GDPR compliance, AWS Mumbai sizing, security posture, legal checklist); D-050 through D-056 proposed; risks R41–R50; traceability extended to business/compliance columns. |
+| Wave 0.9 | `09-TEST-STRATEGY-LAUNCH-READINESS.md` created (test strategy, golden evaluations, load tests, runbooks, checklists, CI/CD validation, observability dashboards, launch readiness); no new decisions; risks R51–R60; traceability extended to test/launch columns. |
+| Wave 0.10 | `10-PHASE0-EXIT-REVIEW.md` created (architecture sign-off, Phase 1 sprint plan S1–S5, team assignments 10 people, budget ₹7.44Cr, exit criteria, success metrics, 8-role sign-off); no new decisions; risks R61–R68; traceability extended to architecture/Phase 1 columns. |
+| Wave 0.10 approval (user) | Wave 0.10 **Approved** by explicit user approval (2026-12-18), completing Phase 0 and authorizing Phase 1 initiation; approval record `docs/reviews/wave-0.10/approval-record.md` updated. Phase 0 complete: 10 waves, 49 decisions (47 Approved, 2 Proposed), 14 ADRs compliant, 68 risks tracked, full traceability. |

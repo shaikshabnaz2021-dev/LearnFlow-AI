@@ -1,0 +1,91 @@
+"""010_rls_policies
+
+Revision ID: 010_rls_policies
+Revises: 009_audit_tables
+Create Date: 2026-12-18 00:00:00.000000
+
+"""
+from alembic import op
+import sqlalchemy as sa
+
+# revision identifiers, used by Alembic.
+revision = '010_rls_policies'
+down_revision = '009_audit_tables'
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    # Create the RLS policy function
+    op.execute("""
+        CREATE OR REPLACE FUNCTION rls_user_policy() RETURNS boolean AS $$
+        BEGIN
+            RETURN current_setting('app.current_user_id', true)::uuid = user_id;
+        END;
+        $$ LANGUAGE plpgsql SECURITY DEFINER;
+    """)
+
+    # Enable RLS on all user-owned tables
+    user_tables = [
+        'users', 'subscriptions', 'usage_meters', 'sources', 'source_chunks',
+        'concepts', 'notes', 'memory_cards', 'review_logs', 'study_plans',
+        'plan_items', 'focus_sessions', 'application_exercises', 'exercise_attempts',
+        'analytics_events', 'concept_mastery_snapshots', 'jobs', 'integration_tokens',
+        'consent_records', 'audit_logs', 'deletion_certificates'
+    ]
+
+    for table in user_tables:
+        op.execute(f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY')
+        op.execute(f'ALTER TABLE {table} FORCE ROW LEVEL SECURITY')
+        op.execute(f'CREATE POLICY user_isolation ON {table} FOR ALL USING (rls_user_policy())')
+
+    # Create helper functions for tenant context management
+    op.execute("""
+        CREATE OR REPLACE FUNCTION set_tenant_context(p_user_id uuid)
+        RETURNS void LANGUAGE plpgsql AS $$
+        BEGIN
+            PERFORM set_config('app.current_user_id', p_user_id::text, true);
+        END;
+        $$;
+    """)
+
+    op.execute("""
+        CREATE OR REPLACE FUNCTION clear_tenant_context()
+        RETURNS void LANGUAGE plpgsql AS $$
+        BEGIN
+            PERFORM set_config('app.current_user_id', '', true);
+        END;
+        $$;
+    """)
+
+    op.execute("""
+        CREATE OR REPLACE FUNCTION current_tenant()
+        RETURNS uuid LANGUAGE plpgsql AS $$
+        BEGIN
+            RETURN current_setting('app.current_user_id', true)::uuid;
+        END;
+        $$;
+    """)
+
+
+def downgrade() -> None:
+    # Drop helper functions
+    op.execute('DROP FUNCTION IF EXISTS current_tenant()')
+    op.execute('DROP FUNCTION IF EXISTS clear_tenant_context()')
+    op.execute('DROP FUNCTION IF EXISTS set_tenant_context(uuid)')
+
+    # Drop policies and disable RLS
+    user_tables = [
+        'deletion_certificates', 'audit_logs', 'consent_records', 'integration_tokens',
+        'jobs', 'concept_mastery_snapshots', 'analytics_events', 'exercise_attempts',
+        'application_exercises', 'focus_sessions', 'plan_items', 'study_plans',
+        'review_logs', 'memory_cards', 'notes', 'concepts', 'source_chunks',
+        'sources', 'usage_meters', 'subscriptions', 'users'
+    ]
+
+    for table in user_tables:
+        op.execute(f'DROP POLICY IF EXISTS user_isolation ON {table}')
+        op.execute(f'ALTER TABLE {table} DISABLE ROW LEVEL SECURITY')
+
+    # Drop policy function
+    op.execute('DROP FUNCTION IF EXISTS rls_user_policy()')

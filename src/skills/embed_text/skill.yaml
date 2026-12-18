@@ -1,0 +1,74 @@
+name: embed_text
+version: "1.0.0"
+description: "Generate vector embeddings for text chunks via ModelGateway"
+owning_agent: "knowledge"
+tags: ["embedding", "vector", "model-gateway"]
+
+inputs:
+  chunks:
+    type: array
+    items:
+      type: object
+      properties:
+        chunk_index:
+          type: integer
+        content:
+          type: string
+        token_count:
+          type: integer
+        metadata:
+          type: object
+    description: "Text chunks to embed"
+    required: true
+  model_id:
+    type: string
+    description: "Embedding model identifier (e.g., text-embedding-3-small)"
+    required: false
+    default: "text-embedding-3-small"
+  dimensions:
+    type: integer
+    description: "Embedding dimensions"
+    required: false
+    default: 1536
+
+outputs:
+  embeddings:
+    type: array
+    items:
+      type: object
+      properties:
+        chunk_index:
+          type: integer
+        embedding:
+          type: array
+          items:
+            type: number
+        model_id:
+          type: string
+        dimension:
+          type: integer
+    description: "Vector embeddings for each chunk"
+
+  model_id:
+    type: string
+    description: "Model used for embedding"
+
+  dimension:
+    type: integer
+    description: "Embedding dimensions"
+
+  total_chunks:
+    type: integer
+
+permissions:
+  - model_gateway:embed
+
+budgets:
+  timeout_seconds: 60
+  max_tokens: 8192
+  max_cost_usd: 0.05
+
+data_egress: openai
+provenance:
+  model_gateway: "ModelGateway"
+  version: "1.0.0"

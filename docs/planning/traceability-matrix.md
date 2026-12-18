@@ -2,17 +2,85 @@
 
 Chain: `PRD FR-ID → Jira Epic/Story → Figma screen → API endpoint → DB table → Test case → Release`
 
-**Wave 0.2 addition: FR-ID → ADR mapping** (architecture decisions each requirement depends on). Later columns populate in Waves 0.6–0.9.
+**Wave 0.2 addition: FR-ID → ADR mapping** (architecture decisions each requirement depends on). **Wave 0.6 addition: API endpoints, DB tables, test cases populated. Wave 0.7 addition: Figma screens populated. Wave 0.8 addition: Business/Compliance traceability.**
 
 | FR group | Lifecycle stage | Governing ADRs (decision IDs) | Jira story | Figma screen | API endpoint(s) | DB table(s) | Test case(s) |
 |----------|-----------------|-------------------------------|------------|---------------|------------------|------------|--------------|
-| FR-KB-1..11 (Discover; 9-11 are P2) | Discover | ADR-001 (D-017), ADR-002 (D-018), ADR-003 (D-019), ADR-006 (D-022), ADR-007 (D-023); ingest flow per 03-SYSTEM-ARCHITECTURE §5.1, D-031 | (Wave 0.8) | (Wave 0.7) | (Wave 0.6) | (Wave 0.6) | (Wave 0.9) |
-| FR-KE-1..7 (Understand; 7 is P2) | Understand | ADR-004 (D-020), ADR-005 (D-021), ADR-012 (D-028), ADR-003 (D-019); RAG pipeline + agent graphs per 04-AI-RAG-ARCHITECTURE §C/§A, skills S1–S5 (14-AGENT-SKILLS-CATALOG), D-033 | | | | | |
-| FR-VS-1..5 (Visualize — **P1**) | Visualize | ADR-004, ADR-005, ADR-011 (D-027); skills S11–S12 (14-AGENT-SKILLS-CATALOG), 04-AI-RAG-ARCHITECTURE §A (Visual Agent, P1 activation per D-034) | | | | | |
-| FR-SC-1..7 (Plan) | Plan | ADR-001 (determinism), ADR-004, ADR-006; scheduling flow per 03-SYSTEM-ARCHITECTURE §5.4, D-032 | | | | | |
-| FR-MC-1..6 (Remember) | Remember | ADR-001 (FSRS domain), ADR-012 (skills), ADR-003; memory pipeline per 04-AI-RAG-ARCHITECTURE §F, skills S6–S8 (14-AGENT-SKILLS-CATALOG), D-034 | | | | | |
-| FR-AC-1..5 (Apply — **P1**) | Apply | ADR-004, ADR-005, ADR-012; skills S13–S14 (14-AGENT-SKILLS-CATALOG), 04-AI-RAG-ARCHITECTURE §A/§F (P1 activation per D-034) | | | | | |
-| FR-LA-1..6 (Improve) | Improve | ADR-010 (D-026), ADR-003 | | | | | |
-| FR-PL-1..9 (Cross-cutting) | All | ADR-007, ADR-008 (D-024), ADR-009 (D-025), ADR-013 (D-029, incl. token store; 05-MCP-INTEGRATION-SPEC §3), ADR-003 (RLS), ADR-014 (D-030) | | | | | |
+| FR-KB-1..11 (Discover; 9-11 are P2) | Discover | ADR-001 (D-017), ADR-002 (D-018), ADR-003 (D-019), ADR-006 (D-022), ADR-007 (D-023); ingest flow per 03-SYSTEM-ARCHITECTURE §5.1, D-031 | (Wave 0.8) | KB-01..05, AUTH-06 | POST/GET /sources, GET /sources/{id}, PATCH/DELETE /sources/{id}, GET /sources/{id}/chunks, GET /sources/{id}/status, POST /sources/{id}/retry, GET /search | sources, source_chunks, embeddings, embedding_versions, jobs, outbox_events | Unit: source validation, ingestion pipeline; Integration: CRUD, RLS, cross-tenant; Golden: retrieval eval; Load: import throughput |
+| FR-KE-1..7 (Understand; 7 is P2) | Understand | ADR-004 (D-020), ADR-005 (D-021), ADR-012 (D-028), ADR-003 (D-019); RAG pipeline + agent graphs per 04-AI-RAG-ARCHITECTURE §C/§A, skills S1–S5 (14-AGENT-SKILLS-CATALOG), D-033 | | KE-01..05 | GET /concepts, GET /concepts/{id}, GET /concepts/{id}/mastery, GET /concepts/{id}/sources, GET /notes, GET /notes/{id}, PATCH /notes/{id}, GET /notes/{id}/versions, POST /notes/{id}/restore, POST /sources/{id}/notes | concepts, concept_source_links, notes, source_chunks, embeddings | Unit: concept extraction, note generation; Integration: RAG pipeline, citation tracking; Golden: retrieval recall@10; Contract: OpenAPI |
+| FR-VS-1..5 (Visualize — **P1**) | Visualize | ADR-004, ADR-005, ADR-011 (D-027); skills S11–S12 (14-AGENT-SKILLS-CATALOG), 04-AI-RAG-ARCHITECTURE §A (Visual Agent, P1 activation per D-034) | | VS-01..02 | POST /exercises (mindmap, infographic types), GET /exercises, GET /exercises/{id}, POST /exercises/{id}/attempt | application_exercises (exercise_type=mindmap,infographic), exercise_attempts | Unit: mindmap/infographic skills; Integration: P1 feature flag; E2E: visualization flow |
+| FR-SC-1..7 (Plan) | Plan | ADR-001 (determinism), ADR-004, ADR-006; scheduling flow per 03-SYSTEM-ARCHITECTURE §5.4, D-032 | | SC-01..05 | POST/GET /plans, GET /plans/{id}, PATCH/DELETE /plans/{id}, POST/GET /plans/{id}/items, PATCH/DELETE /plans/items/{id}, POST /plans/{id}/reschedule, POST /plans/{id}/apply-reschedule, GET /plans/today, GET /plans/{id}/export, POST/GET/PATCH /sessions | study_plans, plan_items, focus_sessions, jobs | Unit: deterministic scheduler (100% coverage), constraint satisfaction; Golden: timetable constraints; Integration: reschedule proposals; Cross-tenant: plan isolation |
+| FR-MC-1..6 (Remember) | Remember | ADR-001 (FSRS domain), ADR-012 (skills), ADR-003; memory pipeline per 04-AI-RAG-ARCHITECTURE §F, skills S6–S8 (14-AGENT-SKILLS-CATALOG), D-034 | | MC-01..05 | POST/GET /memory/cards, GET /memory/cards/{id}, PATCH/DELETE /memory/cards/{id}, GET /memory/cards/due, POST /memory/cards/{id}/review, GET /memory/reviews, GET /memory/reviews/stats, GET /memory/mastery, GET /memory/mastery/weak | memory_cards, review_logs, concept_mastery_snapshots, concepts | Unit: FSRS algorithm (golden tests vs reference), card generation; Integration: review flow, due queue; Golden: FSRS reference match; Cross-tenant: card isolation |
+| FR-AC-1..5 (Apply — **P1**) | Apply | ADR-004, ADR-005, ADR-012; skills S13–S14 (14-AGENT-SKILLS-CATALOG), 04-AI-RAG-ARCHITECTURE §A/§F (P1 activation per D-034) | | AC-01..02 | POST /exercises (scenario, coding, essay, mcq, project), GET /exercises, GET /exercises/{id}, POST /exercises/{id}/attempt, GET /exercises/{id}/attempts, GET /exercises/{id}/attempts/{aid} | application_exercises, exercise_attempts, concepts | Unit: exercise generation skills, rubric evaluation; Integration: attempt flow, mastery_delta; P1 feature flag; Cross-tenant: exercise isolation |
+| FR-LA-1..6 (Improve) | Improve | ADR-010 (D-026), ADR-003 | | LA-01..04, LA-05 (P1) | GET /analytics/dashboard, GET /analytics/dashboard/expanded, GET /analytics/streak, GET /analytics/concepts/mastery, GET /analytics/reviews/history, GET /analytics/plans/adherence, GET /analytics/export | analytics_events, concept_mastery_snapshots, usage_meters, review_logs, plan_items, focus_sessions | Unit: analytics aggregations; Integration: dashboard data accuracy; Contract: response schema; E2E: analytics views |
+| FR-PL-1..9 (Cross-cutting) | All | ADR-007, ADR-008 (D-024), ADR-009 (D-025), ADR-013 (D-029, incl. token store; 05-MCP-INTEGRATION-SPEC §3), ADR-003 (RLS), ADR-014 (D-030) | | AUTH-01..06, PL-01..06 | POST /auth/login, POST /auth/refresh, GET /auth/me, GET/PATCH /users/me, GET /users/me/subscription, POST /users/me/subscription, GET /users/me/usage, DELETE /users/me, GET/POST /integrations, GET/POST /integrations/{provider}/connect, DELETE /integrations/{provider}, GET /jobs, GET /jobs/{id}, POST /jobs/{id}/retry, POST /jobs/{id}/cancel, POST /webhooks/*, GET /admin/* | users, subscriptions, usage_meters, integration_tokens, consent_records, jobs, outbox_events, processed_events, audit_logs, deletion_certificates | Unit: auth, metering, billing rules; Integration: subscription flow, webhook processing, token store; Cross-tenant: all user-data endpoints; Load: rate limiting accuracy; Contract: error codes |
 
 **MVP/P1 separation check (Wave 0.2):** FR-VS-* and FR-AC-1..3 are P1; FR-LA-2/3/4 core items are MVP; expanded analytics items are P1. Matches PRD v0.4 §4.3, §4.6, §6.1, §3.1, §14.
+
+**Wave 0.6 Deliverables Traceability:**
+
+| Deliverable | Path | Populates Columns |
+|-------------|------|-------------------|
+| Database ERD | `docs/spec/06-DATABASE-ERD.md` | DB table(s) — all entities |
+| Database Schema (DDL) | `docs/spec/06-DATABASE-SCHEMA.md` | DB table(s) — detailed schema |
+| pgvector Design | `docs/spec/06-PGVECTOR-DESIGN.md` | DB table(s) — embeddings, embedding_versions |
+| RLS Design | `docs/spec/06-RLS-DESIGN.md` | Test case(s) — cross-tenant matrix |
+| API Resource Design | `docs/spec/06-API-RESOURCE-DESIGN.md` | API endpoint(s) — complete resource hierarchy |
+| Pagination & Filtering | `docs/spec/06-PAGINATION-FILTERING.md` | API endpoint(s) — query parameters |
+| Rate Limiting | `docs/spec/06-RATE-LIMITING.md` | Test case(s) — rate limit tests |
+| API Error Contracts | `docs/spec/06-API-ERROR-CONTRACTS.md` | Test case(s) — contract tests |
+| Testing Strategy | `docs/spec/06-TESTING-STRATEGY.md` | Test case(s) — full test matrix |
+| Alembic Migrations | `alembic/versions/` | DB table(s) — migration scripts |
+
+**Wave 0.7 Deliverables Traceability:**
+
+| Deliverable | Path | Populates Columns |
+|-------------|------|-------------------|
+| UI/UX Design Spec | `docs/spec/07-UI-UX-DESIGN.md` | Figma screen — all 30 screens (25 MVP + 5 P1) |
+| Design System Tokens | Figma Dev Mode export | Figma screen — color, typography, spacing, radius, shadows |
+| Component Library | Figma | Figma screen — all core + learning-specific components |
+| User Flow Diagrams | Figma | Figma screen — 4 journeys (A-D) |
+| Responsive Designs | Figma | Figma screen — 4 breakpoints per screen |
+| Accessibility Annotations | Figma | Figma screen — focus order, ARIA, contrast |
+| Jira Story Links | Figma Dev Mode + Jira | Jira story — per ADR-011 requirement |
+
+**Wave 0.8 Deliverables Traceability:**
+
+| Deliverable | Path | Populates Columns |
+|-------------|------|-------------------|
+| Business Planning & Compliance Spec | `docs/spec/08-BUSINESS-PLANNING-COMPLIANCE.md` | Jira story — pricing, legal, infra, security |
+| Pricing Validation Plan | §1.1 | Jira story — WTP survey, price decision |
+| Payment Provider Decision | §2 | API endpoint(s) — Razorpay webhooks, PaymentPort |
+| DPDP/GDPR Compliance Matrix | §3.2 | DB table(s) — consent_records, audit_logs, deletion_certificates |
+| AWS Region & Sizing | §4 | Jira story — Terraform workspaces, cost model |
+| Security & Compliance Posture | §5 | Test case(s) — vulnerability scanning, incident response |
+| Legal Checklist | §6 | Jira story — ToS, Privacy Policy, DPA, CERT-In |
+| Data Subject Rights API | §3.4 | API endpoint(s) — export, delete, grievance |
+
+**Wave 0.9 Deliverables Traceability:**
+
+| Deliverable | Path | Populates Columns |
+|-------------|------|-------------------|
+| Test Strategy & Launch Readiness Spec | `docs/spec/09-TEST-STRATEGY-LAUNCH-READINESS.md` | Test case(s) — full test pyramid, golden evals, runbooks |
+| Golden Retrieval Evaluation | §2.1 | Test case(s) — recall@10 baseline, regression gate |
+| Golden FSRS Evaluation | §2.2 | Test case(s) — reference implementation match |
+| Golden Scheduling Evaluation | §2.3 | Test case(s) — constraint satisfaction baseline |
+| Load Test Scenarios | §3 | Test case(s) — k6 baseline/stress/spike, DB concurrency |
+| Runbooks | §4 | Test case(s) — deployment, 5 incident types, 3 DB ops |
+| Deployment Checklists | §5 | Test case(s) — pre-launch, launch day, post-launch |
+| CI/CD Pipeline Validation | §6 | Test case(s) — quality gates, pipeline stages |
+| Observability Dashboards | §7 | Test case(s) — 9 dashboards, alerting rules |
+| Launch Readiness Sign-Off | §8 | Jira story — sign-off matrix, go/no-go criteria |
+
+**Wave 0.10 Deliverables Traceability:**
+
+| Deliverable | Path | Populates Columns |
+|-------------|------|-------------------|
+| Phase 0 Exit Review Spec | `docs/spec/10-PHASE0-EXIT-REVIEW.md` | Jira story — architecture sign-off, Phase 1 plan, team, budget |
+| Architecture Sign-Off | §2 | Jira story — ADR compliance, decision log, invariants |
+| Phase 1 Sprint Plan | §3 | Jira story — S1–S5 stories, capacity, dependencies |
+| Team Assignments | §4 | Jira story — roles, hiring timeline, allocations |
+| Budget Approval | §5 | Jira story — personnel, infrastructure, contingency |
+| Exit Criteria | §6 | Jira story — Definition of Done for Phase 0 |
+| Success Metrics | §7 | Test case(s) — KPIs, velocity, quality, performance |
+| Sign-Off Matrix | §9 | Jira story — 8-role sign-off, Phase 1 charter |
