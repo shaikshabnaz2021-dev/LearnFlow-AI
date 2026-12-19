@@ -228,9 +228,8 @@ class PgvectorRetrievalPort(RetrievalPort):
         # Build IN clause
         ",".join([f"'{cid}'" for cid in chunk_ids])
 
-        # nosec: B608
         result = await self.session.execute(
-            text(f"""
+            text(f"""  # nosec: B608
                 SELECT
                     sc.id,
                     sc.content,

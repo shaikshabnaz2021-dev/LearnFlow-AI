@@ -308,6 +308,7 @@ class SourceChunk(Base):
 
     source: Mapped["Source"] = relationship(back_populates="chunks")
     embedding: Mapped[Optional["Embedding"]] = relationship(back_populates="chunk")
+    user: Mapped["User"] = relationship(foreign_keys="[SourceChunk.user_id]")
 
     __table_args__ = (
         UniqueConstraint("source_id", "chunk_index", name="uk_chunks_source_index"),
@@ -738,7 +739,11 @@ class PlanItem(Base):
     )
 
     plan: Mapped["StudyPlan"] = relationship(back_populates="items")
-    session: Mapped[Optional["FocusSession"]] = relationship(back_populates="plan_item")
+    user: Mapped["User"] = relationship(back_populates="plan_items")
+    session: Mapped[Optional["FocusSession"]] = relationship(
+        back_populates="plan_item",
+        foreign_keys="[PlanItem.actual_session_id]",
+    )
 
     __table_args__ = (
         Index("idx_plan_items_plan_id", "plan_id"),
@@ -792,7 +797,10 @@ class FocusSession(Base):
     )
 
     user: Mapped["User"] = relationship(back_populates="focus_sessions")
-    plan_item: Mapped[Optional["PlanItem"]] = relationship(back_populates="session")
+    plan_item: Mapped[Optional["PlanItem"]] = relationship(
+        back_populates="session",
+        foreign_keys="[FocusSession.plan_item_id]",
+    )
 
     __table_args__ = (
         Index("idx_sessions_user_id", "user_id"),
@@ -1082,6 +1090,7 @@ class ProcessedEvent(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    user: Mapped[Optional["User"]] = relationship(foreign_keys="[ProcessedEvent.user_id]")
 
     __table_args__ = (
         Index("idx_processed_user", "user_id"),
