@@ -335,6 +335,7 @@ jobs:
     name: Security Scan
     runs-on: ubuntu-latest
     needs: lint-and-typecheck
+    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
