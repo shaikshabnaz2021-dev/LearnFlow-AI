@@ -752,4 +752,3 @@ async def list_calendar_events(
         status_code=status.HTTP_501_NOT_IMPLEMENTED,
         detail="Calendar events listing not implemented yet",
     )
-

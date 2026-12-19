@@ -434,4 +434,3 @@ async def get_session_stats(
         status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Session stats not implemented yet",
     )
-

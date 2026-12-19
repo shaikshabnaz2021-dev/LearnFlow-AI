@@ -440,4 +440,3 @@ async def get_weak_concepts(
         items=items,
         total=len(items),
     )
-

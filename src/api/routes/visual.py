@@ -194,4 +194,3 @@ async def export_visual(
         status_code=status.HTTP_501_NOT_IMPLEMENTED,
         detail="Visual export not implemented yet",
     )
-
