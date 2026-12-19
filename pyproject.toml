@@ -136,6 +136,7 @@ warn_unused_ignores = false
 show_error_codes = true
 pretty = true
 ignore_missing_imports = true
+exclude = ["**/learnflow_ai.egg-info/**", "**/.venv/**", "**/.venv-test/**"]
 
 [[tool.mypy.overrides]]
 module = ["src.*"]
