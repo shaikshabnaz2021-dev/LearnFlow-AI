@@ -450,10 +450,6 @@ Sitemap: {self._get_base_url()}/sitemap.xml
             },
         }
 
-    def generate_robots_txt(self) -> str:
-        """Generate robots.txt content."""
-        return self.generate_robots_txt({})
-
     def generate_rss_feed(self, input_data: dict) -> str:
         """Generate RSS/Atom feed for public content."""
         # Would generate RSS/Atom feed for recent public notes, plans, etc.
@@ -481,7 +477,7 @@ async def execute(input_data: dict) -> dict:
     if action == "generate_sitemap":
         return await seo.generate_sitemap(input_data)
     if action == "generate_robots":
-        return {"robots_txt": seo.generate_robots_txt({})}
+        return {"robots_txt": seo.generate_robots_txt()}
     if action == "generate_structured_data":
         return seo.generate_structured_data(input_data)
     raise ValueError(f"Unknown action: {input_data.get('action')}")
@@ -511,7 +507,7 @@ if __name__ == "__main__":
         print("Sitemap entries:", len(sitemap.get("sitemap_entries", [])))
 
         # Test robots.txt
-        robots = seo.generate_robots_txt({})
+        robots = seo.generate_robots_txt()
         print("Robots.txt length:", len(robots))
 
     asyncio.run(test())
