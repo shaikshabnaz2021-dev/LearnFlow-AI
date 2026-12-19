@@ -11,15 +11,15 @@ from pydantic import BaseModel, Field
 class AnalyticsDashboardResponse(BaseModel):
     """Core analytics dashboard response (MVP)."""
 
-    streak_days: int
     total_reviews: int
-    total_study_minutes: int
-    recall_strength_trend: list[dict[str, Any]]
-    concept_mastery_distribution: dict[str, int]
-    plan_adherence_rate: float
+    successful_reviews: int
+    avg_rating: float
+    cards_due: int
+    sources_total: int
+    sources_ready: int
+    current_streak: int
+    longest_streak: int
     weak_concepts_count: int
-    reviews_this_week: int
-    cards_due_today: int
 
 
 class AnalyticsDashboardExpandedResponse(BaseModel):
@@ -48,8 +48,9 @@ class StreakResponse(BaseModel):
 
     current_streak: int
     longest_streak: int
-    streak_history: list[dict[str, Any]]  # [{date, count}]
+    total_days: int
     last_review_date: date | None = None
+    streak_start_date: date | None = None
 
 
 class ConceptMasteryTrendResponse(BaseModel):
