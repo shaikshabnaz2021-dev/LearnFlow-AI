@@ -300,18 +300,20 @@ async def get_today_plan(
 
         plan_items = []
         for card in due_cards:
-            plan_items.append({
-                "id": str(card.id),
-                "title": f"Review: {card.front_md[:50]}..."
-                if len(card.front_md) > 50
-                else f"Review: {card.front_md}",
-                "concept_id": str(card.concept_id) if card.concept_id else None,
-                "source_id": str(card.source_id) if card.source_id else None,
-                "scheduled_start": datetime.utcnow().isoformat(),
-                "scheduled_end": datetime.utcnow().isoformat(),
-                "priority": 1,
-                "status": "planned",
-            })
+            plan_items.append(
+                {
+                    "id": str(card.id),
+                    "title": f"Review: {card.front_md[:50]}..."
+                    if len(card.front_md) > 50
+                    else f"Review: {card.front_md}",
+                    "concept_id": str(card.concept_id) if card.concept_id else None,
+                    "source_id": str(card.source_id) if card.source_id else None,
+                    "scheduled_start": datetime.utcnow().isoformat(),
+                    "scheduled_end": datetime.utcnow().isoformat(),
+                    "priority": 1,
+                    "status": "planned",
+                }
+            )
 
         total_minutes = len(plan_items) * 30
 
