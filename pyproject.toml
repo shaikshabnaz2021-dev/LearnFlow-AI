@@ -137,11 +137,15 @@ show_error_codes = true
 pretty = true
 ignore_missing_imports = true
 exclude = [
-    ".*/learnflow_ai\\.egg-info/.*",
-    ".*/\\.venv/.*",
-    ".*/\\.venv-test/.*",
+    ".*/learnflow_ai\\.egg-info",
+    ".*/\\.venv",
+    ".*/\\.venv-test",
+    ".*/__pycache__",
+    ".*/build",
+    ".*/dist",
 ]
 namespace_packages = false
+explicit_package_bases = true
 
 [[tool.mypy.overrides]]
 module = ["src.*"]
