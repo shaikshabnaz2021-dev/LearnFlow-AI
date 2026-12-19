@@ -3,13 +3,18 @@
 
 import time
 from datetime import datetime
+from typing import Any
 
-import redis.asyncio as redis
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
 from src.shared import get_logger
+
+try:
+    import redis.asyncio as redis
+except ImportError:  # optional: local fallback cache is used when Redis is absent
+    redis = None  # type: ignore[assignment]
 
 logger = get_logger("rate_limit")
 
@@ -74,7 +79,7 @@ class RateLimitResult:
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """Rate limiting middleware with per-tier, per-endpoint limits."""
 
-    def __init__(self, app, redis_client: redis.Redis = None):
+    def __init__(self, app: Any, redis_client: Any = None):
         super().__init__(app)
         self.redis = redis_client
         self.config = RateLimitConfig()

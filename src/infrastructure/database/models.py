@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     JSON,
     BigInteger,
@@ -333,7 +334,7 @@ class Embedding(Base):
         nullable=False,
         unique=True,
     )
-    embedding: Mapped[list[float]] = mapped_column(nullable=False)  # pgvector type
+    embedding: Mapped[list[float]] = mapped_column(Vector(), nullable=False)
     model_id: Mapped[str] = mapped_column(Text, nullable=False)
     dimension: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(

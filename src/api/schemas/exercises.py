@@ -39,6 +39,12 @@ class ExerciseListResponse(BaseModel):
     pagination: dict[str, Any]
 
 
+class ExerciseDifficultyLevelsResponse(BaseModel):
+    """Available exercise difficulty levels."""
+
+    levels: list[dict[str, Any]]
+
+
 class ExerciseAttemptCreate(BaseModel):
     """Submit exercise attempt request."""
 
