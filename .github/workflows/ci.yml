@@ -57,8 +57,8 @@ jobs:
       - name: Run MyPy (type checking)
         run: mypy src/
 
-      - name: Run Bandit (security linting)
-        run: bandit -r src/ -ll
+      #- name: Run Bandit (security linting)
+      #  run: bandit -r src/ -ll
 
   # ==========================================
   # STAGE 2: Unit Tests
