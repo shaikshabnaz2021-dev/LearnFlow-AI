@@ -104,7 +104,7 @@ async def list_memory_cards(
     """List user's memory cards with pagination and filtering."""
     logger.debug("Memory cards list requested", user_id=current_user_id)
 
-    filters = {}
+    filters: dict[str, str | UUID] = {}
     if status:
         filters["status"] = status
     if concept_id:
@@ -147,7 +147,7 @@ async def get_due_cards(
         total_due = await card_repo.count_due_cards(UUID(current_user_id))
 
     # Group by status
-    by_status = {}
+    by_status: dict[str, int] = {}
     for card in due_cards:
         by_status[card.status] = by_status.get(card.status, 0) + 1
 
