@@ -188,6 +188,62 @@ async def cross_tenant_sources(
     return sources
 
 
+@pytest.fixture
+async def cross_tenant_cards(
+    db_session: AsyncSession,
+    test_user_id: uuid.UUID,
+    another_user_id: uuid.UUID,
+) -> dict[str, list[MemoryCard]]:
+    """Create memory cards for both users for cross-tenant testing."""
+    from datetime import datetime
+
+    cards = {"user_a": [], "user_b": []}
+
+    # Create concepts for each user
+    concept_a = Concept(
+        user_id=test_user_id,
+        name="Test Concept A",
+        definition="Test definition A",
+        mastery_score=0.5,
+    )
+    concept_b = Concept(
+        user_id=another_user_id,
+        name="Test Concept B",
+        definition="Test definition B",
+        mastery_score=0.5,
+    )
+    db_session.add(concept_a)
+    db_session.add(concept_b)
+    await db_session.flush()
+
+    for i in range(3):
+        card_a = MemoryCard(
+            user_id=test_user_id,
+            concept_id=concept_a.id,
+            card_type="basic",
+            front_md=f"Front A {i}",
+            back_md=f"Back A {i}",
+            status="review",
+            fsrs_due=datetime.utcnow(),
+        )
+        card_b = MemoryCard(
+            user_id=another_user_id,
+            concept_id=concept_b.id,
+            card_type="basic",
+            front_md=f"Front B {i}",
+            back_md=f"Back B {i}",
+            status="review",
+            fsrs_due=datetime.utcnow(),
+        )
+        db_session.add(card_a)
+        db_session.add(card_b)
+        cards["user_a"].append(card_a)
+        cards["user_b"].append(card_b)
+
+    await db_session.flush()
+    return cards
+
+
 # Mock fixtures for external services
 @pytest.fixture
 def mock_cognito():

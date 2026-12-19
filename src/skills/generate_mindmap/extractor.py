@@ -5,6 +5,8 @@ import json
 from collections import defaultdict
 from typing import Any
 
+from pydantic import ValidationError
+
 from src.shared import get_logger
 from src.shared.exceptions import SkillExecutionError
 from src.skills.generate_mindmap.models import (
@@ -112,134 +114,136 @@ Output format (JSON):
         """Generate mind map from concepts."""
         logger.info("Generating mind map from concepts")
 
+        # Validate input
         try:
             GenerateMindmapInput(**input_data)
+        except ValidationError as e:
+            error_str = str(e)
+            if "too_short" in error_str and "concepts" in error_str:
+                raise ValueError("No concepts provided") from e
+            raise ValueError(f"Invalid input: {e}") from e
 
-            concepts = input_data.get("concepts", [])
-            if not concepts:
-                raise ValueError("No concepts provided for mind map generation")
+        concepts = input_data.get("concepts", [])
+        if not concepts:
+            raise ValueError("No concepts provided for mind map generation")
 
-            source_title = input_data.get("source_title", "Untitled Source")
-            style = input_data.get("style", "hierarchical")
-            max_depth = input_data.get("max_depth", 4)
-            model_id = input_data.get("model_id", "gpt-4o-mini")
+        source_title = input_data.get("source_title", "Untitled Source")
+        style = input_data.get("style", "hierarchical")
+        max_depth = input_data.get("max_depth", 4)
+        model_id = input_data.get("model_id", "gpt-4o-mini")
 
-            # Build hierarchy
-            self._build_concept_hierarchy(concepts)
+        # Build hierarchy
+        self._build_concept_hierarchy(concepts)
 
-            # Prepare concepts text for prompt
-            concepts_text = ""
-            for concept in concepts:
-                cid = concept.get("id", "")
-                name = concept.get("name", "")
-                definition = concept.get("definition", "")
-                relationships = concept.get("relationships", {})
-                concepts_text += f"\n--- Concept {cid}: {name} ---\n"
-                concepts_text += f"Definition: {definition}\n"
-                if relationships:
-                    concepts_text += f"Relationships: {json.dumps(relationships)}\n"
+        # Prepare concepts text for prompt
+        concepts_text = ""
+        for concept in concepts:
+            cid = concept.get("id", "")
+            name = concept.get("name", "")
+            definition = concept.get("definition", "")
+            relationships = concept.get("relationships", {})
+            concepts_text += f"\n--- Concept {cid}: {name} ---\n"
+            concepts_text += f"Definition: {definition}\n"
+            if relationships:
+                concepts_text += f"Relationships: {json.dumps(relationships)}\n"
 
-            # Build prompt
-            prompt = self.MINDMAP_PROMPT.format(
-                source_title=source_title,
-                style=style,
-                max_depth=max_depth,
-                concepts_text=concepts_text,
+        # Build prompt
+        prompt = self.MINDMAP_PROMPT.format(
+            source_title=source_title,
+            style=style,
+            max_depth=max_depth,
+            concepts_text=concepts_text,
+        )
+
+        # Call ModelGateway
+        model_gateway = self._get_model_gateway()
+        logger.info("Requesting mind map generation", model=model_id, concepts=len(concepts))
+
+        messages = [
+            {
+                "role": "system",
+                "content": "You are an expert at creating educational mind maps. Output only valid JSON.",
+            },
+            {"role": "user", "content": prompt},
+        ]
+
+        result = await model_gateway.complete(
+            messages=messages,
+            capability="text-gen/standard",
+            model=model_id,
+            temperature=0.3,
+            max_tokens=4000,
+        )
+
+        # Parse JSON response
+        try:
+            parsed = json.loads(result.content)
+        except json.JSONDecodeError as e:
+            logger.error(
+                "Failed to parse mind map JSON", error=str(e), content=result.content[:500]
             )
+            if "```json" in result.content:
+                json_str = result.content.split("```json")[1].split("```")[0]
+                parsed = json.loads(json_str)
+            else:
+                raise MindmapGenerationError(f"Failed to parse mind map JSON: {e!s}")
 
-            # Call ModelGateway
-            model_gateway = self._get_model_gateway()
-            logger.info("Requesting mind map generation", model=model_id, concepts=len(concepts))
+        # Validate and enhance output
+        mermaid_code = parsed.get("mermaid_code", "")
+        nodes = parsed.get("nodes", [])
+        edges = parsed.get("edges", [])
 
-            messages = [
-                {
-                    "role": "system",
-                    "content": "You are an expert at creating educational mind maps. Output only valid JSON.",
-                },
-                {"role": "user", "content": prompt},
-            ]
+        # Validate mermaid code
+        if not mermaid_code:
+            # Generate basic mermaid from nodes/edges
+            mermaid_code = self._generate_mermaid_from_structure(nodes, edges)
 
-            result = await model_gateway.complete(
-                messages=messages,
-                capability="text-gen/standard",
-                model=model_id,
-                temperature=0.3,
-                max_tokens=4000,
-            )
-
-            # Parse JSON response
-            try:
-                parsed = json.loads(result.content)
-            except json.JSONDecodeError as e:
-                logger.error(
-                    "Failed to parse mind map JSON", error=str(e), content=result.content[:500]
+        # Validate nodes/edges
+        validated_nodes = []
+        for node in nodes:
+            if isinstance(node, dict) and "id" in node and "label" in node:
+                validated_nodes.append(
+                    MindmapNode(
+                        id=node["id"],
+                        label=node["label"],
+                        parent_id=node.get("parent_id"),
+                        level=node.get("level", 0),
+                        concept_id=node.get("concept_id"),
+                    )
                 )
-                if "```json" in result.content:
-                    json_str = result.content.split("```json")[1].split("```")[0]
-                    parsed = json.loads(json_str)
-                else:
-                    raise MindmapGenerationError(f"Failed to parse mind map JSON: {e!s}")
 
-            # Validate and enhance output
-            mermaid_code = parsed.get("mermaid_code", "")
-            nodes = parsed.get("nodes", [])
-            edges = parsed.get("edges", [])
-
-            # Validate mermaid code
-            if not mermaid_code:
-                # Generate basic mermaid from nodes/edges
-                mermaid_code = self._generate_mermaid_from_structure(nodes, edges)
-
-            # Validate nodes/edges
-            validated_nodes = []
-            for node in nodes:
-                if isinstance(node, dict) and "id" in node and "label" in node:
-                    validated_nodes.append(
-                        MindmapNode(
-                            id=node["id"],
-                            label=node["label"],
-                            parent_id=node.get("parent_id"),
-                            level=node.get("level", 0),
-                            concept_id=node.get("concept_id"),
-                        )
+        validated_edges = []
+        for edge in edges:
+            if isinstance(edge, dict) and "source" in edge and "target" in edge:
+                validated_edges.append(
+                    MindmapEdge(
+                        source=edge["source"],
+                        target=edge["target"],
+                        label=edge.get("label"),
                     )
+                )
 
-            validated_edges = []
-            for edge in edges:
-                if isinstance(edge, dict) and "source" in edge and "target" in edge:
-                    validated_edges.append(
-                        MindmapEdge(
-                            source=edge["source"],
-                            target=edge["target"],
-                            label=edge.get("label"),
-                        )
-                    )
+        # Generate SVG if requested (placeholder)
+        # In production, would use mermaid-cli or similar to render SVG
 
-            # Generate SVG if requested (placeholder)
-            # In production, would use mermaid-cli or similar to render SVG
+        logger.info(
+            "Mind map generation completed",
+            nodes=len(validated_nodes),
+            edges=len(validated_edges),
+        )
 
-            logger.info(
-                "Mind map generation completed",
-                nodes=len(validated_nodes),
-                edges=len(validated_edges),
-            )
-
-            return {
-                "mermaid_code": mermaid_code,
-                "svg_output": None,
-                "nodes": [n.model_dump() for n in validated_nodes],
-                "edges": [e.model_dump() for e in validated_edges],
-                "metadata": {
-                    "style": style,
-                    "max_depth": max_depth,
-                    "node_count": len(validated_nodes),
-                    "edge_count": len(validated_edges),
-                },
-            }
-
-        except Exception as e:
-            logger.error("Mind map generation failed", error=str(e))
-            raise MindmapGenerationError(f"Mind map generation failed: {e!s}")
+        return {
+            "mermaid_code": mermaid_code,
+            "svg_output": None,
+            "nodes": [n.model_dump() for n in validated_nodes],
+            "edges": [e.model_dump() for e in validated_edges],
+            "metadata": {
+                "style": style,
+                "max_depth": max_depth,
+                "node_count": len(validated_nodes),
+                "edge_count": len(validated_edges),
+            },
+        }
 
     def _get_model_gateway(self):
         if self.model_gateway is None:

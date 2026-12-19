@@ -741,8 +741,10 @@ class PlanItem(Base):
     plan: Mapped["StudyPlan"] = relationship(back_populates="items")
     user: Mapped["User"] = relationship(back_populates="plan_items")
     session: Mapped[Optional["FocusSession"]] = relationship(
-        back_populates="plan_item",
+        "FocusSession",
         foreign_keys="[PlanItem.actual_session_id]",
+        primaryjoin="PlanItem.actual_session_id == FocusSession.id",
+        overlaps="plan_item",
     )
 
     __table_args__ = (
@@ -798,8 +800,10 @@ class FocusSession(Base):
 
     user: Mapped["User"] = relationship(back_populates="focus_sessions")
     plan_item: Mapped[Optional["PlanItem"]] = relationship(
-        back_populates="session",
+        "PlanItem",
         foreign_keys="[FocusSession.plan_item_id]",
+        primaryjoin="FocusSession.plan_item_id == PlanItem.id",
+        overlaps="session",
     )
 
     __table_args__ = (
