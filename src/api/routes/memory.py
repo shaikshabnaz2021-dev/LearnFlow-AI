@@ -38,7 +38,7 @@ logger = get_logger("memory")
 
 # Mock dependency - replace with actual auth
 async def get_current_user_id(request: Request) -> str:
-    return getattr(request.state, "user_id", "test-user-id")
+    return getattr(request.state, "user_id", "00000000-0000-0000-0000-000000000001")
 
 
 async def get_memory_service():
@@ -440,3 +440,4 @@ async def get_weak_concepts(
         items=items,
         total=len(items),
     )
+

@@ -41,7 +41,7 @@ logger = get_logger("sources")
 # Auth dependency - uses JWT validation
 async def get_current_user_id(request: Request) -> str:
     """Get current user ID from request state (set by auth middleware)."""
-    return getattr(request.state, "user_id", "test-user-id")
+    return getattr(request.state, "user_id", "00000000-0000-0000-0000-000000000001")
 
 
 async def get_source_service() -> SourceService:
@@ -600,3 +600,4 @@ async def retry_source_import(
         status_code=status.HTTP_501_NOT_IMPLEMENTED,
         detail="Source retry not implemented yet",
     )
+

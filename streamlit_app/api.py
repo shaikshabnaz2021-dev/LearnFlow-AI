@@ -9,7 +9,7 @@ import httpx
 import streamlit as st
 
 DEFAULT_API_PREFIX = "/api/v1"
-DEFAULT_API_ROOT = "http://127.0.0.1:8000"
+DEFAULT_API_ROOT = "http://127.0.0.1:8080"
 REQUEST_TIMEOUT_SECONDS = 2.5
 
 

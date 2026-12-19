@@ -37,7 +37,7 @@ logger = get_logger("plans")
 
 
 async def get_current_user_id(request: Request) -> str:
-    return getattr(request.state, "user_id", "test-user-id")
+    return getattr(request.state, "user_id", "00000000-0000-0000-0000-000000000001")
 
 
 @router.post(
@@ -434,3 +434,4 @@ async def get_session_stats(
         status_code=http_status.HTTP_501_NOT_IMPLEMENTED,
         detail="Session stats not implemented yet",
     )
+
