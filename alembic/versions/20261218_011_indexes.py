@@ -17,39 +17,39 @@ depends_on = None
 
 def upgrade() -> None:
     # GIN index for full-text search on source_chunks
-    op.execute("CREATE INDEX idx_chunks_fts ON source_chunks USING GIN (to_tsvector('english', content))")
+    op.execute("CREATE INDEX IF NOT EXISTS idx_chunks_fts ON source_chunks USING GIN (to_tsvector('english', content))")
 
     # Additional indexes for analytics time-series queries
-    op.create_index('idx_analytics_user_occurred', 'analytics_events', ['user_id', sa.text('occurred_at DESC')])
-    op.create_index('idx_analytics_type_occurred', 'analytics_events', ['event_type', 'occurred_at'])
+    op.execute("CREATE INDEX IF NOT EXISTS idx_analytics_user_occurred ON analytics_events (user_id, occurred_at DESC)")
+    op.execute("CREATE INDEX IF NOT EXISTS idx_analytics_type_occurred ON analytics_events (event_type, occurred_at)")
 
     # Memory cards due queue index (partial)
     op.execute("""
-        CREATE INDEX idx_cards_user_due ON memory_cards (user_id, fsrs_due)
+        CREATE INDEX IF NOT EXISTS idx_cards_user_due ON memory_cards (user_id, fsrs_due)
         WHERE status IN ('review', 'learning')
     """)
 
     # Job processing index (partial)
     op.execute("""
-        CREATE INDEX idx_jobs_status_locked ON jobs (status, locked_at)
+        CREATE INDEX IF NOT EXISTS idx_jobs_status_locked ON jobs (status, locked_at)
         WHERE status IN ('queued', 'processing')
     """)
 
     # Outbox relay index (partial)
     op.execute("""
-        CREATE INDEX idx_outbox_sent_created ON outbox_events (sent, created_at)
+        CREATE INDEX IF NOT EXISTS idx_outbox_sent_created ON outbox_events (sent, created_at)
         WHERE NOT sent
     """)
 
     # Integration tokens revoked index (partial)
     op.execute("""
-        CREATE INDEX idx_tokens_user_revoked ON integration_tokens (user_id, revoked_at)
+        CREATE INDEX IF NOT EXISTS idx_tokens_user_revoked ON integration_tokens (user_id, revoked_at)
         WHERE revoked_at IS NOT NULL
     """)
 
     # Users deleted index (partial)
     op.execute("""
-        CREATE INDEX idx_users_deleted_at ON users (deleted_at)
+        CREATE INDEX IF NOT EXISTS idx_users_deleted_at ON users (deleted_at)
         WHERE deleted_at IS NOT NULL
     """)
 
@@ -102,4 +102,5 @@ def downgrade() -> None:
     op.execute('DROP INDEX IF EXISTS idx_analytics_type_occurred')
     op.execute('DROP INDEX IF EXISTS idx_analytics_user_occurred')
     op.execute('DROP INDEX IF EXISTS idx_chunks_fts')
+
 

@@ -63,7 +63,6 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE', name='fk_plan_items_user_id'),
         sa.ForeignKeyConstraint(['concept_id'], ['concepts.id'], ondelete='SET NULL', name='fk_plan_items_concept_id'),
         sa.ForeignKeyConstraint(['source_id'], ['sources.id'], ondelete='SET NULL', name='fk_plan_items_source_id'),
-        sa.ForeignKeyConstraint(['actual_session_id'], ['focus_sessions.id'], ondelete='SET NULL', name='fk_plan_items_session_id'),
         sa.CheckConstraint("item_type IN ('study', 'review', 'focus', 'break')", name='ck_plan_items_type'),
         sa.CheckConstraint("status IN ('planned', 'in_progress', 'completed', 'skipped', 'rescheduled')", name='ck_plan_items_status'),
         sa.CheckConstraint('priority >= 1 AND priority <= 5', name='ck_plan_items_priority'),
@@ -90,10 +89,17 @@ def upgrade() -> None:
     op.create_index('idx_sessions_user_id', 'focus_sessions', ['user_id'])
     op.create_index('idx_sessions_user_started', 'focus_sessions', ['user_id', sa.text('started_at DESC')])
     op.create_index('idx_sessions_plan_item', 'focus_sessions', ['plan_item_id'])
+    # Add deferred FK from plan_items -> focus_sessions (created after focus_sessions)
+    op.create_foreign_key(
+        'fk_plan_items_session_id', 'plan_items', 'focus_sessions',
+        ['actual_session_id'], ['id'], ondelete='SET NULL'
+    )
 
 
 def downgrade() -> None:
     op.drop_table('focus_sessions')
     op.drop_table('plan_items')
     op.drop_table('study_plans')
+
+
 
