@@ -1,3 +1,7 @@
+---
+name: architecture-review
+description: 
+---
 # Skill: architecture-review
 
 Repeatable, evidence-based review of a LearnFlow AI Phase 0 wave (or any documentation set) against the approved baseline.

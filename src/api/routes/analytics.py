@@ -16,10 +16,13 @@ from src.api.schemas.analytics import (
     ReviewHistoryResponse,
     StreakResponse,
 )
+from src.infrastructure.repositories.memory_repository import (
+    MemoryCardRepository,
+    ReviewLogRepository,
+)
+from src.infrastructure.repositories.source_repository import SourceRepository
 from src.shared import get_logger
 from src.shared.database import get_db_session
-from src.infrastructure.repositories.memory_repository import MemoryCardRepository, ReviewLogRepository
-from src.infrastructure.repositories.source_repository import SourceRepository
 
 router = APIRouter(prefix="/analytics", tags=["Learning Analytics"])
 logger = get_logger("analytics")
@@ -149,7 +152,7 @@ async def get_review_history(
 
     async with get_db_session() as session:
         review_repo = ReviewLogRepository(session)
-        reviews, pagination = await review_repo.list_by_user(
+        _reviews, pagination = await review_repo.list_by_user(
             user_id=UUID(current_user_id),
             limit=100,
         )
