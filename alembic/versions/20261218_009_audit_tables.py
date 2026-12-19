@@ -58,3 +58,4 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table('deletion_certificates')
     op.drop_table('audit_logs')
+

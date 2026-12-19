@@ -68,12 +68,6 @@ def upgrade() -> None:
         sa.CheckConstraint("status IN ('planned', 'in_progress', 'completed', 'skipped', 'rescheduled')", name='ck_plan_items_status'),
         sa.CheckConstraint('priority >= 1 AND priority <= 5', name='ck_plan_items_priority'),
     )
-    op.create_index('idx_plan_items_plan_id', 'plan_items', ['plan_id'])
-    op.create_index('idx_plan_items_user_id', 'plan_items', ['user_id'])
-    op.create_index('idx_plan_items_user_scheduled', 'plan_items', ['user_id', 'scheduled_start'])
-    op.create_index('idx_plan_items_user_status', 'plan_items', ['user_id', 'status'])
-
-    # focus_sessions
     op.create_table(
         'focus_sessions',
         sa.Column('id', sa.UUID(), nullable=False, server_default=sa.text('gen_random_uuid()')),
@@ -102,3 +96,4 @@ def downgrade() -> None:
     op.drop_table('focus_sessions')
     op.drop_table('plan_items')
     op.drop_table('study_plans')
+

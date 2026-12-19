@@ -62,3 +62,4 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table('exercise_attempts')
     op.drop_table('application_exercises')
+

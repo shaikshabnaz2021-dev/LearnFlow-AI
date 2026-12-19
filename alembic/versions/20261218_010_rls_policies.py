@@ -89,3 +89,4 @@ def downgrade() -> None:
 
     # Drop policy function
     op.execute('DROP FUNCTION IF EXISTS rls_user_policy()')
+

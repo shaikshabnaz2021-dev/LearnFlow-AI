@@ -100,3 +100,4 @@ def downgrade() -> None:
     op.drop_table('processed_events')
     op.drop_table('outbox_events')
     op.drop_table('jobs')
+

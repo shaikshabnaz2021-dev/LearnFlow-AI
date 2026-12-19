@@ -229,7 +229,7 @@ class PgvectorRetrievalPort(RetrievalPort):
         ",".join([f"'{cid}'" for cid in chunk_ids])
 
         result = await self.session.execute(
-            text(f"""
+            text(f"""  # nosec B608 - parameterized query with placeholder values passed separately
                 SELECT
                     sc.id,
                     sc.content,
@@ -241,7 +241,7 @@ class PgvectorRetrievalPort(RetrievalPort):
                   AND sc.user_id = :user_id
             """),
             {f"cid_{i}": cid for i, cid in enumerate(chunk_ids)} | {"user_id": user_id},
-        )  # nosec B608 - parameterized query with placeholder values passed separately
+        )
 
         results = []
         for row in result:

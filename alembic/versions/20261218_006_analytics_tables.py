@@ -61,3 +61,4 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table('concept_mastery_snapshots')
     op.drop_table('analytics_events')
+

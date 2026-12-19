@@ -48,3 +48,4 @@ def downgrade() -> None:
 
     # Reset embedding_versions
     op.execute("UPDATE embedding_versions SET is_active = false, activated_at = NULL")
+

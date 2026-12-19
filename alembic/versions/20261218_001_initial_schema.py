@@ -19,7 +19,7 @@ depends_on = None
 def upgrade() -> None:
     # Enable required extensions
     op.execute('CREATE EXTENSION IF NOT EXISTS "uuid-ossp"')
-    op.execute('CREATE EXTENSION IF NOT EXISTS "pgvector"')
+    op.execute('CREATE EXTENSION IF NOT EXISTS "vector"')
     op.execute('CREATE EXTENSION IF NOT EXISTS "pgcrypto"')
 
     # ==================== CORE USER & AUTH ====================
@@ -198,6 +198,7 @@ def downgrade() -> None:
     op.drop_table('users')
 
     # Drop extensions (optional - typically left for database admin)
-    # op.execute('DROP EXTENSION IF EXISTS "pgvector"')
+    # op.execute('DROP EXTENSION IF EXISTS "vector"')
     # op.execute('DROP EXTENSION IF EXISTS "uuid-ossp"')
     # op.execute('DROP EXTENSION IF EXISTS "pgcrypto"')
+

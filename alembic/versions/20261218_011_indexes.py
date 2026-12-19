@@ -102,3 +102,4 @@ def downgrade() -> None:
     op.execute('DROP INDEX IF EXISTS idx_analytics_type_occurred')
     op.execute('DROP INDEX IF EXISTS idx_analytics_user_occurred')
     op.execute('DROP INDEX IF EXISTS idx_chunks_fts')
+

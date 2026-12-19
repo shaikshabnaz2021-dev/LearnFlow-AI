@@ -81,3 +81,4 @@ def downgrade() -> None:
     op.drop_table('notes')
     op.drop_table('concept_source_links')
     op.drop_table('concepts')
+
