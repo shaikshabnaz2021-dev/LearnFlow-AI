@@ -145,7 +145,6 @@ exclude = [
     ".*/dist",
 ]
 namespace_packages = false
-explicit_package_bases = true
 
 [[tool.mypy.overrides]]
 module = ["src.*"]
