@@ -37,7 +37,7 @@ class ABTestingFramework:
         """Deterministically assign user to variant based on consistent hashing."""
         # Create a deterministic hash from user_id + experiment_id
         hash_input = f"{user_id}:{experiment_id}"
-        hash_value = int(hashlib.md5(hash_input.encode()).hexdigest(), 16)
+        hash_value = int(hashlib.md5(hash_input.encode(), usedforsecurity=False).hexdigest(), 16)
 
         # Map to variant based on weights
         cumulative = 0.0
@@ -227,7 +227,7 @@ class ABTestingFramework:
     ) -> int:
         """Deterministically assign user to variant based on consistent hashing."""
         hash_input = f"{user_id}:{experiment_id}"
-        hash_value = int(hashlib.md5(hash_input.encode()).hexdigest(), 16)
+        hash_value = int(hashlib.md5(hash_input.encode(), usedforsecurity=False).hexdigest(), 16)
 
         cumulative = 0.0
         for i, weight in enumerate(variant_weights):

@@ -43,7 +43,7 @@ class ReferralProgram:
     def _generate_referral_code(self, user_id: str) -> str:
         """Generate a unique referral code for a user."""
         # Create a short, memorable code based on user ID + random suffix
-        user_hash = hashlib.md5(user_id.encode()).hexdigest()[:6]
+        user_hash = hashlib.md5(user_id.encode(), usedforsecurity=False).hexdigest()[:6]
         random_suffix = "".join(
             secrets.choice(string.ascii_uppercase + string.digits) for _ in range(4)
         )

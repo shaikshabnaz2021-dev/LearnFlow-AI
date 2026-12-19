@@ -132,7 +132,7 @@ def upgrade() -> None:
     # embedding_versions (referenced by sources)
     op.create_table(
         'embedding_versions',
-        sa.Column('version', sa.Integer(), nullable=False, sa.Identity(always=True)),
+        sa.Column('version', sa.Integer(), sa.Identity(always=True), nullable=False),
         sa.Column('model_id', sa.Text(), nullable=False),
         sa.Column('dimension', sa.Integer(), nullable=False),
         sa.Column('distance_metric', sa.Text(), nullable=False, server_default='cosine'),

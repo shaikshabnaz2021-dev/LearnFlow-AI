@@ -109,7 +109,7 @@ class CacheSerializer:
         if method == "json":
             return json.loads(data.decode("utf-8"))
         if method == "pickle":
-            return pickle.loads(data)
+            return pickle.loads(data)  # nosec B301 - internal cache data only
         if method == "msgpack":
             try:
                 import msgpack

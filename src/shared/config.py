@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     DEBUG: bool = Field(default=True, description="Enable debug mode")
 
     # API
-    API_HOST: str = "0.0.0.0"
+    API_HOST: str = "0.0.0.0"  # nosec B104 - standard for containerized apps
     API_PORT: int = 8000
     API_WORKERS: int = 1
     API_PREFIX: str = "/api/v1"
