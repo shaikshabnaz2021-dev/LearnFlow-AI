@@ -1,0 +1,80 @@
+name: sync_calendar
+version: "1.0.0"
+description: "Two-way Google Calendar synchronization for study plans"
+owning_agent: "planning"
+tags: ["sync", "calendar", "google-calendar", "oauth", "ics"]
+
+inputs:
+  access_token:
+    type: string
+    description: "Google OAuth access token with calendar scope"
+    required: true
+  sync_direction:
+    type: string
+    enum: ["push", "pull", "both"]
+    description: "Sync direction: push local to Google, pull Google to local, or both"
+    required: false
+    default: "both"
+  conflict_resolution:
+    type: string
+    enum: ["learnflow_wins", "google_wins", "manual", "newest_wins"]
+    description: "How to resolve conflicts when same event modified in both places"
+    required: false
+    default: "newest_wins"
+  plan_ids:
+    type: array
+    items:
+      type: string
+      format: uuid
+    description: "Specific plan IDs to sync (empty = all active plans)"
+    required: false
+  date_range:
+    type: object
+    properties:
+      start:
+        type: string
+        format: date-time
+      end:
+        type: string
+        format: date-time
+    description: "Date range for sync (optional, defaults to next 30 days)"
+    required: false
+
+outputs:
+  synced_events:
+    type: integer
+    description: "Number of events synced"
+  conflicts_resolved:
+    type: integer
+    description: "Number of conflicts automatically resolved"
+  conflicts_manual:
+    type: integer
+    description: "Number of conflicts requiring manual resolution"
+  last_sync:
+    type: string
+    format: date-time
+    description: "Timestamp of last successful sync"
+  errors:
+    type: array
+    items:
+      type: object
+      properties:
+        event_id:
+          type: string
+        error:
+          type: string
+    description: "Any errors encountered during sync"
+
+permissions:
+  - google_calendar:read
+  - google_calendar:write
+
+budgets:
+  timeout_seconds: 120
+  max_tokens: 0
+  max_cost_usd: 0.05
+
+data_egress: google-calendar
+provenance:
+  extractor: "google-calendar-api"
+  version: "1.0.0"

@@ -1,0 +1,80 @@
+name: extract_web
+version: "1.0.0"
+description: "Extract article content from web URLs using trafilatura"
+owning_agent: "knowledge"
+tags: ["extraction", "web", "article", "html", "scraping"]
+
+inputs:
+  url:
+    type: string
+    format: uri
+    description: "Web URL to extract content from"
+    required: true
+  include_images:
+    type: boolean
+    description: "Whether to extract image URLs"
+    required: false
+    default: false
+  include_links:
+    type: boolean
+    description: "Whether to extract link URLs"
+    required: false
+    default: false
+  timeout_seconds:
+    type: integer
+    description: "Request timeout in seconds"
+    required: false
+    default: 30
+  max_retries:
+    type: integer
+    description: "Maximum retry attempts"
+    required: false
+    default: 2
+
+outputs:
+  title:
+    type: string
+    description: "Article title"
+  author:
+    type: string
+    description: "Article author"
+  date_published:
+    type: string
+    format: date-time
+    description: "Publication date"
+  content:
+    type: string
+    description: "Extracted article content (cleaned)"
+  chunks:
+    type: array
+    items:
+      type: object
+      properties:
+        chunk_index:
+          type: integer
+        content:
+          type: string
+        token_count:
+          type: integer
+        metadata:
+          type: object
+    description: "Text chunks ready for embedding"
+  metadata:
+    type: object
+    description: "Extraction metadata (word count, reading time, etc.)"
+  extraction_method:
+    type: string
+    description: "Method used for extraction"
+
+permissions:
+  - http:web
+
+budgets:
+  timeout_seconds: 60
+  max_tokens: 0
+  max_cost_usd: 0.0
+
+data_egress: web
+provenance:
+  extractor: "trafilatura"
+  version: "1.0.0"

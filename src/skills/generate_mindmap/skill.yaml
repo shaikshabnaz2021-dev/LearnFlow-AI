@@ -1,0 +1,97 @@
+name: generate_mindmap
+version: "1.0.0"
+description: "Generate interactive mind map from concepts using Mermaid/SVG"
+owning_agent: "visual"
+tags: ["generation", "mindmap", "visualization", "mermaid"]
+
+inputs:
+  concepts:
+    type: array
+    items:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        definition:
+          type: string
+        relationships:
+          type: object
+          description: "Related concept IDs with relation types"
+        mastery_score:
+          type: number
+    description: "Concepts to include in mind map"
+    required: true
+  source_title:
+    type: string
+    description: "Title of the source material"
+    required: true
+  style:
+    type: string
+    enum: ["hierarchical", "radial", "organic"]
+    description: "Mind map layout style"
+    required: false
+    default: "hierarchical"
+  max_depth:
+    type: integer
+    description: "Maximum depth of mind map branches"
+    required: false
+    default: 4
+  model_id:
+    type: string
+    description: "LLM model to use"
+    required: false
+    default: "gpt-4o-mini"
+
+outputs:
+  mermaid_code:
+    type: string
+    description: "Mermaid.js mind map code"
+  svg_output:
+    type: string
+    description: "SVG rendered mind map (optional)"
+  nodes:
+    type: array
+    items:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        parent_id:
+          type: string
+        level:
+          type: integer
+        concept_id:
+          type: string
+    description: "Structured node data for rendering"
+  edges:
+    type: array
+    items:
+      type: object
+      properties:
+        source:
+          type: string
+        target:
+          type: string
+        label:
+          type: string
+    description: "Edges connecting nodes"
+  metadata:
+    type: object
+
+permissions:
+  - model_gateway:complete
+
+budgets:
+  timeout_seconds: 60
+  max_tokens: 6000
+  max_cost_usd: 0.25
+
+data_egress: openai
+provenance:
+  generator: "ModelGateway + Mermaid"
+  version: "1.0.0"

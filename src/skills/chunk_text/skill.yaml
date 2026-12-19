@@ -1,0 +1,67 @@
+name: chunk_text
+version: "1.0.0"
+description: "Split text into overlapping chunks with token counting"
+owning_agent: "knowledge"
+tags: ["chunking", "text-processing", "preprocessing"]
+
+inputs:
+  text:
+    type: string
+    description: "Text content to chunk"
+    required: true
+  target_tokens:
+    type: integer
+    description: "Target tokens per chunk"
+    required: false
+    default: 500
+  overlap_ratio:
+    type: number
+    description: "Overlap ratio between chunks (0.0-0.5)"
+    required: false
+    default: 0.15
+  min_chunk_tokens:
+    type: integer
+    description: "Minimum tokens for a valid chunk"
+    required: false
+    default: 50
+  metadata:
+    type: object
+    description: "Additional metadata to attach to chunks"
+    required: false
+    default: {}
+
+outputs:
+  chunks:
+    type: array
+    items:
+      type: object
+      properties:
+        chunk_index:
+          type: integer
+        content:
+          type: string
+        token_count:
+          type: integer
+        metadata:
+          type: object
+    description: "Text chunks with token counts"
+
+  total_chunks:
+    type: integer
+
+  total_tokens:
+    type: integer
+
+  average_chunk_tokens:
+    type: number
+
+permissions: []
+budgets:
+  timeout_seconds: 10
+  max_tokens: 0
+  max_cost_usd: 0.0
+
+data_egress: none
+provenance:
+  chunker: "word-based-overlap"
+  version: "1.0.0"

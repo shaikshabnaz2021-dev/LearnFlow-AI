@@ -1,0 +1,86 @@
+name: extract_notion
+version: "1.0.0"
+description: "Extract content from Notion pages and databases"
+owning_agent: "knowledge"
+tags: ["extraction", "notion", "page", "database", "oauth"]
+
+inputs:
+  page_id:
+    type: string
+    description: "Notion page ID to extract"
+    required: false
+  database_id:
+    type: string
+    description: "Notion database ID to extract"
+    required: false
+  access_token:
+    type: string
+    description: "Notion OAuth access token"
+    required: true
+  recursive:
+    type: boolean
+    description: "Recursively extract child pages"
+    required: false
+    default: true
+  max_depth:
+    type: integer
+    description: "Maximum recursion depth for child pages"
+    required: false
+    default: 5
+
+outputs:
+  pages:
+    type: array
+    items:
+      type: object
+      properties:
+        page_id:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        chunks:
+          type: array
+          items:
+            type: object
+            properties:
+              chunk_index:
+                type: integer
+              content:
+                type: string
+              token_count:
+                type: integer
+        description: "Extracted pages with content chunks"
+  databases:
+    type: array
+    items:
+      type: object
+      properties:
+        database_id:
+          type: string
+        title:
+          type: string
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              row_id:
+                type: string
+              properties:
+                type: object
+    description: "Extracted databases with row data"
+
+permissions:
+  - notion:read
+
+budgets:
+  timeout_seconds: 120
+  max_tokens: 0
+  max_cost_usd: 0.05
+
+data_egress: notion
+provenance:
+  extractor: "notion-api"
+  version: "1.0.0"

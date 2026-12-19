@@ -1,0 +1,71 @@
+"""Shared API client helpers for the LearnFlow AI Streamlit UI."""
+
+from __future__ import annotations
+
+import os
+from typing import Any
+
+import httpx
+import streamlit as st
+
+DEFAULT_API_PREFIX = "/api/v1"
+DEFAULT_API_ROOT = "http://127.0.0.1:8080"
+REQUEST_TIMEOUT_SECONDS = 2.5
+
+
+def api_root_url() -> str:
+    """Resolve the API root URL (scheme://host:port) for health endpoints."""
+    override = st.session_state.get("api_base_override")
+    base = override or os.environ.get("API_BASE_URL") or DEFAULT_API_ROOT
+    return base.split(DEFAULT_API_PREFIX)[0].rstrip("/")
+
+
+def api_base_url() -> str:
+    """Resolve the versioned API base URL used by business endpoints."""
+    override = st.session_state.get("api_base_override")
+    base = override or os.environ.get("API_BASE_URL")
+    if not base:
+        return f"{DEFAULT_API_ROOT}{DEFAULT_API_PREFIX}"
+    if DEFAULT_API_PREFIX in base:
+        return base.rstrip("/")
+    return base.rstrip("/") + DEFAULT_API_PREFIX
+
+
+@st.cache_resource
+def _http_client() -> httpx.Client:
+    return httpx.Client(timeout=REQUEST_TIMEOUT_SECONDS)
+
+
+def _fetch(url: str) -> dict[str, Any]:
+    try:
+        response = _http_client().get(url)
+    except httpx.HTTPError as error:
+        return {"ok": False, "status_code": None, "data": None, "error": str(error)}
+    if response.status_code != 200:
+        return {
+            "ok": False,
+            "status_code": response.status_code,
+            "data": None,
+            "error": f"HTTP {response.status_code}",
+        }
+    try:
+        data: Any = response.json()
+    except ValueError:
+        return {"ok": False, "status_code": 200, "data": None, "error": "Non-JSON response"}
+    return {"ok": True, "status_code": 200, "data": data, "error": None}
+
+
+@st.cache_data(ttl="30s")
+def get_endpoint(base_url: str, path: str) -> dict[str, Any]:
+    """GET an endpoint under ``base_url`` and return a cached result envelope."""
+    return _fetch(base_url.rstrip("/") + path)
+
+
+def unreachable_alert(error: str) -> None:
+    """Render the standard offline notice shown when the API cannot be reached."""
+    st.error(
+        "Start the API stack first, for example "
+        "`docker compose up -d postgres redis localstack api`, then refresh this page.",
+        title="API unreachable",
+    )
+    st.caption(f"Last connection error: {error}")

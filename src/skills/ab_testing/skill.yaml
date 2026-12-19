@@ -1,0 +1,153 @@
+name: ab_testing
+version: "1.0.0"
+description: "A/B testing framework for growth experiments with statistical significance"
+owning_agent: "growth"
+tags: ["ab_testing", "experimentation", "growth", "statistics", "feature_flags"]
+
+inputs:
+  action:
+    type: string
+    enum: ["create_experiment", "assign_variant", "record_event", "get_results", "stop_experiment"]
+    description: "Action to perform"
+    required: true
+  experiment_id:
+    type: string
+    format: uuid
+    description: "Experiment identifier"
+    required: false
+  user_id:
+    type: string
+    format: uuid
+    description: "User ID for variant assignment"
+    required: false
+  experiment_config:
+    type: object
+    description: "Experiment configuration"
+    required: false
+    properties:
+      name:
+        type: string
+      hypothesis:
+        type: string
+      variants:
+        type: array
+        items:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            weight:
+              type: number
+              minimum: 0
+              maximum: 1
+            config:
+              type: object
+        minItems: 2
+      primary_metric:
+        type: string
+        description: "Primary metric to optimize"
+      success_criteria:
+        type: object
+        properties:
+          minimum_detectable_effect:
+            type: number
+            default: 0.05
+          alpha:
+            type: number
+            default: 0.05
+          power:
+            type: number
+            default: 0.8
+          minimum_sample_size:
+            type: integer
+            default: 1000
+
+outputs:
+  experiment:
+    type: object
+    properties:
+      experiment_id:
+        type: string
+        format: uuid
+      name:
+        type: string
+      status:
+        type: string
+        enum: ["draft", "running", "paused", "completed", "stopped"]
+      variants:
+        type: array
+      created_at:
+        type: string
+        format: date-time
+  variant_assignment:
+    type: object
+    properties:
+      variant_id:
+        type: string
+      variant_name:
+        type: string
+      config:
+        type: object
+  experiment_results:
+    type: object
+    properties:
+      experiment_id:
+        type: string
+        format: uuid
+      status:
+        type: string
+      variants:
+        type: array
+        items:
+          type: object
+          properties:
+            variant_id:
+              type: string
+            sample_size:
+              type: integer
+            conversions:
+              type: integer
+            conversion_rate:
+              type: number
+            confidence_interval:
+              type: array
+              items:
+                type: number
+          required: ["variant_id", "sample_size", "conversions", "conversion_rate"]
+      primary_metric:
+        type: object
+        properties:
+          effect_size:
+            type: number
+          p_value:
+            type: number
+          confidence_interval:
+            type: array
+            items:
+              type: number
+          statistical_significance:
+            type: boolean
+          power_achieved:
+            type: number
+      recommendation:
+        type: string
+        enum: ["implement_variant", "keep_control", "extend_experiment", "stop_experiment"]
+      recommendation_reason:
+        type: string
+
+permissions:
+  - database:read
+  - database:write
+  - model_gateway:complete
+
+budgets:
+  timeout_seconds: 60
+  max_tokens: 0
+  max_cost_usd: 0.20
+
+data_egress: none
+provenance:
+  generator: "ABTestingFramework"
+  version: "1.0.0"

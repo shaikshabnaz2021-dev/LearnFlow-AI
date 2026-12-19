@@ -1,0 +1,45 @@
+{
+  "version": "1.0",
+  "description": "Golden mind map evaluation cases for regression testing",
+  "cases": [
+    {
+      "id": "mm-001",
+      "description": "Simple hierarchical mind map with 3 concepts",
+      "input_concepts": [
+        {"id": "c1", "name": "Machine Learning", "definition": "AI that learns from data", "relationships": {"c2": "contains", "c3": "contains"}, "mastery_score": 0.8},
+        {"id": "c2", "name": "Supervised Learning", "definition": "Learning with labeled data", "relationships": {"c1": "part_of"}, "mastery_score": 0.7},
+        {"id": "c3", "name": "Unsupervised Learning", "definition": "Learning from unlabeled data", "relationships": {"c1": "part_of"}, "mastery_score": 0.6}
+      ],
+      "source_title": "Introduction to Machine Learning",
+      "style": "hierarchical",
+      "max_depth": 3,
+      "expected": {
+        "node_count": 3,
+        "edge_count": 2,
+        "has_root": true,
+        "max_depth": 2,
+        "root_label": "Machine Learning"
+      }
+    },
+    {
+      "id": "mm-002",
+      "description": "Radial mind map with 5 concepts",
+      "input_concepts": [
+        {"id": "c1", "name": "Python", "definition": "Programming language", "relationships": {"c2": "has_lib", "c3": "has_framework", "c4": "used_for"}, "mastery_score": 0.8},
+        {"id": "c2", "name": "NumPy", "definition": "Numerical computing library", "relationships": {"c1": "library_of"}, "mastery_score": 0.7},
+        {"id": "c3", "name": "Django", "definition": "Web framework", "relationships": {"c1": "framework_for"}, "mastery_score": 0.6},
+        {"id": "c3", "name": "Data Science", "definition": "Field using Python", "relationships": {"c1": "used_in"}, "mastery_score": 0.7}
+      ],
+      "source_title": "Python Ecosystem",
+      "style": "radial",
+      "max_depth": 3,
+      "expected": {
+        "node_count": 4,
+        "edge_count": 3,
+        "has_root": true,
+        "max_depth": 2,
+        "root_label": "Python"
+      }
+    }
+  ]
+}

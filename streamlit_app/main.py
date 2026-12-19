@@ -1,0 +1,73 @@
+"""LearnFlow AI — Streamlit entrypoint."""
+
+import sys
+from pathlib import Path
+
+import streamlit as st
+
+_APP_DIR = Path(__file__).resolve().parent
+_REPO_ROOT = _APP_DIR.parent
+for _path in (str(_REPO_ROOT), str(_APP_DIR)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+from streamlit_app import api  # noqa: E402  (needs the sys.path bootstrap above)
+
+st.set_page_config(page_title="LearnFlow AI", page_icon=":material/school:")
+
+if "api_base_override" not in st.session_state:
+    st.session_state.api_base_override = ""
+
+page = st.navigation(
+    [
+        st.Page(
+            "app_pages/home.py",
+            title="Home",
+            icon=":material/home:",
+            url_path="home",
+            help=(
+                "Overview of LearnFlow AI and the state of the API services "
+                "the app depends on."
+            ),
+        ),
+        st.Page(
+            "app_pages/knowledge_bank.py",
+            title="Knowledge bank",
+            icon=":material/library_books:",
+            url_path="knowledge_bank",
+            help=(
+                "Imported learning sources with their processing status; "
+                "refresh the list on demand."
+            ),
+        ),
+        st.Page(
+            "app_pages/memory_coach.py",
+            title="Memory coach",
+            icon=":material/psychology:",
+            url_path="memory_coach",
+            help="Due review cards and spaced-repetition statistics for today.",
+        ),
+        st.Page(
+            "app_pages/study_coach.py",
+            title="Study coach",
+            icon=":material/event_note:",
+            url_path="study_coach",
+            help="Today's study plan items and scheduled focus sessions.",
+        ),
+        st.Page(
+            "app_pages/system_status.py",
+            title="System status",
+            icon=":material/monitor_heart:",
+            url_path="system_status",
+            help=(
+                "Health, readiness, and endpoint probe results for the "
+                "LearnFlow AI API, with an API base URL override."
+            ),
+        ),
+    ],
+    position="top",
+)
+
+st.title(page.title, icon=page.icon)
+
+page.run()

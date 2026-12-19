@@ -1,0 +1,128 @@
+name: deadline_scheduler
+version: "1.0.0"
+description: "Exam countdown scheduling with front-loaded sessions and buffer time"
+owning_agent: "planning"
+tags: ["scheduling", "deadline", "exam", "countdown", "front-loading"]
+
+inputs:
+  concepts:
+    type: array
+    items:
+      type: object
+      properties:
+        concept_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        mastery_score:
+          type: number
+          minimum: 0
+          maximum: 1
+        priority:
+          type: integer
+          minimum: 1
+          maximum: 5
+    description: "Concepts to schedule with current mastery levels"
+    required: true
+    minItems: 1
+  deadline:
+    type: string
+    format: date-time
+    description: "Exam/deadline date"
+    required: true
+  weekly_time_budget_minutes:
+    type: integer
+    description: "Weekly study time budget in minutes"
+    required: true
+    minimum: 60
+    maximum: 2000
+  session_duration_minutes:
+    type: integer
+    description: "Duration of each study session in minutes"
+    required: false
+    default: 60
+    minimum: 15
+    maximum: 240
+  weekly_availability:
+    type: object
+    description: "Weekly availability as day -> time ranges"
+    required: true
+    additionalProperties:
+      type: array
+      items:
+        type: object
+        properties:
+          start:
+            type: string
+            pattern: "^([01]\\d|2[0-3]):([0-5]\\d)$"
+          end:
+            type: string
+            pattern: "^([01]\\d|2[0-3]):([0-5]\\d)$"
+    minProperties: 1
+  buffer_days:
+    type: integer
+    description: "Buffer days before deadline (no new sessions)"
+    required: false
+    default: 2
+    minimum: 0
+    maximum: 14
+
+outputs:
+  plan_items:
+    type: array
+    items:
+      type: object
+      properties:
+        item_id:
+          type: string
+          format: uuid
+        concept_id:
+          type: string
+          format: uuid
+        item_type:
+          type: string
+          enum: ["study", "review", "focus", "break"]
+        title:
+          type: string
+        scheduled_start:
+          type: string
+          format: date-time
+        scheduled_end:
+          type: string
+          format: date-time
+        priority:
+          type: integer
+          minimum: 1
+          maximum: 5
+    description: "Scheduled plan items"
+  total_sessions:
+    type: integer
+    description: "Total scheduled sessions"
+  total_minutes:
+    type: integer
+    description: "Total scheduled minutes"
+  conflicts:
+    type: array
+    items:
+      type: string
+    description: "Scheduling conflicts detected"
+  warnings:
+    type: array
+    items:
+      type: string
+    description: "Scheduling warnings"
+
+permissions:
+  - calendar:read
+  - calendar:write
+
+budgets:
+  timeout_seconds: 60
+  max_tokens: 0
+  max_cost_usd: 0.0
+
+data_egress: none
+provenance:
+  generator: "StudyCoachScheduler"
+  version: "1.0.0"

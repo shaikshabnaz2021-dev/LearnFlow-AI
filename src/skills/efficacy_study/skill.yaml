@@ -1,0 +1,234 @@
+name: efficacy_study
+version: "1.0.0"
+description: "Efficacy study framework for measuring learning outcomes with randomized controlled trial design"
+owning_agent: "research"
+tags: ["efficacy", "research", "study", "rct", "learning", "assessment", "evidence"]
+
+inputs:
+  action:
+    type: string
+    enum: ["create_study", "enroll_participant", "record_assessment", "get_results", "generate_report"]
+    description: "Action to perform"
+    required: true
+  study_id:
+    type: string
+    format: uuid
+    description: "Study identifier"
+    required: false
+  user_id:
+    type: string
+    format: uuid
+    description: "Participant user ID"
+    required: false
+  study_design:
+    type: object
+    description: "Study design configuration"
+    required: false
+    properties:
+      design_type:
+        type: string
+        enum: ["rct", "quasi_experimental", "pre_post", "longitudinal"]
+        description: "Study design type"
+      primary_outcome:
+        type: string
+        description: "Primary outcome measure"
+      secondary_outcomes:
+        type: array
+        items:
+          type: string
+        description: "Secondary outcome measures"
+      sample_size_per_group:
+        type: integer
+        description: "Target sample size per group"
+      randomization_ratio:
+        type: number
+        description: "Randomization ratio (treatment:control)"
+        default: 1.0
+      duration_weeks:
+        type: integer
+        description: "Study duration in weeks"
+      inclusion_criteria:
+        type: array
+        items:
+          type: string
+        description: "Inclusion criteria"
+      exclusion_criteria:
+        type: array
+        items:
+          type: string
+        description: "Exclusion criteria"
+      primary_endpoint:
+        type: string
+        description: "Primary endpoint definition"
+      statistical_analysis_plan:
+        type: object
+        description: "Statistical analysis plan"
+        properties:
+          alpha:
+            type: number
+            default: 0.05
+          power:
+            type: number
+            default: 0.8
+          effect_size:
+            type: number
+            default: 0.5
+          test_type:
+            type: string
+            enum: ["t_test", "anova", "mixed_model", "survival"]
+            default: "t_test"
+          adjustment_method:
+            type: string
+            enum: ["none", "bonferroni", "holm", "fdr"]
+            default: "holm"
+
+outputs:
+  study:
+    type: object
+    description: "Created study object"
+    properties:
+      study_id:
+        type: string
+        format: uuid
+      status:
+        type: string
+        enum: ["draft", "recruiting", "active", "completed", "analyzed", "published"]
+      design_summary:
+        type: object
+      enrollment_target:
+        type: integer
+      current_enrollment:
+        type: integer
+      randomization_scheme:
+        type: string
+      timeline:
+        type: object
+
+  participant:
+    type: object
+    description: "Enrolled participant"
+    properties:
+      participant_id:
+        type: string
+        format: uuid
+      study_id:
+        type: string
+        format: uuid
+      group_assignment:
+        type: string
+        enum: ["treatment", "control", "waitlist"]
+      enrollment_date:
+        type: string
+        format: date-time
+      baseline_assessment:
+        type: object
+      current_status:
+        type: string
+        enum: ["enrolled", "active", "completed", "withdrawn", "lost_to_followup"]
+
+  assessment_result:
+    type: object
+    description: "Assessment result for a participant"
+    properties:
+      assessment_id:
+        type: string
+        format: uuid
+      participant_id:
+        type: string
+        format: uuid
+      assessment_type:
+        type: string
+        enum: ["pre_test", "post_test", "followup", "retention"]
+      scores:
+        type: object
+      completed_at:
+        type: string
+        format: date-time
+
+  results:
+    type: object
+    description: "Study results and analysis"
+    properties:
+      study_id:
+        type: string
+        format: uuid
+      primary_outcome:
+        type: object
+        properties:
+          effect_size:
+            type: number
+          confidence_interval:
+            type: array
+            items:
+              type: number
+          p_value:
+            type: number
+          statistical_significance:
+            type: boolean
+          power_achieved:
+            type: number
+      secondary_outcomes:
+        type: array
+        items:
+          type: object
+      subgroup_analyses:
+        type: array
+        items:
+          type: object
+      safety_events:
+        type: array
+      conclusions:
+        type: string
+      recommendations:
+        type: array
+        items:
+          type: string
+      limitations:
+        type: array
+        items:
+          type: string
+
+  report:
+    type: object
+    description: "Formatted study report"
+    properties:
+      study_id:
+        type: string
+        format: uuid
+      title:
+        type: string
+      abstract:
+        type: string
+      background:
+        type: string
+      methods:
+        type: string
+      results:
+        type: string
+      discussion:
+        type: string
+      conclusions:
+        type: string
+      references:
+        type: array
+        items:
+          type: string
+      tables:
+        type: array
+      figures:
+        type: array
+
+permissions:
+  - database:read
+  - database:write
+  - model_gateway:complete
+
+budgets:
+  timeout_seconds: 60
+  max_tokens: 0
+  max_cost_usd: 0.50
+
+data_egress: none
+provenance:
+  generator: "EfficacyStudyFramework"
+  version: "1.0.0"
