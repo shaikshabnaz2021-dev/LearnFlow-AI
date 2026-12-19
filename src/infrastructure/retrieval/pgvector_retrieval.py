@@ -229,7 +229,7 @@ class PgvectorRetrievalPort(RetrievalPort):
         ",".join([f"'{cid}'" for cid in chunk_ids])
 
         result = await self.session.execute(
-            text(f"""  # nosec B608 - f-string only interpolates ":cid_N" placeholder names; all values bound below
+            text(f"""  # nosec B608 - f-string only interpolates ":cid_N" placeholder names; all values are bound parameters
                 SELECT
                     sc.id,
                     sc.content,
