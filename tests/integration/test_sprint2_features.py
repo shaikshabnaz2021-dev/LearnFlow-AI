@@ -1,20 +1,19 @@
 # LearnFlow AI - Phase 2 Sprint 2 Integration Tests
 # Tests for Google Calendar sync, Cross-source synthesis, Deadline mode, Free-recall, Exercise difficulty
 import json
-
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
-from src.skills.export_ics.extractor import ICSExporter
-from src.skills.generate_free_recall.extractor import FreeRecallGenerator
-from src.skills.synthesize_sources.extractor import Synthesizer
 
 from src.skills.deadline_scheduler.extractor import DeadlineScheduler
 from src.skills.evaluate_exercise.extractor import ExerciseEvaluator
+from src.skills.export_ics.extractor import ICSExporter
 from src.skills.generate_exercise.extractor import ExerciseGenerator
+from src.skills.generate_free_recall.extractor import FreeRecallGenerator
 from src.skills.sync_calendar.extractor import CalendarSyncer
+from src.skills.synthesize_sources.extractor import Synthesizer
 
 
 # ============================================================
