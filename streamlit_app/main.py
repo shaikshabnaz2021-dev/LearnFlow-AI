@@ -11,6 +11,7 @@ for _path in (str(_REPO_ROOT), str(_APP_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+from streamlit_app.components.sidebar import render_sidebar  # noqa: E402
 from streamlit_app.theme.styles import get_global_css  # noqa: E402
 
 st.set_page_config(
@@ -78,8 +79,12 @@ page = st.navigation(
             ),
         ),
     ],
-    position="top",
+    position="sidebar",
 )
+
+# Sidebar brand header, FSRS due-card badge, and Any Topic Any Day CTA block.
+# Navigation links are auto-rendered by st.navigation(position="sidebar") above.
+render_sidebar()
 
 # Dashboard renders its own header via render_header(); other pages keep their title.
 if page.url_path != "dashboard":
