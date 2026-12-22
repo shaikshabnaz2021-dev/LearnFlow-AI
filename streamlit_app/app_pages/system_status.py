@@ -19,9 +19,7 @@ st.caption(
 
 base_value = st.text_input(
     "API base URL",
-    value=st.session_state.api_base_override
-    or os.environ.get("API_BASE_URL")
-    or DEFAULT_API_ROOT,
+    value=st.session_state.api_base_override or os.environ.get("API_BASE_URL") or DEFAULT_API_ROOT,
     key="api_base_input",
 )
 st.session_state.api_base_override = base_value

@@ -14,8 +14,10 @@ if not due["ok"]:
 
 due_payload = due["data"] or {}
 due_items = due_payload.get("items") if isinstance(due_payload, dict) else due_payload
-due_count = len(due_items) if isinstance(due_items, list) else int(
-    due_payload.get("total", 0) if isinstance(due_payload, dict) else 0
+due_count = (
+    len(due_items)
+    if isinstance(due_items, list)
+    else int(due_payload.get("total", 0) if isinstance(due_payload, dict) else 0)
 )
 
 st.metric("Cards due now", due_count, border=True)

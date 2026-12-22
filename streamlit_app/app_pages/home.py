@@ -51,14 +51,10 @@ with st.container(border=True, height="stretch"):
 
 with st.container(border=True, height="stretch"):
     st.subheader("Memory coach", icon=":material/psychology:")
-    st.caption(
-        "FSRS-scheduled flashcard reviews with due counts and retention "
-        "statistics."
-    )
+    st.caption("FSRS-scheduled flashcard reviews with due counts and retention statistics.")
 
 with st.container(border=True, height="stretch"):
     st.subheader("Study coach", icon=":material/event_note:")
     st.caption(
-        "Weekly study plans generated from your concepts, availability, and "
-        "upcoming reviews."
+        "Weekly study plans generated from your concepts, availability, and upcoming reviews."
     )

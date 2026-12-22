@@ -3,7 +3,7 @@
 
 import time
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -12,9 +12,14 @@ from starlette.responses import JSONResponse
 from src.shared import get_logger
 
 try:
-    import redis.asyncio as redis
+    import redis.asyncio as redis_async
 except ImportError:  # optional: local fallback cache is used when Redis is absent
-    redis = None  # type: ignore[assignment]
+    redis_async = None  # type: ignore[assignment]
+
+if TYPE_CHECKING:
+    from redis.asyncio import Redis as RedisAsync
+else:
+    RedisAsync = redis_async.Redis if redis_async else None  # type: ignore[assignment]
 
 logger = get_logger("rate_limit")
 
@@ -79,7 +84,7 @@ class RateLimitResult:
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """Rate limiting middleware with per-tier, per-endpoint limits."""
 
-    def __init__(self, app: Any, redis_client: Any = None):
+    def __init__(self, app: Any, redis_client: RedisAsync | None = None):
         super().__init__(app)
         self.redis = redis_client
         self.config = RateLimitConfig()
@@ -260,7 +265,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 class ApplicationRateLimiter:
     """Application-level rate limiter for AI generation quotas."""
 
-    def __init__(self, redis_client: redis.Redis):
+    def __init__(self, redis_client: Any | None):
         self.redis = redis_client
 
     async def check_ai_generation_limit(
