@@ -3,8 +3,11 @@
 Renders the hero card showing the current learning topic, description,
 learning objective, and action buttons.
 
-There is no "active topic" endpoint yet.  GET /sources?limit=5 (sorted by
-created_at desc) is used as a proxy.  The limitation is clearly labelled.
+There is no "active topic" endpoint yet.  GET /sources?limit=5 (the default
+server sort is -created_at, i.e. newest-first) is used as a proxy.  Items
+are also sorted client-side by created_at desc so the most-recently-imported
+source is reliably shown even if the server's default sort changes.  The
+limitation is clearly labelled.
 """
 
 from __future__ import annotations
@@ -18,8 +21,12 @@ from streamlit_app.components.api_state import render_empty, render_error, rende
 def render_today_learning() -> None:
     """Render the Today's Learning hero card."""
     with st.skeleton(height=200):
-        # Use most-recently-imported source as a proxy for the active topic.
-        result = get_endpoint(api_base_url(), "/sources?limit=5&sort=created_at:desc")
+        # The /sources route default sort is -created_at (newest first).
+        # We do NOT pass a custom sort parameter because the route's FastAPI
+        # Query parameter uses a dash-prefix convention ("-created_at"), not
+        # "field:direction" colon syntax.  Rely on the server default and
+        # sort client-side as a belt-and-suspenders guarantee.
+        result = get_endpoint(api_base_url(), "/sources?limit=5")
 
     # Header
     st.markdown(
@@ -47,7 +54,11 @@ def render_today_learning() -> None:
         )
         return
 
-    source = items[0] if isinstance(items[0], dict) else {}
+    # Sort client-side by created_at descending so the most-recently-imported
+    # source is always shown, regardless of the server's default ordering.
+    items_dicts = [i for i in items if isinstance(i, dict)]
+    items_dicts.sort(key=lambda x: x.get("created_at") or "", reverse=True)
+    source = items_dicts[0] if items_dicts else {}
     title = source.get("title") or "Untitled Source"
     description = source.get("description") or source.get("title") or ""
     if len(description) > 200:
@@ -55,8 +66,7 @@ def render_today_learning() -> None:
 
     # Visible inline notice: the proxy must be apparent without opening any expander.
     st.caption(
-        "⚠️ Showing most recent import — topic selection coming soon "
-        "(no active-topic endpoint yet)."
+        "⚠️ Showing most recent import — topic selection coming soon (no active-topic endpoint yet)."
     )
     with st.expander("About this component"):
         render_placeholder(

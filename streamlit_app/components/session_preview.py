@@ -1,21 +1,40 @@
 """Session Preview component.
 
-Renders the first upcoming plan item from /plans/today as a session preview.
+Renders the first upcoming plan item as a session preview.
 GET /plans/sessions is 501 — focus-session detail is a labelled placeholder.
+
+The caller (dashboard.py) fetches /plans/today once and passes the result
+to both render_learning_plan() and render_session_preview(), eliminating the
+duplicate HTTP request that existed when each component fetched independently.
 """
 
 from __future__ import annotations
 
+from typing import Any
+
 import streamlit as st
 
-from streamlit_app.api import api_base_url, get_endpoint
 from streamlit_app.components.api_state import render_empty, render_error, render_placeholder
 
 
-def render_session_preview() -> None:
-    """Render the upcoming Session Preview card."""
-    with st.skeleton(height=80):
-        result = get_endpoint(api_base_url(), "/plans/today")
+def render_session_preview(plans_today_result: dict[str, Any] | None = None) -> None:
+    """Render the upcoming Session Preview card.
+
+    Parameters
+    ----------
+    plans_today_result:
+        Pre-fetched result envelope from ``get_endpoint(api_base_url(), "/plans/today")``.
+        When *None* the component fetches the endpoint itself (standalone use).
+
+    """
+    if plans_today_result is None:
+        # Standalone mode: fetch independently (kept for direct use outside dashboard).
+        from streamlit_app.api import api_base_url, get_endpoint
+
+        with st.skeleton(height=80):
+            result = get_endpoint(api_base_url(), "/plans/today")
+    else:
+        result = plans_today_result
 
     st.markdown(
         """

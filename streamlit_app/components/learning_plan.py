@@ -3,9 +3,14 @@
 Renders today's plan items as an ordered list.
 Calls GET /plans/today — partial (returns FSRS due cards, not an AI plan).
 GET /plans (list plans) is 501 — the multi-day timeline is a labelled placeholder.
+
+The dashboard page fetches /plans/today once and passes the result via
+``plans_today_result`` to avoid a duplicate HTTP round-trip.
 """
 
 from __future__ import annotations
+
+from typing import Any
 
 import streamlit as st
 
@@ -26,10 +31,21 @@ _PRIORITY_ICONS: dict[str, str] = {
 }
 
 
-def render_learning_plan() -> None:
-    """Render the Personalized Learning Plan card."""
-    with st.skeleton(height=180):
-        result = get_endpoint(api_base_url(), "/plans/today")
+def render_learning_plan(plans_today_result: dict[str, Any] | None = None) -> None:
+    """Render the Personalized Learning Plan card.
+
+    Parameters
+    ----------
+    plans_today_result:
+        Pre-fetched result envelope from ``get_endpoint(api_base_url(), "/plans/today")``.
+        When *None* the component fetches the endpoint itself (standalone use).
+
+    """
+    if plans_today_result is None:
+        with st.skeleton(height=180):
+            result = get_endpoint(api_base_url(), "/plans/today")
+    else:
+        result = plans_today_result
 
     st.markdown(
         """

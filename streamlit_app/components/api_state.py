@@ -14,16 +14,44 @@ import streamlit as st
 
 from streamlit_app.api import unreachable_alert
 
+# Error messages that indicate a network-layer failure rather than an
+# HTTP status-code response from the API itself.
+_NETWORK_ERROR_SIGNALS = (
+    "ConnectError",
+    "ConnectTimeout",
+    "ReadTimeout",
+    "RemoteProtocolError",
+    "httpx",
+    "Connection refused",
+    "Name or service not known",
+)
+
+
+def _is_network_error(error: str) -> bool:
+    """Return True when *error* looks like a network/transport failure."""
+    return any(sig in error for sig in _NETWORK_ERROR_SIGNALS) or not error.startswith("HTTP ")
+
 
 def render_error(error: str, label: str = "") -> None:
-    """Render the standard offline / error message.
+    """Render an appropriate error message based on the error type.
 
-    Shows the full unreachable_alert if the message looks like a network
-    error; otherwise shows a compact inline error.
+    - Network/transport errors (connection refused, timeout, etc.) show the
+      generic ``unreachable_alert`` with start-the-stack instructions.
+    - HTTP status-code errors (4xx/5xx responses the API actually returned)
+      show a compact inline error so the message is accurate — e.g., a 403
+      response from ``/auth/me`` is "HTTP 403", not "API unreachable".
     """
     if label:
         st.caption(f"⚠️ {label}")
-    unreachable_alert(error)
+
+    if _is_network_error(error):
+        unreachable_alert(error)
+    else:
+        # The API responded but with a non-success status code.
+        st.error(
+            f"The API returned an error: **{error}**. Check the system status page for details.",
+            icon="⚠️",
+        )
 
 
 def render_empty(message: str) -> None:

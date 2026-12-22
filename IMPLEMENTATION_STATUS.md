@@ -344,6 +344,38 @@ Memory Vault and Smart Revision are intentionally **independent** of Today's Lea
 
 `docs/ui-reference/stitch-dashboard/` did not exist at the baseline commit `758770006ac5ea191c4530680285c83f7b0853f0`. All three reference files (`learnflow_ai_design_system.md`, `learnflow_ai_main_dashboard/code.html`, `images/image_1.png`) were added to the repository in commit `8a781d2` as part of this task. Git cannot verify they are unmodified from their external source — they were not version-controlled before this branch. These files are design references only and are not served or executed by the application.
 
+### CI `continue-on-error: true` — Documented Decision
+
+Two CI jobs carry `continue-on-error: true` in `.github/workflows/ci.yml`:
+
+| Job | Reason |
+|-----|--------|
+| `contract-tests` | Contract tests depend on a consumer-contract registry (Pact broker) that is not provisioned in this environment. Failing here without `continue-on-error` would permanently block builds until the registry is set up. This is a deliberate temporary bypass pending Phase 1 contract-testing infrastructure setup. |
+| `security-scan` | Trivy scan uploads a SARIF report to GitHub Advanced Security. In forks or PRs from contributors without the `security-events: write` permission the upload step fails with a 403. `continue-on-error: true` prevents this GitHub Actions permission issue from breaking the pipeline. The scan still runs; only the SARIF upload is affected. |
+
+**Re-enablement condition for `contract-tests`:** Remove `continue-on-error: true` from the `contract-tests` job when the Pact broker URL is configured in GitHub Secrets and at least one contract test file exists under `tests/contract/`.
+
+**Re-enablement condition for `security-scan`:** Remove `continue-on-error: true` from the `security-scan` job once the repository's GitHub Advanced Security plan is confirmed and `security-events: write` permission is granted on the workflow.
+
+### Skipped Test Classes in `test_sprint2_features.py`
+
+`tests/integration/test_sprint2_features.py` contains 10 test classes, all individually decorated with `@pytest.mark.skip`. They are skipped because the backend skills and endpoints they test are not yet implemented (Phase 2 Sprint 2).
+
+| Class | Skill / Feature | Re-enable condition |
+|-------|-----------------|---------------------|
+| `TestCalendarSync` | `sync_calendar` skill | Implement `CalendarSyncer` skill |
+| `TestICSExport` | `export_ics` skill | Implement `ICSExporter` skill |
+| `TestSynthesisSources` | `synthesize_sources` skill | Implement `Synthesizer` skill |
+| `TestDeadlineScheduler` | `deadline_scheduler` skill | Implement `DeadlineScheduler` skill |
+| `TestFreeRecall` | `generate_free_recall` skill | Implement `FreeRecallGenerator` skill |
+| `TestExerciseDifficulty` | `generate_exercise` difficulty | Implement `ExerciseGenerator` difficulty progression |
+| `TestExerciseEvaluation` | `evaluate_exercise` skill | Implement `ExerciseEvaluator` skill |
+| `TestE2EJourneys` | End-to-end journeys | Implement Playwright E2E test runner |
+| `TestCrossTenantIsolation` | Cross-tenant data isolation | **MERGE BLOCKING** — Re-enable before merging any multi-tenant feature to `main`. Remove the `@pytest.mark.skip` on this class and implement the cross-tenant assertions as the first Phase 2 Sprint 2 task. |
+| `TestLoadPerformance` | Load and performance | Set up k6 / Locust infrastructure |
+
+`TestCrossTenantIsolation` is marked **MERGE BLOCKING** in the original test file. Its skip must be removed and the tests must pass before any multi-tenant feature is merged to `main`.
+
 ### Remaining Work
 
 1. Backend: `POST /sessions/start-topic` — active topic selection per user per day
@@ -354,3 +386,6 @@ Memory Vault and Smart Revision are intentionally **independent** of Today's Lea
 6. Frontend: responsive sidebar for mobile (Streamlit sidebar is not fully customisable)
 7. Frontend: smooth transition animations (not possible without custom JS components)
 8. Frontend: global search in top header bar (Streamlit widget placement constraint)
+9. CI: Remove `continue-on-error: true` from `contract-tests` once Pact broker is configured.
+10. CI: Remove `continue-on-error: true` from `security-scan` once GitHub Advanced Security is confirmed.
+11. Tests: Re-enable `TestCrossTenantIsolation` (MERGE BLOCKING) and implement cross-tenant assertions before any multi-tenant merge to `main`.
