@@ -11,9 +11,17 @@ for _path in (str(_REPO_ROOT), str(_APP_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from streamlit_app import api  # noqa: E402  (needs the sys.path bootstrap above)
+from streamlit_app.theme.styles import get_global_css  # noqa: E402
 
-st.set_page_config(page_title="LearnFlow AI", page_icon=":material/school:")
+st.set_page_config(
+    page_title="LearnFlow AI",
+    page_icon=":material/school:",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+# Inject design system CSS once, before any page renders.
+st.markdown(get_global_css(), unsafe_allow_html=True)
 
 if "api_base_override" not in st.session_state:
     st.session_state.api_base_override = ""
@@ -21,14 +29,19 @@ if "api_base_override" not in st.session_state:
 page = st.navigation(
     [
         st.Page(
+            "app_pages/dashboard.py",
+            title="Dashboard",
+            icon=":material/dashboard:",
+            url_path="dashboard",
+            default=True,
+            help="Main learning dashboard: today's topic, progress, and revision queue.",
+        ),
+        st.Page(
             "app_pages/home.py",
             title="Home",
             icon=":material/home:",
             url_path="home",
-            help=(
-                "Overview of LearnFlow AI and the state of the API services "
-                "the app depends on."
-            ),
+            help=("Overview of LearnFlow AI and the state of the API services the app depends on."),
         ),
         st.Page(
             "app_pages/knowledge_bank.py",
@@ -68,6 +81,8 @@ page = st.navigation(
     position="top",
 )
 
-st.title(page.title, icon=page.icon)
+# Dashboard renders its own header via render_header(); other pages keep their title.
+if page.url_path != "dashboard":
+    st.title(page.title, icon=page.icon)
 
 page.run()

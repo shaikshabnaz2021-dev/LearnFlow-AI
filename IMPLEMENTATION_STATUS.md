@@ -222,3 +222,117 @@ git status
 | Implementation Completeness | **~55%** (Phase 1 core APIs functional) |
 
 **The Phase 1 MVP core APIs (Sources, Memory, Analytics, Plans partial) are now functional with real database operations, RLS enforcement, and FSRS scheduling. The remaining work is completing the ingestion pipeline, auth middleware, and Phase 2+ features.**
+
+---
+
+## Stitch Dashboard Implementation (wave/0.6 addition)
+
+**Implemented:** 2026-12-19 · Branch: `wave/0.6-database-api-architecture`
+
+### Components Implemented
+
+All 10 dashboard components are implemented:
+
+| # | Component | File | Status |
+|---|-----------|------|--------|
+| 1 | Application Shell | `main.py` updated, `.streamlit/config.toml` created | ✅ Done |
+| 2 | Sidebar Navigation | `components/sidebar.py` | ✅ Done |
+| 3 | Header and User Profile | `components/header.py` | ✅ Done |
+| 4 | Today's Learning | `components/today_learning.py` | ✅ Done (proxy) |
+| 5 | Personalized Learning Plan | `components/learning_plan.py` | ✅ Done (partial API) |
+| 6 | Learning Progress | `components/learning_progress.py` | ✅ Done (partial API) |
+| 7 | Recommended Learning Methods | `components/recommended_methods.py` | ✅ Done (static) |
+| 8 | Memory Vault | `components/memory_vault.py` | ✅ Done |
+| 9 | Smart Revision | `components/smart_revision.py` | ✅ Done |
+| 10 | Session Preview | `components/session_preview.py` | ✅ Done (partial API) |
+
+### Files Created
+
+| File | Purpose |
+|------|---------|
+| `.streamlit/config.toml` | Streamlit theme: navy primary, light background, text colours |
+| `streamlit_app/theme/__init__.py` | Package marker |
+| `streamlit_app/theme/tokens.py` | All colour, spacing, and radius design tokens (single source of truth) |
+| `streamlit_app/theme/styles.py` | `get_global_css()` — full CSS string with Google Fonts, variables, utility classes |
+| `streamlit_app/components/__init__.py` | Package marker |
+| `streamlit_app/components/api_state.py` | Shared `render_loading/error/empty/placeholder` helpers |
+| `streamlit_app/components/sidebar.py` | Sidebar nav + Any Topic Any Day CTA block |
+| `streamlit_app/components/header.py` | Welcome greeting + user avatar/name from `/auth/me` |
+| `streamlit_app/components/today_learning.py` | Hero topic card using `/sources` as proxy |
+| `streamlit_app/components/learning_progress.py` | 4-metric progress card from `/analytics/dashboard` |
+| `streamlit_app/components/smart_revision.py` | FSRS due count card from `/memory/cards/due` |
+| `streamlit_app/components/memory_vault.py` | Weak-concept bars from `/memory/mastery/weak` |
+| `streamlit_app/components/learning_plan.py` | Plan items list from `/plans/today` |
+| `streamlit_app/components/recommended_methods.py` | Static method tiles (no backend endpoint) |
+| `streamlit_app/components/session_preview.py` | Session preview from `/plans/today` first item |
+| `streamlit_app/app_pages/dashboard.py` | Composing page: 2-column layout of all 10 components |
+
+### Files Modified
+
+| File | Change |
+|------|--------|
+| `streamlit_app/main.py` | Added Dashboard as default landing page; CSS injection; `layout="wide"` |
+| `streamlit_app/api.py` | Added `post_endpoint()`, `api_auth_headers()` |
+
+### APIs Integrated
+
+#### Functional (returns real data from database)
+| Endpoint | Component | Notes |
+|----------|-----------|-------|
+| `GET /memory/cards/due` | Smart Revision, Sidebar badge | Real FSRS due count |
+| `GET /memory/mastery/weak` | Memory Vault | Real weak concepts with mastery scores |
+
+#### Partial (returns real data with known gaps)
+| Endpoint | Component | Known Gap |
+|----------|-----------|-----------|
+| `GET /auth/me` | Header, User Profile | Returns hardcoded mock user; no real DB lookup |
+| `GET /plans/today` | Learning Plan, Session Preview | Returns FSRS cards, not AI-generated plan |
+| `GET /analytics/dashboard` | Learning Progress | `streak=0` and `weak_concepts_count=0` always |
+| `GET /memory/reviews/stats` | Smart Revision | `reviews_today` and `streak` always 0 |
+| `GET /sources` | Today's Learning | Used as proxy for active topic |
+
+#### Not Implemented (501 or missing) — shown as labelled DEV PLACEHOLDERs
+| Endpoint | Component | Reason |
+|----------|-----------|--------|
+| `GET /plans` | Learning Plan timeline | Returns HTTP 501 |
+| `GET /plans/sessions` | Session Preview detail | Returns HTTP 501 |
+| `POST /plans/sessions` | Session start button | Returns HTTP 501 |
+| `POST /sessions/start-topic` | Switch Topic / Any Topic Any Day | Missing — no active-topic concept in backend |
+| `GET /recommendations` | Recommended Methods | Missing — no recommendation engine |
+
+### Missing Backend Dependencies
+
+| Capability | What's Needed | Impact |
+|------------|---------------|--------|
+| Active topic selection | `POST /sessions/start-topic` or similar endpoint | Today's Learning shows most-recent source as proxy |
+| Topic switching | Store user's current topic selection per day | Switch Topic button non-functional |
+| Learning objectives | Structured objective field on Source model | Static placeholder shown |
+| Recommended methods | `/recommendations` endpoint with topic context | Static tiles only |
+| Multi-day plan timeline | `GET /plans` (currently 501) | Timeline not shown |
+| Focus session creation | `POST /plans/sessions` (currently 501) | Start Session button disabled |
+| Learning streak | Backend calculation in analytics service | Shows "—" with help text |
+| Real user profile | `GET /auth/me` DB lookup (currently hardcoded mock) | Shows mock name |
+
+### Tests Executed
+
+| Check | Command | Result |
+|-------|---------|--------|
+| Ruff lint | `ruff check streamlit_app/` | ✅ All checks passed (0 errors) |
+| Ruff format | `ruff format --check streamlit_app/` | ✅ 24 files formatted |
+| Python syntax | `python -c "import ast; ast.parse(...)"` on all 15 new files | ✅ All pass |
+| mypy | `mypy streamlit_app/ --ignore-missing-imports` | ⚠️ Not run — mypy not installed in active Python environment (pyenv 3.12.10 not present on disk) |
+
+### Core Product Principle — Any Topic, Any Day
+
+Memory Vault and Smart Revision are intentionally **independent** of Today's Learning topic. Both show data across all topics the learner has ever studied. Code comments in `memory_vault.py` document this principle.
+
+### Remaining Work
+
+1. Backend: `POST /sessions/start-topic` — active topic selection per user per day
+2. Backend: `GET /plans` — multi-day plan list (currently 501)
+3. Backend: `POST /plans/sessions` — focus session creation (currently 501)
+4. Backend: streak calculation in analytics service
+5. Backend: real user profile from database in `/auth/me`
+6. Frontend: responsive sidebar for mobile (Streamlit sidebar is not fully customisable)
+7. Frontend: smooth transition animations (not possible without custom JS components)
+8. Frontend: global search in top header bar (Streamlit widget placement constraint)

@@ -61,6 +61,44 @@ def get_endpoint(base_url: str, path: str) -> dict[str, Any]:
     return _fetch(base_url.rstrip("/") + path)
 
 
+def api_auth_headers() -> dict[str, str]:
+    """Return Authorization header dict if an access token is in session state."""
+    token: str = st.session_state.get("access_token") or ""
+    if token:
+        return {"Authorization": f"Bearer {token}"}
+    return {}
+
+
+def post_endpoint(base_url: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """POST ``payload`` as JSON to ``base_url + path``.
+
+    Not cached — mutations must not be served from cache.  Returns the same
+    ``{"ok", "status_code", "data", "error"}`` envelope as ``get_endpoint``.
+    """
+    url = base_url.rstrip("/") + path
+    try:
+        response = _http_client().post(url, json=payload, headers=api_auth_headers())
+    except httpx.HTTPError as error:
+        return {"ok": False, "status_code": None, "data": None, "error": str(error)}
+    if response.status_code not in (200, 201):
+        return {
+            "ok": False,
+            "status_code": response.status_code,
+            "data": None,
+            "error": f"HTTP {response.status_code}",
+        }
+    try:
+        data: Any = response.json()
+    except ValueError:
+        return {
+            "ok": False,
+            "status_code": response.status_code,
+            "data": None,
+            "error": "Non-JSON response",
+        }
+    return {"ok": True, "status_code": response.status_code, "data": data, "error": None}
+
+
 def unreachable_alert(error: str) -> None:
     """Render the standard offline notice shown when the API cannot be reached."""
     st.error(
