@@ -1,7 +1,11 @@
 """Shared state renderers used by every dashboard card component.
 
 Each function renders a consistent UI state so callers don't duplicate
-loading / error / empty / placeholder patterns.
+error / empty / placeholder patterns.
+
+Loading state: each component wraps its own API call with
+``with st.skeleton(height=N):`` directly, which is Streamlit's canonical
+pattern for showing a skeleton while a block executes.
 """
 
 from __future__ import annotations
@@ -9,12 +13,6 @@ from __future__ import annotations
 import streamlit as st
 
 from streamlit_app.api import unreachable_alert
-
-
-def render_loading(height: int = 80) -> None:
-    """Render a skeleton placeholder while an API call is in-flight."""
-    with st.skeleton(height=height):
-        st.empty()
 
 
 def render_error(error: str, label: str = "") -> None:

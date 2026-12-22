@@ -53,7 +53,11 @@ def render_today_learning() -> None:
     if len(description) > 200:
         description = description[:197] + "…"
 
-    # Proxy notice inside a collapsed expander — doesn't clutter the happy path
+    # Visible inline notice: the proxy must be apparent without opening any expander.
+    st.caption(
+        "⚠️ Showing most recent import — topic selection coming soon "
+        "(no active-topic endpoint yet)."
+    )
     with st.expander("About this component"):
         render_placeholder(
             "Active topic selection",
