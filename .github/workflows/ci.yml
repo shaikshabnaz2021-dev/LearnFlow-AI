@@ -113,10 +113,10 @@ jobs:
         ports: [5432:5432]
         options: >-
           --health-cmd="pg_isready -U test -d learnflow_test"
-          --health-interval=10s
+          --health-interval=5s
           --health-timeout=5s
-          --health-retries=10
-          --health-start-period=10s
+          --health-retries=20
+          --health-start-period=15s
     env:
       DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/learnflow_test
       ENVIRONMENT: testing
@@ -136,18 +136,14 @@ jobs:
 
       - name: Wait for PostgreSQL to be ready
         run: |
-          for i in {1..30}; do
+          for i in {1..60}; do
             if pg_isready -h localhost -p 5432 -U test -d learnflow_test; then
-              echo "PostgreSQL is ready"
+              echo "PostgreSQL is ready with learnflow_test database"
               break
             fi
-            echo "Waiting for PostgreSQL... ($i/30)"
+            echo "Waiting for PostgreSQL... ($i/60)"
             sleep 2
           done
-
-      - name: Install dependencies
-        run: |
-          pip install -e .[dev,test]
 
       - name: Run Alembic migrations
         run: alembic upgrade head
@@ -174,18 +170,18 @@ jobs:
         ports: [5432:5432]
         options: >-
           --health-cmd="pg_isready -U test -d learnflow_test"
-          --health-interval=10s
+          --health-interval=5s
           --health-timeout=5s
-          --health-retries=10
-          --health-start-period=10s
+          --health-retries=20
+          --health-start-period=15s
       redis:
         image: redis:7-alpine
         ports: [6379:6379]
         options: >-
           --health-cmd="redis-cli ping"
-          --health-interval=10s
+          --health-interval=5s
           --health-timeout=5s
-          --health-retries=5
+          --health-retries=10
     env:
       DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/learnflow_test
       REDIS_URL: redis://localhost:6379/0
@@ -201,20 +197,20 @@ jobs:
           python-version: '3.12'
           cache: 'pip'
 
-      - name: Wait for PostgreSQL to be ready
-        run: |
-          for i in {1..30}; do
-            if pg_isready -h localhost -p 5432 -U test -d learnflow_test; then
-              echo "PostgreSQL is ready"
-              break
-            fi
-            echo "Waiting for PostgreSQL... ($i/30)"
-            sleep 2
-          done
-
       - name: Install dependencies
         run: |
           pip install -e .[dev,test]
+
+      - name: Wait for PostgreSQL to be ready
+        run: |
+          for i in {1..60}; do
+            if pg_isready -h localhost -p 5432 -U test -d learnflow_test; then
+              echo "PostgreSQL is ready with learnflow_test database"
+              break
+            fi
+            echo "Waiting for PostgreSQL... ($i/60)"
+            sleep 2
+          done
 
       - name: Run Alembic migrations
         run: alembic upgrade head
@@ -241,10 +237,10 @@ jobs:
         ports: [5432:5432]
         options: >-
           --health-cmd="pg_isready -U test -d learnflow_test"
-          --health-interval=10s
+          --health-interval=5s
           --health-timeout=5s
-          --health-retries=10
-          --health-start-period=10s
+          --health-retries=20
+          --health-start-period=15s
     env:
       DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/learnflow_test
       ENVIRONMENT: testing
@@ -260,12 +256,12 @@ jobs:
 
       - name: Wait for PostgreSQL to be ready
         run: |
-          for i in {1..30}; do
+          for i in {1..60}; do
             if pg_isready -h localhost -p 5432 -U test -d learnflow_test; then
-              echo "PostgreSQL is ready"
+              echo "PostgreSQL is ready with learnflow_test database"
               break
             fi
-            echo "Waiting for PostgreSQL... ($i/30)"
+            echo "Waiting for PostgreSQL... ($i/60)"
             sleep 2
           done
 
@@ -288,7 +284,9 @@ jobs:
     name: Contract Tests
     runs-on: ubuntu-latest
     needs: lint-and-typecheck
-    continue-on-error: true
+    # continue-on-error removed: contract tests must gate the build.
+    # If the Pact broker is not yet configured, add tests/contract/ stubs
+    # that skip gracefully rather than silencing the job gate here.
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -325,10 +323,10 @@ jobs:
         ports: [5432:5432]
         options: >-
           --health-cmd="pg_isready -U test -d learnflow_test"
-          --health-interval=10s
+          --health-interval=5s
           --health-timeout=5s
-          --health-retries=10
-          --health-start-period=10s
+          --health-retries=20
+          --health-start-period=15s
     env:
       DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/learnflow_test
       ENVIRONMENT: testing
@@ -344,12 +342,12 @@ jobs:
 
       - name: Wait for PostgreSQL to be ready
         run: |
-          for i in {1..30}; do
+          for i in {1..60}; do
             if pg_isready -h localhost -p 5432 -U test -d learnflow_test; then
-              echo "PostgreSQL is ready"
+              echo "PostgreSQL is ready with learnflow_test database"
               break
             fi
-            echo "Waiting for PostgreSQL... ($i/30)"
+            echo "Waiting for PostgreSQL... ($i/60)"
             sleep 2
           done
 

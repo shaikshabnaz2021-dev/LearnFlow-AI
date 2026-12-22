@@ -28,8 +28,17 @@ _NETWORK_ERROR_SIGNALS = (
 
 
 def _is_network_error(error: str) -> bool:
-    """Return True when *error* looks like a network/transport failure."""
-    return any(sig in error for sig in _NETWORK_ERROR_SIGNALS) or not error.startswith("HTTP ")
+    """Return True when *error* looks like a network/transport failure.
+
+    Only returns True when an explicit network-signal string is matched.
+    The fallback is False so that any string not in _NETWORK_ERROR_SIGNALS
+    (including un-normalised error messages) is treated as a compact inline
+    error rather than the misleading "API unreachable — start the stack" banner.
+    Previously this used ``or not error.startswith("HTTP ")`` which inverted
+    the logic: any string that wasn't prefixed "HTTP " was incorrectly
+    classified as a network error.
+    """
+    return any(sig in error for sig in _NETWORK_ERROR_SIGNALS)
 
 
 def render_error(error: str, label: str = "") -> None:

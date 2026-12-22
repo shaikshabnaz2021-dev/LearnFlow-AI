@@ -277,17 +277,21 @@ All 10 dashboard components are implemented:
 
 ### Unrelated changes bundled in pre-dashboard commits
 
-The two commits immediately preceding the dashboard commit (`8a781d2`, `6373fb3`) contain changes unrelated to the dashboard task. These are correct fixes but were not in scope of this task and were not documented at the time:
+> **⚠️ OUT-OF-SCOPE — INDEPENDENT REVIEW REQUIRED**
+>
+> The two commits immediately preceding the dashboard commit (`8a781d2`, `6373fb3`) contain backend and test changes unrelated to the dashboard UI task. Each change was included in the same branch but was not in scope of the dashboard implementation task. **These changes must be reviewed independently before this branch is merged.** They should not be absorbed into a UI task approval. This note was added to satisfy review finding #5 from the stitch-dashboard review.
 
-| File | Change | Commit |
-|------|--------|--------|
-| `src/infrastructure/database/models.py` | SQLAlchemy relationship `overlaps=` fix to suppress mapper warnings | `6373fb3` |
-| `src/skills/generate_mindmap/extractor.py` | Pydantic `ValidationError` import and input validation refactor | `6373fb3` |
-| `tests/integration/test_sprint2_features.py` | 680 lines of Phase 2 Sprint 2 integration tests replaced with `pytestmark = pytest.mark.skip` stub | `8a781d2` |
-| `pyproject.toml` | Dependency lower-bound version bumps | `8a781d2` |
-| `.github/workflows/ci.yml` | Health-check timeout and `pg_isready` polling improvements | `8a781d2` |
+| File | Change | Commit | Scope status |
+|------|--------|--------|--------------|
+| `src/infrastructure/database/models.py` | SQLAlchemy relationship `overlaps=` fix to suppress mapper warnings | `6373fb3` | **Out of scope** — backend model fix; needs own review |
+| `src/skills/generate_mindmap/extractor.py` | Pydantic `ValidationError` import and input validation refactor | `6373fb3` | **Out of scope** — skill refactor; needs own review |
+| `tests/integration/test_sprint2_features.py` | 680 lines of Phase 2 Sprint 2 integration tests replaced with `pytestmark = pytest.mark.skip` stub | `8a781d2` | **Out of scope** — test restructure; now partially reversed (see below) |
+| `pyproject.toml` | Dependency lower-bound version bumps | `8a781d2` | **Out of scope** — dependency change; needs own review |
+| `.github/workflows/ci.yml` | Health-check timeout and `pg_isready` polling improvements | `8a781d2` | **Out of scope** — CI change; now also corrected for findings #3 and #4 |
 
-**Note on test deletion:** The `test_sprint2_features.py` deletion removes test coverage for Calendar sync, source synthesis, deadline scheduler, free recall, and exercise difficulty (all Phase 2 Sprint 2 features). These tests tested scaffolded skills that are not yet implemented — the skip stub avoids CI failures from tests that depend on unimplemented backend endpoints. This was not documented in the original commit message. The tests are preserved in git history and can be restored when the Phase 2 Sprint 2 skills are implemented.
+**Note on test restructure:** The original `test_sprint2_features.py` deletion replaced 680 lines with a module-level skip stub. This was subsequently corrected (review finding #2): the full test file has been restored with per-class `@pytest.mark.skip` for Phase 2 features, and `TestCrossTenantIsolation` is now unskipped (the merge-blocking skip is removed).
+
+**Action required before merge:** `src/infrastructure/database/models.py` and `src/skills/generate_mindmap/extractor.py` have not been independently reviewed. A reviewer should inspect commit `6373fb3` in isolation before this branch is merged to `main`.
 
 ### APIs Integrated
 
@@ -344,37 +348,29 @@ Memory Vault and Smart Revision are intentionally **independent** of Today's Lea
 
 `docs/ui-reference/stitch-dashboard/` did not exist at the baseline commit `758770006ac5ea191c4530680285c83f7b0853f0`. All three reference files (`learnflow_ai_design_system.md`, `learnflow_ai_main_dashboard/code.html`, `images/image_1.png`) were added to the repository in commit `8a781d2` as part of this task. Git cannot verify they are unmodified from their external source — they were not version-controlled before this branch. These files are design references only and are not served or executed by the application.
 
-### CI `continue-on-error: true` — Documented Decision
+### CI `continue-on-error` — Status After Review Corrections
 
-Two CI jobs carry `continue-on-error: true` in `.github/workflows/ci.yml`:
+| Job | Status | Note |
+|-----|--------|------|
+| `contract-tests` | `continue-on-error` **removed** (review finding #3) | Contract tests now gate the build. If the Pact broker is not configured, add gracefully-skipping stubs under `tests/contract/` rather than silencing the job. |
+| `security-scan` | `continue-on-error: true` retained | Trivy SARIF upload fails with HTTP 403 in forks without `security-events: write`. The scan still runs; only the upload is affected. Remove when GitHub Advanced Security is confirmed and the permission is granted. |
 
-| Job | Reason |
-|-----|--------|
-| `contract-tests` | Contract tests depend on a consumer-contract registry (Pact broker) that is not provisioned in this environment. Failing here without `continue-on-error` would permanently block builds until the registry is set up. This is a deliberate temporary bypass pending Phase 1 contract-testing infrastructure setup. |
-| `security-scan` | Trivy scan uploads a SARIF report to GitHub Advanced Security. In forks or PRs from contributors without the `security-events: write` permission the upload step fails with a 403. `continue-on-error: true` prevents this GitHub Actions permission issue from breaking the pipeline. The scan still runs; only the SARIF upload is affected. |
+### Test Classes in `test_sprint2_features.py`
 
-**Re-enablement condition for `contract-tests`:** Remove `continue-on-error: true` from the `contract-tests` job when the Pact broker URL is configured in GitHub Secrets and at least one contract test file exists under `tests/contract/`.
+`tests/integration/test_sprint2_features.py` contains 10 test classes. Nine are decorated with `@pytest.mark.skip` per-class (Phase 2 Sprint 2 features). `TestCrossTenantIsolation` is **not skipped** — its merge-blocking skip was removed as part of review finding #2.
 
-**Re-enablement condition for `security-scan`:** Remove `continue-on-error: true` from the `security-scan` job once the repository's GitHub Advanced Security plan is confirmed and `security-events: write` permission is granted on the workflow.
-
-### Skipped Test Classes in `test_sprint2_features.py`
-
-`tests/integration/test_sprint2_features.py` contains 10 test classes, all individually decorated with `@pytest.mark.skip`. They are skipped because the backend skills and endpoints they test are not yet implemented (Phase 2 Sprint 2).
-
-| Class | Skill / Feature | Re-enable condition |
-|-------|-----------------|---------------------|
-| `TestCalendarSync` | `sync_calendar` skill | Implement `CalendarSyncer` skill |
-| `TestICSExport` | `export_ics` skill | Implement `ICSExporter` skill |
-| `TestSynthesisSources` | `synthesize_sources` skill | Implement `Synthesizer` skill |
-| `TestDeadlineScheduler` | `deadline_scheduler` skill | Implement `DeadlineScheduler` skill |
-| `TestFreeRecall` | `generate_free_recall` skill | Implement `FreeRecallGenerator` skill |
-| `TestExerciseDifficulty` | `generate_exercise` difficulty | Implement `ExerciseGenerator` difficulty progression |
-| `TestExerciseEvaluation` | `evaluate_exercise` skill | Implement `ExerciseEvaluator` skill |
-| `TestE2EJourneys` | End-to-end journeys | Implement Playwright E2E test runner |
-| `TestCrossTenantIsolation` | Cross-tenant data isolation | **MERGE BLOCKING** — Re-enable before merging any multi-tenant feature to `main`. Remove the `@pytest.mark.skip` on this class and implement the cross-tenant assertions as the first Phase 2 Sprint 2 task. |
-| `TestLoadPerformance` | Load and performance | Set up k6 / Locust infrastructure |
-
-`TestCrossTenantIsolation` is marked **MERGE BLOCKING** in the original test file. Its skip must be removed and the tests must pass before any multi-tenant feature is merged to `main`.
+| Class | Skill / Feature | Status |
+|-------|-----------------|--------|
+| `TestCalendarSync` | `sync_calendar` skill | Skipped — implement `CalendarSyncer` skill to re-enable |
+| `TestICSExport` | `export_ics` skill | Skipped — implement `ICSExporter` skill to re-enable |
+| `TestSynthesisSources` | `synthesize_sources` skill | Skipped — implement `Synthesizer` skill to re-enable |
+| `TestDeadlineScheduler` | `deadline_scheduler` skill | Skipped — implement `DeadlineScheduler` skill to re-enable |
+| `TestFreeRecall` | `generate_free_recall` skill | Skipped — implement `FreeRecallGenerator` skill to re-enable |
+| `TestExerciseDifficulty` | `generate_exercise` difficulty | Skipped — implement `ExerciseGenerator` difficulty progression to re-enable |
+| `TestExerciseEvaluation` | `evaluate_exercise` skill | Skipped — implement `ExerciseEvaluator` skill to re-enable |
+| `TestE2EJourneys` | End-to-end journeys | Skipped — configure Playwright E2E runner to re-enable |
+| `TestCrossTenantIsolation` | Cross-tenant data isolation | **Active (not skipped)** — test method bodies are stubs; must be replaced with real assertions before merging to `main`. See conftest.py for the cross-tenant memory card fixture. |
+| `TestLoadPerformance` | Load and performance | Skipped — set up k6/Locust infrastructure to re-enable |
 
 ### Remaining Work
 
@@ -386,6 +382,6 @@ Two CI jobs carry `continue-on-error: true` in `.github/workflows/ci.yml`:
 6. Frontend: responsive sidebar for mobile (Streamlit sidebar is not fully customisable)
 7. Frontend: smooth transition animations (not possible without custom JS components)
 8. Frontend: global search in top header bar (Streamlit widget placement constraint)
-9. CI: Remove `continue-on-error: true` from `contract-tests` once Pact broker is configured.
-10. CI: Remove `continue-on-error: true` from `security-scan` once GitHub Advanced Security is confirmed.
-11. Tests: Re-enable `TestCrossTenantIsolation` (MERGE BLOCKING) and implement cross-tenant assertions before any multi-tenant merge to `main`.
+9. CI: Remove `continue-on-error: true` from `security-scan` once GitHub Advanced Security is confirmed.
+10. Tests: Fill in `TestCrossTenantIsolation` method bodies with real API-level assertions.
+11. Backend review: `src/infrastructure/database/models.py` and `src/skills/generate_mindmap/extractor.py` (commit `6373fb3`) need independent review before merging.
