@@ -62,6 +62,7 @@ dev = [
     "mypy>=1.10.0",
     "bandit>=1.7.6",
     "pre-commit>=3.7.0",
+    "streamlit>=1.40.0",
 ]
 test = [
     "pytest>=8.0.0",
@@ -70,6 +71,7 @@ test = [
     "pytest-mock>=3.14.0",
     "pytest-timeout>=2.3.0",
     "factory-boy>=3.3.0",
+    "streamlit>=1.40.0",
     "faker>=25.0.0",
 ]
 docs = [
