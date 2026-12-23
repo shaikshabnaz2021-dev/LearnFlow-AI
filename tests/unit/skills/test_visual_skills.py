@@ -9,6 +9,8 @@ import pytest
 from src.skills.generate_infographic.extractor import InfographicGenerator
 from src.skills.generate_mindmap.extractor import MindmapGenerator
 
+pytestmark = pytest.mark.unit
+
 
 class TestMindmapGenerator:
     """Test mind map generation skill (P1)."""

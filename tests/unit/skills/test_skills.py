@@ -9,6 +9,8 @@ from src.skills import (
     list_skills,
 )
 
+pytestmark = pytest.mark.unit
+
 
 class TestSkillRegistry:
     """Test skill registry and discovery."""
