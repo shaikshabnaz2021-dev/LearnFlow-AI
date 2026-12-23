@@ -4,6 +4,8 @@
 
 import pytest
 
+pytestmark = pytest.mark.asyncio
+
 
 class TestMemoryCardRepositoryCrossTenant:
     """Cross-tenant isolation tests for MemoryCardRepository - MERGE BLOCKING"""

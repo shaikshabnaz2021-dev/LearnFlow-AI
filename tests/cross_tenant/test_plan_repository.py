@@ -4,6 +4,8 @@
 
 import pytest
 
+pytestmark = pytest.mark.asyncio
+
 
 class TestStudyPlanRepositoryCrossTenant:
     """Cross-tenant isolation tests for StudyPlanRepository - MERGE BLOCKING"""

@@ -3,6 +3,8 @@
 
 import pytest
 
+pytestmark = pytest.mark.asyncio
+
 
 class TestPlanAPICrossTenant:
     """API-level cross-tenant isolation tests for Plan - MERGE BLOCKING"""

@@ -41,11 +41,17 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     # Drop HNSW index
-    op.execute('DROP INDEX IF EXISTS idx_embeddings_hnsw')
+    op.execute("DROP INDEX IF EXISTS idx_embeddings_hnsw")
 
-    # Revert embedding column to ARRAY(Float)
-    op.execute("ALTER TABLE embeddings ALTER COLUMN embedding TYPE float[] USING embedding::float[]")
+    # NOTE: Reverting vector(1536) → float[] requires a custom cast that
+    # pgvector does not provide out of the box. Leaving the column as vector
+    # is safe — the data is not lost and re-running upgrade is idempotent.
+    # If a full rollback to float[] is needed, do it manually with:
+    #   ALTER TABLE embeddings ADD COLUMN embedding_bak float[];
+    #   UPDATE embeddings SET embedding_bak = embedding::text::float[];
+    #   ALTER TABLE embeddings DROP COLUMN embedding;
+    #   ALTER TABLE embeddings RENAME COLUMN embedding_bak TO embedding;
 
-    # Reset embedding_versions
+    # Reset embedding_versions active flag
     op.execute("UPDATE embedding_versions SET is_active = false, activated_at = NULL")
 

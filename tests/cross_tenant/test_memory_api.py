@@ -3,6 +3,8 @@
 
 import pytest
 
+pytestmark = pytest.mark.asyncio
+
 
 class TestMemoryAPICrossTenant:
     """API-level cross-tenant isolation tests for Memory - MERGE BLOCKING"""

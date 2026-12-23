@@ -4,6 +4,8 @@
 
 import pytest
 
+pytestmark = pytest.mark.asyncio
+
 
 class TestSourceRepositoryCrossTenant:
     """Cross-tenant isolation tests for SourceRepository - MERGE BLOCKING"""
