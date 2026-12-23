@@ -66,12 +66,28 @@ def source_repo(cross_tenant_sources, test_user_id):
     def _get_by_id(source_id, user_id):
         all_sources = cross_tenant_sources["user_a"] + cross_tenant_sources["user_b"]
         match = next((s for s in all_sources if s.id == source_id), None)
-        # RLS: return None when source belongs to a different user
         if match and str(match.user_id) == str(user_id):
             return match
         return None
 
+    def _list_paginated(user_id, **_kw):
+        owned = [s for s in cross_tenant_sources["user_a"] if str(s.user_id) == str(user_id)]
+        return (owned, len(owned))
+
+    def _update(source_id, user_id, _data):
+        return _get_by_id(source_id, user_id)
+
+    def _delete(source_id, user_id):
+        return _get_by_id(source_id, user_id) is not None
+
+    def _create(source_obj):
+        return source_obj
+
     repo.get_by_id = AsyncMock(side_effect=_get_by_id)
+    repo.list_paginated = AsyncMock(side_effect=_list_paginated)
+    repo.update = AsyncMock(side_effect=_update)
+    repo.delete = AsyncMock(side_effect=_delete)
+    repo.create = AsyncMock(side_effect=_create)
     return repo
 
 

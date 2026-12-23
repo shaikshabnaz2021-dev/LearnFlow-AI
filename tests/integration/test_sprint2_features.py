@@ -7,13 +7,42 @@ from uuid import uuid4
 
 import pytest
 
-from src.skills.deadline_scheduler.extractor import DeadlineScheduler
-from src.skills.evaluate_exercise.extractor import ExerciseEvaluator
-from src.skills.export_ics.extractor import ICSExporter
-from src.skills.generate_exercise.extractor import ExerciseGenerator
-from src.skills.generate_free_recall.extractor import FreeRecallGenerator
-from src.skills.sync_calendar.extractor import CalendarSyncer
-from src.skills.synthesize_sources.extractor import Synthesizer
+# P2 Sprint 2 skills — imported with fallback so collection succeeds even when
+# optional dependencies (google-api-python-client, etc.) are not installed.
+try:
+    from src.skills.deadline_scheduler.extractor import DeadlineScheduler
+except ImportError:  # pragma: no cover
+    DeadlineScheduler = None  # type: ignore[assignment,misc]
+
+try:
+    from src.skills.evaluate_exercise.extractor import ExerciseEvaluator
+except ImportError:  # pragma: no cover
+    ExerciseEvaluator = None  # type: ignore[assignment,misc]
+
+try:
+    from src.skills.export_ics.extractor import ICSExporter
+except ImportError:  # pragma: no cover
+    ICSExporter = None  # type: ignore[assignment,misc]
+
+try:
+    from src.skills.generate_exercise.extractor import ExerciseGenerator
+except ImportError:  # pragma: no cover
+    ExerciseGenerator = None  # type: ignore[assignment,misc]
+
+try:
+    from src.skills.generate_free_recall.extractor import FreeRecallGenerator
+except ImportError:  # pragma: no cover
+    FreeRecallGenerator = None  # type: ignore[assignment,misc]
+
+try:
+    from src.skills.sync_calendar.extractor import CalendarSyncer
+except ImportError:  # pragma: no cover
+    CalendarSyncer = None  # type: ignore[assignment,misc]
+
+try:
+    from src.skills.synthesize_sources.extractor import Synthesizer
+except ImportError:  # pragma: no cover
+    Synthesizer = None  # type: ignore[assignment,misc]
 
 # ============================================================
 # Google Calendar Sync Tests
