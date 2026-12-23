@@ -102,7 +102,7 @@ services:
       - "8000:8000"
     volumes:
       - ./src:/app/src:ro
-      - ./alembic:/app/alembic:ro
+      - ./alembic:/app/alembic
       - ./pyproject.toml:/app/pyproject.toml:ro
     depends_on:
       postgres:

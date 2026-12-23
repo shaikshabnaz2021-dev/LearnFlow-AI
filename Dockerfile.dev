@@ -18,6 +18,10 @@ WORKDIR /app
 COPY pyproject.toml .
 RUN pip install --no-cache-dir -e ".[dev]"
 
+# Copy alembic configuration
+COPY alembic.ini .
+COPY alembic/ ./alembic/
+
 # Install additional tools for development
 RUN pip install --no-cache-dir \
     ipython \
