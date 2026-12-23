@@ -258,30 +258,37 @@ async def verify_email(
 async def get_profile(
     user_id: str = Depends(get_current_user_id_dependency),
 ) -> UserProfileResponse:
-    """Get current user's profile."""
-    # In a real implementation, fetch from database
-    # For now, return a mock response - replace with actual DB query
+    """Get current user's profile from the database."""
     logger.debug("Profile requested", user_id=user_id)
 
-    # This would be replaced with actual database query
-    # from src.infrastructure.database.models import User
-    # user = await user_repo.get_by_id(user_id)
-    # return UserProfileResponse.model_validate(user)
+    async with get_db_session() as session:
+        from sqlalchemy import select
 
-    # Mock response for development
+        from src.infrastructure.database.models import User
+
+        stmt = select(User).where(User.id == UUID(user_id))
+        result = await session.execute(stmt)
+        user = result.scalar_one_or_none()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User profile not found",
+        )
+
     return UserProfileResponse(
-        id=user_id,
-        email="user@example.com",
-        full_name="Test User",
-        avatar_url=None,
-        timezone="UTC",
-        locale="en-IN",
-        weekly_time_budget_minutes=300,
-        learning_goals=[],
-        interests=[],
-        preferred_depth="standard",
-        created_at="2026-01-01T00:00:00Z",
-        is_active=True,
+        id=str(user.id),
+        email=user.email,
+        full_name=user.full_name,
+        avatar_url=user.avatar_url,
+        timezone=user.timezone,
+        locale=user.locale,
+        weekly_time_budget_minutes=user.weekly_time_budget_minutes,
+        learning_goals=user.learning_goals or [],
+        interests=user.interests or [],
+        preferred_depth=user.preferred_depth,
+        created_at=user.created_at.isoformat(),
+        is_active=user.is_active,
     )
 
 
@@ -365,10 +372,12 @@ async def get_usage(
 
         # Get current period usage (last 30 days)
         period_start = func.now() - func.interval("30 days")
-        stmt = select(UsageMeter).where(
-            UsageMeter.user_id == UUID(user_id),
-            UsageMeter.period_start >= period_start
-        ).order_by(UsageMeter.period_start.desc()).limit(1)
+        stmt = (
+            select(UsageMeter)
+            .where(UsageMeter.user_id == UUID(user_id), UsageMeter.period_start >= period_start)
+            .order_by(UsageMeter.period_start.desc())
+            .limit(1)
+        )
 
         result = await session.execute(stmt)
         meter = result.scalar_one_or_none()
@@ -413,10 +422,12 @@ async def get_limits(
         from src.infrastructure.database.models import Subscription, UsageMeter
 
         # Get subscription to determine plan
-        stmt = select(Subscription).where(
-            Subscription.user_id == UUID(user_id),
-            Subscription.status == "active"
-        ).order_by(Subscription.current_period_start.desc()).limit(1)
+        stmt = (
+            select(Subscription)
+            .where(Subscription.user_id == UUID(user_id), Subscription.status == "active")
+            .order_by(Subscription.current_period_start.desc())
+            .limit(1)
+        )
         result = await session.execute(stmt)
         subscription = result.scalar_one_or_none()
 
@@ -424,10 +435,12 @@ async def get_limits(
 
         # Get current usage
         period_start = func.now() - func.interval("30 days")
-        stmt = select(UsageMeter).where(
-            UsageMeter.user_id == UUID(user_id),
-            UsageMeter.period_start >= period_start
-        ).order_by(UsageMeter.period_start.desc()).limit(1)
+        stmt = (
+            select(UsageMeter)
+            .where(UsageMeter.user_id == UUID(user_id), UsageMeter.period_start >= period_start)
+            .order_by(UsageMeter.period_start.desc())
+            .limit(1)
+        )
         result = await session.execute(stmt)
         meter = result.scalar_one_or_none()
 
