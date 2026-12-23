@@ -15,7 +15,6 @@ from src.skills.generate_free_recall.extractor import FreeRecallGenerator
 from src.skills.sync_calendar.extractor import CalendarSyncer
 from src.skills.synthesize_sources.extractor import Synthesizer
 
-
 # ============================================================
 # Google Calendar Sync Tests
 # ============================================================

@@ -5,10 +5,9 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from src.skills.synthesize_sources.extractor import Synthesizer
-
 from src.shared import get_logger
 from src.shared.exceptions import InternalError
+from src.skills.synthesize_sources.extractor import Synthesizer
 
 logger = get_logger("synthesis_service")
 

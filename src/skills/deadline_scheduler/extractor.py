@@ -5,15 +5,14 @@ import asyncio
 from collections import defaultdict
 from datetime import datetime, time, timedelta
 
+from src.shared import get_logger
+from src.shared.exceptions import SkillExecutionError
 from src.skills.deadline_scheduler.models import (
     GenerateDeadlinePlanInput,
     ScheduledItem,
     TimeSlot,
     WeeklyAvailability,
 )
-
-from src.shared import get_logger
-from src.shared.exceptions import SkillExecutionError
 
 logger = get_logger("deadline_scheduler")
 

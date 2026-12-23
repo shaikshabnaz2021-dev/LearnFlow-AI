@@ -3,10 +3,9 @@
 
 from datetime import datetime
 
-from src.skills.export_ics.extractor import ICSExporter
-
 from src.infrastructure.feature_flags.service import get_feature_flag_service
 from src.shared import get_logger
+from src.skills.export_ics.extractor import ICSExporter
 from src.skills.sync_calendar.extractor import CalendarSyncer
 
 logger = get_logger("calendar_service")
