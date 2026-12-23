@@ -1,7 +1,6 @@
 # LearnFlow AI - Pytest Configuration
 # Shared fixtures and test configuration
 
-import asyncio
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import datetime
@@ -22,23 +21,25 @@ from src.infrastructure.repositories.job_repository import JobRepository
 from src.infrastructure.repositories.source_repository import SourceRepository
 from src.shared.database import Base
 
-# Test database URL (uses test database)
-TEST_DATABASE_URL = "postgresql+asyncpg://learnflow:learnflow@localhost:5432/learnflow_test"
+# Test database URL — overridden by DATABASE_URL env var in CI
+TEST_DATABASE_URL = "postgresql+asyncpg://test:test@localhost:5432/learnflow_test"
 
 
-@pytest.fixture(scope="session")
-def event_loop():
-    """Create event loop for async tests."""
-    loop = asyncio.get_event_loop_policy().new_event_loop()
-    yield loop
-    loop.close()
+# NOTE: Do NOT define a custom event_loop fixture here.
+# pytest-asyncio >= 0.21 manages the event loop automatically when
+# asyncio_mode = "auto" is set in pyproject.toml. A custom event_loop
+# fixture is deprecated and raises a PytestDeprecationWarning that
+# --strict-config converts to an error, breaking every test job.
 
 
 @pytest.fixture(scope="session")
 async def test_engine():
-    """Create test database engine."""
+    """Create test database engine (session-scoped)."""
+    import os
+
+    db_url = os.getenv("DATABASE_URL", TEST_DATABASE_URL)
     engine = create_async_engine(
-        TEST_DATABASE_URL,
+        db_url,
         poolclass=NullPool,
         echo=False,
     )
@@ -59,7 +60,7 @@ async def db_session(test_engine) -> AsyncGenerator[AsyncSession, None]:
     async with async_session_maker() as session:
         # Set tenant context for RLS testing
         test_user_id = uuid.uuid4()
-        await session.execute(text("SELECT set_tenant_context(:uid)"), {"uid": test_user_id})
+        await session.execute(text("SELECT set_tenant_context(:uid)"), {"uid": str(test_user_id)})
         yield session
         await session.rollback()
 
@@ -162,7 +163,7 @@ async def cross_tenant_sources(
     another_user_id: uuid.UUID,
 ) -> dict[str, list[Source]]:
     """Create sources for both users for cross-tenant testing."""
-    sources = {"user_a": [], "user_b": []}
+    sources: dict[str, list[Source]] = {"user_a": [], "user_b": []}
 
     for i in range(3):
         source_a = Source(
@@ -195,11 +196,8 @@ async def cross_tenant_cards(
     another_user_id: uuid.UUID,
 ) -> dict[str, list[MemoryCard]]:
     """Create memory cards for both users for cross-tenant testing."""
-    from datetime import datetime
+    cards: dict[str, list[MemoryCard]] = {"user_a": [], "user_b": []}
 
-    cards = {"user_a": [], "user_b": []}
-
-    # Create concepts for each user
     concept_a = Concept(
         user_id=test_user_id,
         name="Test Concept A",
@@ -334,7 +332,7 @@ def golden_retrieval_queries() -> list[dict]:
         {
             "id": "ret-001",
             "query": "How does FSRS calculate stability?",
-            "expected_chunk_ids": [],  # Would be populated with actual UUIDs
+            "expected_chunk_ids": [],
             "baseline_recall_at_10": 0.85,
             "domain": "memory",
         },
@@ -374,10 +372,14 @@ def golden_fsrs_cases() -> list[dict]:
     ]
 
 
-# Test client fixtures
 @pytest.fixture
 def api_client():
-    """FastAPI test client."""
+    """FastAPI test client.
+
+    Import is deferred to fixture body so that test jobs that don't use this
+    fixture (unit, contract, golden) can still collect tests even when the
+    full application import chain is not available.
+    """
     from fastapi.testclient import TestClient
 
     from src.api.main import app
@@ -431,7 +433,3 @@ def create_test_memory_card(
         status=status,
         fsrs_due=datetime.utcnow(),
     )
-
-
-# Test markers
-pytestmark = pytest.mark.asyncio

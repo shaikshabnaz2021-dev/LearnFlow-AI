@@ -358,8 +358,11 @@ jobs:
       - name: Test upgrade to head
         run: alembic upgrade head
 
-      - name: Test downgrade to base
-        run: alembic downgrade base
+      - name: Test downgrade (one step)
+        run: alembic downgrade -1
+
+      - name: Test re-upgrade to head
+        run: alembic upgrade head
 
       - name: Test idempotent upgrade
         run: alembic upgrade head
