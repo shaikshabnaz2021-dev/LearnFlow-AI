@@ -10,7 +10,7 @@ import streamlit as st
 
 DEFAULT_API_PREFIX = "/api/v1"
 DEFAULT_API_ROOT = "http://127.0.0.1:8080"
-REQUEST_TIMEOUT_SECONDS = 2.5
+REQUEST_TIMEOUT_SECONDS = 10.0
 
 
 def api_root_url() -> str:
@@ -33,12 +33,19 @@ def api_base_url() -> str:
 
 @st.cache_resource
 def _http_client() -> httpx.Client:
-    return httpx.Client(timeout=REQUEST_TIMEOUT_SECONDS)
+    return httpx.Client(timeout=REQUEST_TIMEOUT_SECONDS, http2=False)
 
 
 def _fetch(url: str) -> dict[str, Any]:
     try:
         response = _http_client().get(url)
+    except httpx.RemoteProtocolError:
+        # Stale keep-alive connection — clear the cached client and retry once.
+        st.cache_resource.clear()
+        try:
+            response = _http_client().get(url)
+        except httpx.HTTPError as error:
+            return {"ok": False, "status_code": None, "data": None, "error": str(error)}
     except httpx.HTTPError as error:
         return {"ok": False, "status_code": None, "data": None, "error": str(error)}
     if response.status_code != 200:
@@ -56,9 +63,24 @@ def _fetch(url: str) -> dict[str, Any]:
 
 
 @st.cache_data(ttl="30s")
-def get_endpoint(base_url: str, path: str) -> dict[str, Any]:
-    """GET an endpoint under ``base_url`` and return a cached result envelope."""
+def _get_endpoint_cached(base_url: str, path: str) -> dict[str, Any]:
+    """Cached fetch — only called when we know the endpoint is reachable."""
     return _fetch(base_url.rstrip("/") + path)
+
+
+def get_endpoint(base_url: str, path: str) -> dict[str, Any]:
+    """GET an endpoint and return a result envelope.
+
+    Successful responses are cached for 30 s. Error responses bypass the cache
+    so a transient failure (timeout, connection reset) doesn't poison subsequent
+    requests for the full TTL.
+    """
+    # Probe without cache first to check reachability, then use cached path.
+    result = _fetch(base_url.rstrip("/") + path)
+    if not result["ok"]:
+        return result
+    # Success — return via the cached function so repeated renders are cheap.
+    return _get_endpoint_cached(base_url, path)
 
 
 def api_auth_headers() -> dict[str, str]:
