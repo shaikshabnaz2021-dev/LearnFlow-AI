@@ -65,7 +65,7 @@ def render_error(error: str, label: str = "") -> None:
 
 def render_empty(message: str) -> None:
     """Render a neutral empty-state notice."""
-    st.info(message, icon="ℹ️")
+    st.info(message)
 
 
 def render_placeholder(label: str, reason: str) -> None:

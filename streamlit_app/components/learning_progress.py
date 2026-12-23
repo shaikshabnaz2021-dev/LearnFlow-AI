@@ -1,7 +1,17 @@
 """Learning Progress component.
 
-Renders four metrics: total reviews, avg rating, streak, weak concepts.
-Calls GET /analytics/dashboard — partial (streak=0, weak_count=0 always).
+Renders four headline metrics: total reviews, avg FSRS rating, streak,
+weak concepts.  Calls GET /analytics/dashboard — partial (streak=0,
+weak_concepts_count=0 always).
+
+Display rules:
+  - Total Reviews: show 0 as 0 (genuine zero is meaningful).
+  - Avg FSRS Rating: show "—" when avg_rating == 0.0 (no reviews → no rating).
+  - Study Streak: show "—" when streak == 0 (not yet implemented in backend).
+  - Weak Concepts: show "—" when weak_count == 0 (backend always returns 0 — known gap).
+
+The "Recall accuracy" progress bar is intentionally absent: avg_rating / 4.0
+is NOT recall accuracy and must not be presented as such.
 """
 
 from __future__ import annotations
@@ -38,65 +48,78 @@ def render_learning_progress() -> None:
     streak: int = int(data.get("current_streak") or data.get("streak") or 0)
     weak_count: int = int(data.get("weak_concepts_count") or 0)
 
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric(
-        "Total Reviews",
-        total_reviews,
-        border=True,
-        help="Cumulative review count across all topics.",
-    )
-    m2.metric(
-        "Avg Rating",
-        f"{avg_rating:.1f} / 4",
-        border=True,
-        help="Average FSRS rating (1-4 scale) across all reviews.",
-    )
-    m3.metric(
-        "Streak",
-        f"{streak}d" if streak > 0 else "—",
-        border=True,
-        help=(
-            "Consecutive days with at least one review."
-            if streak > 0
-            else "Streak calculation is not yet implemented in the backend."
-        ),
-    )
-    m4.metric(
-        "Weak Concepts",
-        weak_count if weak_count > 0 else "—",
-        border=True,
-        help=(
-            f"{weak_count} concepts below mastery threshold."
-            if weak_count > 0
-            else "Fetched from /memory/mastery/weak; dashboard endpoint always returns 0 — known gap."
-        ),
+    # "Last 30 days" sub-label.
+    st.caption(
+        "<span style=\"font-size:12px; font-family:'Source Code Pro',monospace;"
+        ' color:var(--lf-outline);">Last 30 days</span>',
+        unsafe_allow_html=True,
     )
 
-    # Recall accuracy progress bar
-    if avg_rating > 0:
-        accuracy = avg_rating / 4.0
-        accuracy_pct = int(accuracy * 100)
-        color_class = (
-            "lf-progress-green"
-            if accuracy >= 0.7
-            else "lf-progress-amber"
-            if accuracy >= 0.4
-            else "lf-progress-red"
-        )
-        st.markdown(
-            f"""
-            <div style="margin-top:8px;">
-                <div style="display:flex; justify-content:space-between;
-                            font-size:12px; color:var(--lf-on-surface-variant);
-                            margin-bottom:4px;">
-                    <span>Recall accuracy</span>
-                    <span class="lf-mono">{accuracy_pct}%</span>
-                </div>
-                <div class="lf-progress-container">
-                    <div class="lf-progress-fill {color_class}"
-                         style="width:{accuracy_pct}%"></div>
-                </div>
-            </div>
-            """,
+    # Four colored headline metric blocks (HTML cards, not st.metric).
+    # Total Reviews: 0 is a real value.
+    total_reviews_val = str(total_reviews)
+    # Avg Rating: "—" when no reviews (0.0 means no data).
+    avg_rating_val = f"{avg_rating:.1f} / 4" if avg_rating > 0.0 else "—"
+    # Streak: "—" when not yet implemented.
+    streak_val = f"{streak}d" if streak > 0 else "—"
+    # Weak Concepts: "—" because dashboard endpoint always returns 0 — known gap.
+    weak_val = str(weak_count) if weak_count > 0 else "—"
+
+    _metric_html = """
+<div style="background:var(--lf-surface-container); border-radius:10px;
+            padding:12px; display:flex; flex-direction:column; gap:4px;">
+    <span style="font-size:12px; color:var(--lf-on-surface-variant); font-weight:500;">
+        {label}
+    </span>
+    <span style="font-size:24px; font-weight:400; font-family:'Alata',sans-serif;
+                font-variant-numeric:tabular-nums; color:{color};"
+          title="{tooltip}">
+        {value}
+    </span>
+</div>
+"""
+
+    metrics = [
+        (
+            "Total Reviews",
+            total_reviews_val,
+            "var(--lf-primary)",
+            "Cumulative review count across all topics.",
+        ),
+        (
+            "Avg FSRS Rating",
+            avg_rating_val,
+            "var(--lf-secondary)",
+            "FSRS rating 1-4 scale. This is not the same as recall accuracy percentage.",
+        ),
+        (
+            "Study Streak",
+            streak_val,
+            "var(--lf-teal)",
+            (
+                "Consecutive days with at least one review. "
+                "Streak calculation is not yet implemented in the backend."
+            ),
+        ),
+        (
+            "Weak Concepts",
+            weak_val,
+            "var(--lf-success)",
+            (
+                "Fetched from /analytics/dashboard -- always 0 (known gap). "
+                "Real weak-concept data is in Memory Vault."
+            ),
+        ),
+    ]
+
+    cols = st.columns(4)
+    for col, (label, value, color, tooltip) in zip(cols, metrics, strict=False):
+        col.markdown(
+            _metric_html.format(label=label, value=value, color=color, tooltip=tooltip),
             unsafe_allow_html=True,
         )
+
+    # Explain the weak-concept gap so it is not silently misleading.
+    st.caption(
+        "Weak concept count from /analytics/dashboard (always 0 — known gap; real data in Memory Vault)."
+    )

@@ -64,8 +64,8 @@ def render_memory_vault() -> None:
 
     if not items:
         render_empty(
-            "Your Memory Vault is empty. "
-            "Complete some reviews to build memory strength across your topics."
+            "Your Memory Vault is empty — no weak concepts found across any topic. "
+            "(The API responded successfully with zero items.)"
         )
         return
 

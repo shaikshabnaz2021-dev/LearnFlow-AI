@@ -67,16 +67,27 @@ def render_smart_revision() -> None:
             for col, (status, count) in zip(cols, status_counts.items(), strict=False):
                 col.metric(status.title(), count)
 
-        # Stats from /memory/reviews/stats
+        # Stats from /memory/reviews/stats — show when API responds, even if zero.
         if stats_result["ok"] and stats_result["data"]:
             stats = stats_result["data"]
             total_reviews = int(stats.get("total_reviews") or 0)
             avg_rating = float(stats.get("avg_rating") or 0.0)
-            if total_reviews > 0 or avg_rating > 0:
-                st.divider()
-                sc1, sc2 = st.columns(2)
-                sc1.metric("Total Reviews", total_reviews)
-                sc2.metric("Avg Rating", f"{avg_rating:.1f}")
+            st.divider()
+            sc1, sc2 = st.columns(2)
+            sc1.metric(
+                "Total Reviews",
+                total_reviews if total_reviews > 0 else "—",
+                help="Cumulative reviews. /memory/reviews/stats returned 0.",
+            )
+            sc2.metric(
+                "Avg Rating",
+                f"{avg_rating:.1f}" if avg_rating > 0.0 else "—",
+                help="Average FSRS rating 1-4. /memory/reviews/stats returned 0.",
+            )
+            if total_reviews == 0 and avg_rating == 0.0:
+                st.caption(
+                    "Review stats unavailable or zero — /memory/reviews/stats returned 0 for all fields."
+                )
 
         st.divider()
         if st.button("Start Revision →", type="primary", use_container_width=True):
