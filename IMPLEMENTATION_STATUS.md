@@ -329,15 +329,15 @@ All 10 dashboard components are implemented:
 
 | File | Change | Commit | Scope status |
 |------|--------|--------|--------------|
-| `src/infrastructure/database/models.py` | SQLAlchemy relationship `overlaps=` fix to suppress mapper warnings | `6373fb3` | **Out of scope** ΓÇö backend model fix; needs own review |
-| `src/skills/generate_mindmap/extractor.py` | Pydantic `ValidationError` import and input validation refactor | `6373fb3` | **Out of scope** ΓÇö skill refactor; needs own review |
-| `tests/integration/test_sprint2_features.py` | 680 lines of Phase 2 Sprint 2 integration tests replaced with `pytestmark = pytest.mark.skip` stub | `8a781d2` | **Out of scope** ΓÇö test restructure; now partially reversed (see below) |
-| `pyproject.toml` | Dependency lower-bound version bumps | `8a781d2` | **Out of scope** ΓÇö dependency change; needs own review |
-| `.github/workflows/ci.yml` | Health-check timeout and `pg_isready` polling improvements | `8a781d2` | **Out of scope** ΓÇö CI change; now also corrected for findings #3 and #4 |
+| `src/infrastructure/database/models.py` | SQLAlchemy relationship `overlaps=` fix to suppress mapper warnings | `8a781d2` | **Out of scope** — backend model fix; needs own review |
+| `src/skills/generate_mindmap/extractor.py` | Pydantic `ValidationError` import and input validation refactor | `8a781d2` | **Out of scope** — skill refactor; needs own review |
+| `tests/integration/test_sprint2_features.py` | 680 lines of Phase 2 Sprint 2 integration tests replaced with `pytestmark = pytest.mark.skip` stub | `8a781d2` | **Out of scope** — test restructure; now partially reversed (see below) |
+| `pyproject.toml` | Dependency lower-bound version bumps | `6373fb3` | **Out of scope** — dependency change; needs own review |
+| `.github/workflows/ci.yml` | Health-check timeout and `pg_isready` polling improvements | `6373fb3` | **Out of scope** — CI change; now also corrected for findings #3 and #4 |
 
 **Note on test restructure:** The original `test_sprint2_features.py` deletion replaced 680 lines with a module-level skip stub. This was subsequently corrected (review finding #2): the full test file has been restored with per-class `@pytest.mark.skip` for Phase 2 features, and `TestCrossTenantIsolation` is now unskipped (the merge-blocking skip is removed).
 
-**Action required before merge:** `src/infrastructure/database/models.py` and `src/skills/generate_mindmap/extractor.py` have not been independently reviewed. A reviewer should inspect commit `6373fb3` in isolation before this branch is merged to `main`.
+**Action required before merge:** `src/infrastructure/database/models.py` and `src/skills/generate_mindmap/extractor.py` have not been independently reviewed. A reviewer should inspect commit `8a781d2` in isolation before this branch is merged to `main`.
 
 ### APIs Integrated
 
@@ -392,7 +392,7 @@ Memory Vault and Smart Revision are intentionally **independent** of Today's Lea
 
 ### Note on Stitch reference files
 
-`docs/ui-reference/stitch-dashboard/` did not exist at the baseline commit `758770006ac5ea191c4530680285c83f7b0853f0`. All three reference files (`learnflow_ai_design_system.md`, `learnflow_ai_main_dashboard/code.html`, `images/image_1.png`) were added to the repository in commit `8a781d2` as part of this task. Git cannot verify they are unmodified from their external source ΓÇö they were not version-controlled before this branch. These files are design references only and are not served or executed by the application.
+`docs/ui-reference/stitch-dashboard/` did not exist at the baseline commit `758770006ac5ea191c4530680285c83f7b0853f0`. All three reference files (`learnflow_ai_design_system.md`, `learnflow_ai_main_dashboard/code.html`, `images/image_1.png`) were added to the repository in commit `6373fb3` as part of this task. Git cannot verify they are unmodified from their external source ΓÇö they were not version-controlled before this branch. These files are design references only and are not served or executed by the application.
 
 ### CI `continue-on-error` ΓÇö Status After Review Corrections
 
@@ -430,7 +430,7 @@ Memory Vault and Smart Revision are intentionally **independent** of Today's Lea
 8. Frontend: global search in top header bar (Streamlit widget placement constraint)
 9. CI: Remove `continue-on-error: true` from `security-scan` once GitHub Advanced Security is confirmed.
 10. Tests: Fill in `TestCrossTenantIsolation` method bodies with real API-level assertions.
-11. Backend review: `src/infrastructure/database/models.py` and `src/skills/generate_mindmap/extractor.py` (commit `6373fb3`) need independent review before merging.
+11. Backend review: `src/infrastructure/database/models.py` and `src/skills/generate_mindmap/extractor.py` (commit `8a781d2`) need independent review before merging.
 
 ---
 
@@ -873,14 +873,14 @@ Code-level comparison against `docs/ui-reference/stitch-dashboard/learnflow_ai_m
 1. Backend requires PostgreSQL ΓÇö cannot start without Docker Compose
 2. Screenshots not captured ΓÇö no browser automation available
 3. `TestCrossTenantIsolation` test method bodies are stubs ΓÇö documented merge blocker
-4. Commit `6373fb3` backend changes (`database/models.py`, `generate_mindmap/extractor.py`) need independent review before merge
+4. Commit `8a781d2` backend changes (`database/models.py`, `generate_mindmap/extractor.py`) need independent review before merge
 5. `POST /sessions/start-topic`, `GET /plans`, `POST /plans/sessions`, `GET /recommendations` endpoints missing or 501
 
 ### Readiness Recommendation
 
 **Dashboard UI: Ready for external review ΓÇö NOT ready for production merge**
 
-The code quality is clean (lint, format, types all pass). The 10 dashboard components are implemented and structurally match the Stitch reference. The gap list is complete and actionable. Production merge is blocked by: (1) no PostgreSQL-free backend startup path, (2) no browser screenshots for visual sign-off, (3) `TestCrossTenantIsolation` stubs, and (4) pending independent review of commit `6373fb3`.
+The code quality is clean (lint, format, types all pass). The 10 dashboard components are implemented and structurally match the Stitch reference. The gap list is complete and actionable. Production merge is blocked by: (1) no PostgreSQL-free backend startup path, (2) no browser screenshots for visual sign-off, (3) `TestCrossTenantIsolation` stubs, and (4) pending independent review of commit `8a781d2`.
 
 ---
 
