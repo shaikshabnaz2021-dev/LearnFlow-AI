@@ -763,3 +763,75 @@ Screenshots not available: headless server environment with no browser automatio
 | `display-lg` 36px title | Uses 28px mobile size | Unchanged — Streamlit constraint |
 | Next Milestone sub-panel | No endpoint | Unchanged — missing backend |
 | Pomodoro timer | Requires custom JS | Unchanged — Streamlit constraint |
+
+---
+
+## Final Dashboard Validation — 2026-12-23
+
+**Branch:** `wave/0.6-database-api-architecture`  
+**Commit validated:** `2137163` (HEAD)  
+**Validation date:** 2026-12-23  
+**Python environment:** `.venv` (Python 3.12.16, Streamlit 1.68.0)  
+**Runner:** PowerShell on Windows (win32)  
+**Full report:** `.agents/tasks/stitch-dashboard/final-validation-report.md`
+
+### Startup Status
+
+| Service | Result | Notes |
+|---------|--------|-------|
+| Streamlit frontend | ✅ Started — `http://localhost:8504` | No errors, no import failures |
+| FastAPI backend | ❌ Failed to start | `ConnectionRefusedError` on `init_db()` — PostgreSQL not available locally |
+| API endpoints | ❌ All unreachable | `httpx.ConnectError [WinError 10061]` on all endpoints |
+
+**To run the full stack locally:** `docker compose up -d postgres redis localstack api`
+
+### Screenshot Status
+
+**Screenshots NOT captured — manual validation required.**
+
+Browser automation unavailable: Playwright and Selenium are not installed in `.venv`. Streamlit started successfully on port 8504; a browser automation tool and running API stack are needed to capture screenshots. See full report §3 for manual instructions.
+
+### Test Results (actual counts)
+
+| Check | Command | Result |
+|-------|---------|--------|
+| Ruff lint | `ruff check streamlit_app/` | ✅ All checks passed — 0 errors |
+| Ruff format | `ruff format --check streamlit_app/` | ✅ 24 files already formatted |
+| mypy | `mypy streamlit_app/ --ignore-missing-imports` | ✅ No issues found in 24 source files |
+| pytest — streamlit_app unit | `pytest tests/unit/streamlit_app/test_api_state.py -p no:asyncio` | ✅ 7 passed, 0 failed |
+| pytest — skills unit | `pytest tests/unit/skills/` | ⚠️ COLLECTION HANG — pre-existing (session async fixture + no DB) |
+| pytest — integration | `pytest tests/integration/` | ⚠️ COLLECTION HANG — pre-existing |
+| pytest — cross_tenant | `pytest tests/cross_tenant/` | ❌ BLOCKED — requires PostgreSQL |
+| pytest — e2e | `pytest tests/e2e/` | ❌ BLOCKED — Playwright not installed |
+
+### API Reachability (this run)
+
+All 11 probed endpoints returned `ConnectError` — backend not running. See full report §6 for per-endpoint status and expected responses when backend is available.
+
+### Visual Comparison Findings
+
+Code-level comparison against `docs/ui-reference/stitch-dashboard/learnflow_ai_main_dashboard/code.html`:
+
+- **All 17 design tokens match Stitch exactly** (colors, fonts, radii, shadow)
+- **Layout structure matches** (2:1 column ratio, 5-stage plan grid, 4-metric progress card, 2×2 methods grid)
+- **Gaps confirmed** (not regressions — all pre-existing Streamlit constraints):
+  - Sticky header not achievable (Streamlit layout)
+  - `display-lg` 36px title uses 28px (mobile size, Streamlit responsive constraint)
+  - Global search bar missing (Streamlit header constraint)
+  - Notifications bell missing (no backend)
+  - Educational illustration missing (no asset file)
+  - Material Symbol icon buttons replaced with emoji (Streamlit icon system)
+
+### Remaining Issues (top 5)
+
+1. Backend requires PostgreSQL — cannot start without Docker Compose
+2. Screenshots not captured — no browser automation available
+3. `TestCrossTenantIsolation` test method bodies are stubs — documented merge blocker
+4. Commit `6373fb3` backend changes (`database/models.py`, `generate_mindmap/extractor.py`) need independent review before merge
+5. `POST /sessions/start-topic`, `GET /plans`, `POST /plans/sessions`, `GET /recommendations` endpoints missing or 501
+
+### Readiness Recommendation
+
+**Dashboard UI: Ready for external review — NOT ready for production merge**
+
+The code quality is clean (lint, format, types all pass). The 10 dashboard components are implemented and structurally match the Stitch reference. The gap list is complete and actionable. Production merge is blocked by: (1) no PostgreSQL-free backend startup path, (2) no browser screenshots for visual sign-off, (3) `TestCrossTenantIsolation` stubs, and (4) pending independent review of commit `6373fb3`.
