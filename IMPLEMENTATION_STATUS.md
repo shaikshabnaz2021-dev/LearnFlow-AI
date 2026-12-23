@@ -637,7 +637,7 @@ pyproject.toml
 IMPLEMENTATION_STATUS.md
 ```
 
-Note: `.github/workflows/ci.yml` — no duplicate `pip install` and no `continue-on-error` on `contract-tests` were found; no changes made (confirmed at HEAD).
+Note: `.github/workflows/ci.yml` — duplicate `pip install ruff mypy bandit` identified and removed from the `lint-and-typecheck` job install step (ruff, mypy, bandit are already declared in `[dev]` extras in `pyproject.toml` lines 61–63, so the second install was redundant). `continue-on-error` on `contract-tests` was absent; no change needed there.
 
 ### Test Results
 

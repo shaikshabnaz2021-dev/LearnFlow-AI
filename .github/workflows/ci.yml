@@ -46,7 +46,6 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -e .[dev]
-          pip install ruff mypy bandit
 
       - name: Run Ruff (lint + format check)
         run: ruff check src/ tests/
