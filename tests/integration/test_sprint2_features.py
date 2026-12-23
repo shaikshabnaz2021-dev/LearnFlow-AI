@@ -20,7 +20,9 @@ from src.skills.synthesize_sources.extractor import Synthesizer
 # ============================================================
 
 
-@pytest.mark.skip(reason="Phase 2 Sprint 2: sync_calendar skill not yet implemented (scaffolded only)")
+@pytest.mark.skip(
+    reason="Phase 2 Sprint 2: sync_calendar skill not yet implemented (scaffolded only)"
+)
 class TestCalendarSync:
     """Tests for Google Calendar sync skill (P2)."""
 
@@ -125,7 +127,9 @@ class TestICSExport:
 # ============================================================
 
 
-@pytest.mark.skip(reason="Phase 2 Sprint 2: synthesize_sources skill not yet implemented (scaffolded only)")
+@pytest.mark.skip(
+    reason="Phase 2 Sprint 2: synthesize_sources skill not yet implemented (scaffolded only)"
+)
 class TestSynthesisSources:
     """Tests for cross-source synthesis skill (P2)."""
 
@@ -233,7 +237,9 @@ class TestSynthesisSources:
 # ============================================================
 
 
-@pytest.mark.skip(reason="Phase 2 Sprint 2: deadline_scheduler skill not yet implemented (scaffolded only)")
+@pytest.mark.skip(
+    reason="Phase 2 Sprint 2: deadline_scheduler skill not yet implemented (scaffolded only)"
+)
 class TestDeadlineScheduler:
     """Tests for deadline-aware scheduler (P2)."""
 
@@ -353,7 +359,9 @@ class TestDeadlineScheduler:
 # ============================================================
 
 
-@pytest.mark.skip(reason="Phase 2 Sprint 2: generate_free_recall skill not yet implemented (scaffolded only)")
+@pytest.mark.skip(
+    reason="Phase 2 Sprint 2: generate_free_recall skill not yet implemented (scaffolded only)"
+)
 class TestFreeRecall:
     """Tests for free-recall prompt generation (P2)."""
 
@@ -421,7 +429,9 @@ class TestFreeRecall:
 # ============================================================
 
 
-@pytest.mark.skip(reason="Phase 2 Sprint 2: generate_exercise difficulty progression not yet implemented (scaffolded only)")
+@pytest.mark.skip(
+    reason="Phase 2 Sprint 2: generate_exercise difficulty progression not yet implemented (scaffolded only)"
+)
 class TestExerciseDifficulty:
     """Tests for exercise difficulty progression (P2)."""
 
@@ -510,7 +520,9 @@ class TestExerciseDifficulty:
 # ============================================================
 
 
-@pytest.mark.skip(reason="Phase 2 Sprint 2: evaluate_exercise skill not yet implemented (scaffolded only)")
+@pytest.mark.skip(
+    reason="Phase 2 Sprint 2: evaluate_exercise skill not yet implemented (scaffolded only)"
+)
 class TestExerciseEvaluation:
     """Tests for exercise evaluation skill."""
 
@@ -600,7 +612,9 @@ class TestExerciseEvaluation:
 # ============================================================
 
 
-@pytest.mark.skip(reason="Phase 2 Sprint 2: E2E journeys require Playwright runner not yet configured")
+@pytest.mark.skip(
+    reason="Phase 2 Sprint 2: E2E journeys require Playwright runner not yet configured"
+)
 class TestE2EJourneys:
     """End-to-end journey tests (E2E)."""
 
@@ -674,7 +688,9 @@ class TestCrossTenantIsolation:
 # ============================================================
 
 
-@pytest.mark.skip(reason="Phase 2 Sprint 2: load tests require k6/Locust infrastructure not yet configured")
+@pytest.mark.skip(
+    reason="Phase 2 Sprint 2: load tests require k6/Locust infrastructure not yet configured"
+)
 class TestLoadPerformance:
     """Load/performance tests (run separately)."""
 
