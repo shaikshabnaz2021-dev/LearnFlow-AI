@@ -83,7 +83,7 @@ class TestTextChunker:
 
         chunker = TextChunker()
 
-        with pytest.raises((ValueError, ChunkingError), match="[Ee]mpty|empty"):
+        with pytest.raises((ValueError, ChunkingError), match=r"[Ee]mpty|empty"):
             await chunker.chunk({"text": ""})
 
     @pytest.mark.asyncio
