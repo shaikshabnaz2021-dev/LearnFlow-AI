@@ -1,0 +1,13 @@
+OK: src.api.routes.auth
+OK: src.api.routes.memory
+OK: src.api.routes.plans
+OK: src.api.routes.analytics
+OK: src.api.routes.sources
+FASTAPI_APP: created successfully
+  GET,HEAD /api/v1/openapi.json
+  GET,HEAD /docs
+  GET,HEAD /docs/oauth2-redirect
+  GET,HEAD /redoc
+  GET /health
+  GET /ready
+  GET /metrics

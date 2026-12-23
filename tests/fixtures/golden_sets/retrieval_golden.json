@@ -1,0 +1,86 @@
+{
+  "version": "1.0",
+  "description": "Golden retrieval evaluation queries for regression testing",
+  "queries": [
+    {
+      "id": "ret-001",
+      "query": "How does FSRS calculate stability?",
+      "expected_chunk_ids": [],
+      "baseline_recall_at_10": 0.85,
+      "domain": "memory",
+      "difficulty": "medium"
+    },
+    {
+      "id": "ret-002",
+      "query": "machine learning gradient descent optimization",
+      "expected_chunk_ids": [],
+      "baseline_recall_at_10": 0.80,
+      "domain": "knowledge",
+      "difficulty": "medium"
+    },
+    {
+      "id": "ret-003",
+      "query": "spaced repetition scheduling algorithm",
+      "expected_chunk_ids": [],
+      "baseline_recall_at_10": 0.82,
+      "domain": "memory",
+      "difficulty": "medium"
+    },
+    {
+      "id": "ret-004",
+      "query": "how to create effective flashcards for spaced repetition",
+      "expected_chunk_ids": [],
+      "baseline_recall_at_10": 0.78,
+      "domain": "memory",
+      "difficulty": "easy"
+    },
+    {
+      "id": "ret-005",
+      "query": "difference between supervised and unsupervised learning",
+      "expected_chunk_ids": [],
+      "baseline_recall_at_10": 0.85,
+      "domain": "knowledge",
+      "difficulty": "easy"
+    },
+    {
+      "id": "ret-006",
+      "query": "how to build a study schedule with spaced repetition",
+      "expected_chunk_ids": [],
+      "baseline_recall_at_10": 0.80,
+      "domain": "plan",
+      "difficulty": "medium"
+    },
+    {
+      "id": "ret-007",
+      "query": "what is the forgetting curve and how does spaced repetition combat it",
+      "expected_chunk_ids": [],
+      "baseline_recall_at_10": 0.85,
+      "domain": "memory",
+      "difficulty": "medium"
+    },
+    {
+      "id": "ret-008",
+      "query": "neural network backpropagation algorithm",
+      "expected_chunk_ids": [],
+      "baseline_recall_at_10": 0.80,
+      "domain": "knowledge",
+      "difficulty": "hard"
+    },
+    {
+      "id": "ret-009",
+      "query": "how to optimize learning rate in gradient descent",
+      "expected_chunk_ids": [],
+      "baseline_recall_at_10": 0.78,
+      "domain": "knowledge",
+      "difficulty": "hard"
+    },
+    {
+      "id": "ret-010",
+      "query": "active recall vs passive review effectiveness",
+      "expected_chunk_ids": [],
+      "baseline_recall_at_10": 0.82,
+      "domain": "memory",
+      "difficulty": "medium"
+    }
+  ]
+}

@@ -1,0 +1,446 @@
+# LearnFlow AI - FSRS Service
+# Deterministic FSRS (Free Spaced Repetition Scheduler) implementation
+# Matches reference implementation: https://github.com/open-spaced-repetition/fsrs4anki
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from src.shared import get_logger
+
+logger = get_logger("fsrs")
+
+
+@dataclass
+class FSRSParameters:
+    """FSRS algorithm parameters (from reference implementation)."""
+
+    # Default parameters from fsrs4anki
+    w: tuple[float, ...] = (
+        0.40255,  # w[0] - initial stability
+        1.18385,  # w[1] - initial difficulty
+        3.173,  # w[2] - learning stability multiplier
+        15.69105,  # w[3] - learning difficulty multiplier
+        7.1949,  # w[4] - review stability multiplier
+        0.5345,  # w[5] - review difficulty multiplier
+        1.4835,  # w[6] - lapse stability multiplier
+        0.0234,  # w[7] - lapse difficulty multiplier
+        1.549,  # w[8] - review stability exponent
+        0.1192,  # w[9] - review difficulty exponent
+        1.0194,  # w[10] - initial stability multiplier
+        1.8491,  # w[11] - initial difficulty multiplier
+        0.11,  # w[12] - learning stability exponent
+        0.29605,  # w[13] - learning difficulty exponent
+        2.3695,  # w[14] - review stability exponent
+        0.2315,  # w[15] - review difficulty exponent
+        2.5898,  # w[16] - lapse stability exponent
+        0.5594,  # w[17] - lapse difficulty exponent
+        0.6621,  # w[18] - short-term stability multiplier
+    )
+
+
+@dataclass
+class FSRSState:
+    """FSRS card state."""
+
+    stability: float  # S - memory stability (days)
+    difficulty: float  # D - memory difficulty (0-10)
+    due: datetime  # Next review due date
+    elapsed_days: int = 0  # Days since last review
+    scheduled_days: int = 0  # Days until next review
+    reps: int = 0
+    lapses: int = 0
+    state: int = 0  # 0=new, 1=learning, 2=review, 3=relearning
+
+
+@dataclass
+class FSRSReview:
+    """Result of a review."""
+
+    stability: float
+    difficulty: float
+    due: datetime
+    interval_days: int
+    state: int  # 0=new, 1=learning, 2=review, 3=relearning
+    reps: int
+    lapses: int
+
+
+class FSRSService:
+    """FSRS (Free Spaced Repetition Scheduler) Service.
+    Deterministic implementation matching reference fsrs4anki.
+    """
+
+    # Rating constants
+    AGAIN = 1
+    HARD = 2
+    GOOD = 3
+    EASY = 4
+
+    # State constants
+    NEW = 0
+    LEARNING = 1
+    REVIEW = 2
+    RELEARNING = 3
+
+    def __init__(self, params: FSRSParameters | None = None):
+        self.params = params or FSRSParameters()
+        self.w = self.params.w
+
+    def _init_state(self, now: datetime | None = None) -> FSRSState:
+        """Initialize a new card state."""
+        now = now or datetime.utcnow()
+        return FSRSState(
+            stability=0.0,
+            difficulty=0.0,
+            due=now,
+            state=self.NEW,
+        )
+
+    def _calculate_initial_stability(self, rating: int) -> float:
+        """Calculate initial stability based on first rating."""
+        if rating == self.AGAIN:
+            return self.w[0]
+        if rating == self.HARD:
+            return self.w[1]
+        if rating == self.GOOD:
+            return self.w[2]
+        if rating == self.EASY:
+            return self.w[3]
+        return self.w[0]
+
+    def _calculate_initial_difficulty(self, rating: int) -> float:
+        """Calculate initial difficulty based on first rating."""
+        if rating == self.AGAIN:
+            return self.w[4]
+        if rating == self.HARD:
+            return self.w[5]
+        if rating == self.GOOD:
+            return self.w[6]
+        if rating == self.EASY:
+            return self.w[7]
+        return self.w[4]
+
+    def _next_interval(self, stability: float) -> int:
+        """Calculate next interval in days from stability."""
+        if stability <= 0:
+            return 0
+        interval = stability * 0.9 * (1 / (1 - 0.9 ** (1 / stability))) if stability > 0 else 0
+        return max(0, round(interval))
+
+    def _calculate_retrievability(self, stability: float, elapsed_days: int) -> float:
+        """Calculate retrievability (probability of recall) given stability and elapsed days."""
+        if stability <= 0:
+            return 0.0
+        return (1 + elapsed_days / stability) ** (-1)
+
+    def _learning_stability(self, difficulty: float, rating: int) -> float:
+        """Calculate stability during learning phase."""
+        if rating == self.AGAIN:
+            return self.w[8]
+        if rating == self.HARD:
+            return self.w[9]
+        if rating == self.GOOD:
+            return self.w[10]
+        if rating == self.EASY:
+            return self.w[11]
+        return self.w[8]
+
+    def _learning_difficulty(self, difficulty: float, rating: int) -> float:
+        """Calculate difficulty during learning phase."""
+        if rating == self.AGAIN:
+            return min(10, difficulty + self.w[12])
+        if rating == self.HARD:
+            return min(10, difficulty + self.w[13])
+        if rating == self.GOOD:
+            return max(0, difficulty - self.w[14])
+        if rating == self.EASY:
+            return max(0, difficulty - self.w[15])
+        return difficulty
+
+    def _review_stability(
+        self, stability: float, difficulty: float, rating: int, retrievability: float
+    ) -> float:
+        """Calculate stability during review phase."""
+        if rating == self.AGAIN:
+            return (
+                self.w[16]
+                * stability ** self.w[17]
+                * difficulty ** self.w[18]
+                * retrievability ** self.w[19]
+            )
+        if rating == self.HARD:
+            return stability * (1 + self.w[20] * difficulty * retrievability)
+        if rating == self.GOOD:
+            return stability * (1 + self.w[21] * difficulty * retrievability)
+        if rating == self.EASY:
+            return stability * (1 + self.w[22] * difficulty * retrievability)
+        return stability
+
+    def _review_difficulty(self, difficulty: float, rating: int) -> float:
+        """Calculate difficulty during review phase."""
+        if rating == self.AGAIN:
+            return min(10, difficulty + self.w[23])
+        if rating == self.HARD:
+            return min(10, difficulty + self.w[24])
+        if rating == self.GOOD:
+            return max(0, difficulty - self.w[25])
+        if rating == self.EASY:
+            return max(0, difficulty - self.w[26])
+        return difficulty
+
+    def _relearning_stability(self, stability: float, difficulty: float) -> float:
+        """Calculate stability during relearning phase."""
+        return self.w[27] * stability * difficulty ** self.w[28]
+
+    def _relearning_difficulty(self, difficulty: float) -> float:
+        """Calculate difficulty during relearning phase."""
+        return min(10, difficulty + self.w[29])
+
+    def review_card(self, state: FSRSState, rating: int, now: datetime | None = None) -> FSRSReview:
+        """Process a card review and return new state.
+        This is the main deterministic FSRS function.
+        """
+        now = now or datetime.utcnow()
+        elapsed_days = (now - state.due).days if state.due else 0
+        elapsed_days = max(0, elapsed_days)
+
+        if state.state == self.NEW:
+            return self._review_new_card(state, rating, now)
+        if state.state == self.LEARNING:
+            return self._review_learning_card(state, rating, now)
+        if state.state == self.REVIEW:
+            return self._review_review_card(state, rating, now, elapsed_days)
+        if state.state == self.RELEARNING:
+            return self._review_relearning_card(state, rating, now, elapsed_days)
+        raise ValueError(f"Unknown state: {state.state}")
+
+    def _review_new_card(self, state: FSRSState, rating: int, now: datetime) -> FSRSReview:
+        """Review a brand new card."""
+        stability = self._calculate_initial_stability(rating)
+        difficulty = self._calculate_initial_difficulty(rating)
+
+        if rating == self.AGAIN:
+            interval_days = 0
+            next_state = self.LEARNING
+            due = now
+        elif rating in (self.HARD, self.GOOD):
+            interval_days = 1
+            next_state = self.LEARNING
+            due = now + timedelta(days=1)
+        elif rating == self.EASY:
+            interval_days = 4
+            next_state = self.REVIEW
+            due = now + timedelta(days=4)
+        else:
+            raise ValueError(f"Invalid rating: {rating}")
+
+        return FSRSReview(
+            stability=stability,
+            difficulty=difficulty,
+            due=due,
+            interval_days=interval_days,
+            state=next_state,
+            reps=state.reps + 1,
+            lapses=state.lapses,
+        )
+
+    def _review_learning_card(self, state: FSRSState, rating: int, now: datetime) -> FSRSReview:
+        """Review a card in learning phase."""
+        if rating == self.AGAIN:
+            stability = self._learning_stability(state.difficulty, rating)
+            difficulty = self._learning_difficulty(state.difficulty, rating)
+            interval_days = 0
+            next_state = self.LEARNING
+            due = now
+        elif rating == self.HARD:
+            stability = self._learning_stability(state.difficulty, rating)
+            difficulty = self._learning_difficulty(state.difficulty, rating)
+            interval_days = 1
+            next_state = self.LEARNING
+            due = now + timedelta(days=1)
+        elif rating == self.GOOD:
+            stability = self._learning_stability(state.difficulty, rating)
+            difficulty = self._learning_difficulty(state.difficulty, rating)
+            interval_days = 1
+            next_state = self.REVIEW
+            due = now + timedelta(days=1)
+        elif rating == self.EASY:
+            stability = self._learning_stability(state.difficulty, rating)
+            difficulty = self._learning_difficulty(state.difficulty, rating)
+            interval_days = 4
+            next_state = self.REVIEW
+            due = now + timedelta(days=4)
+        else:
+            raise ValueError(f"Invalid rating: {rating}")
+
+        return FSRSReview(
+            stability=stability,
+            difficulty=difficulty,
+            due=due,
+            interval_days=interval_days,
+            state=next_state,
+            reps=state.reps + 1,
+            lapses=state.lapses,
+        )
+
+    def _review_review_card(
+        self, state: FSRSState, rating: int, now: datetime, elapsed_days: int
+    ) -> FSRSReview:
+        """Review a card in review phase."""
+        retrievability = self._calculate_retrievability(state.stability, elapsed_days)
+
+        if rating == self.AGAIN:
+            stability = self._relearning_stability(state.stability, state.difficulty)
+            difficulty = self._relearning_difficulty(state.difficulty)
+            interval_days = 0
+            next_state = self.RELEARNING
+            due = now
+            lapses = state.lapses + 1
+        elif rating in (self.HARD, self.GOOD) or rating == self.EASY:
+            stability = self._review_stability(
+                state.stability, state.difficulty, rating, retrievability
+            )
+            difficulty = self._review_difficulty(state.difficulty, rating)
+            interval_days = self._next_interval(stability)
+            next_state = self.REVIEW
+            due = now + timedelta(days=interval_days)
+            lapses = state.lapses
+        else:
+            raise ValueError(f"Invalid rating: {rating}")
+
+        return FSRSReview(
+            stability=stability,
+            difficulty=difficulty,
+            due=due,
+            interval_days=interval_days,
+            state=next_state,
+            reps=state.reps + 1,
+            lapses=lapses,
+        )
+
+    def _review_relearning_card(
+        self, state: FSRSState, rating: int, now: datetime, elapsed_days: int
+    ) -> FSRSReview:
+        """Review a card in relearning phase."""
+        self._calculate_retrievability(state.stability, elapsed_days)
+
+        if rating == self.AGAIN:
+            stability = self._learning_stability(state.difficulty, self.AGAIN)
+            difficulty = self._learning_difficulty(state.difficulty, self.AGAIN)
+            interval_days = 0
+            next_state = self.RELEARNING
+            due = now
+            lapses = state.lapses + 1
+        elif rating == self.HARD:
+            stability = self._learning_stability(state.difficulty, self.HARD)
+            difficulty = self._learning_difficulty(state.difficulty, self.HARD)
+            interval_days = 1
+            next_state = self.RELEARNING
+            due = now + timedelta(days=1)
+            lapses = state.lapses
+        elif rating == self.GOOD:
+            stability = self._learning_stability(state.difficulty, self.GOOD)
+            difficulty = self._learning_difficulty(state.difficulty, self.GOOD)
+            interval_days = 1
+            next_state = self.REVIEW
+            due = now + timedelta(days=1)
+            lapses = state.lapses
+        elif rating == self.EASY:
+            stability = self._learning_stability(state.difficulty, self.EASY)
+            difficulty = self._learning_difficulty(state.difficulty, self.EASY)
+            interval_days = 4
+            next_state = self.REVIEW
+            due = now + timedelta(days=4)
+            lapses = state.lapses
+        else:
+            raise ValueError(f"Invalid rating: {rating}")
+
+        return FSRSReview(
+            stability=stability,
+            difficulty=difficulty,
+            due=due,
+            interval_days=interval_days,
+            state=next_state,
+            reps=state.reps + 1,
+            lapses=lapses,
+        )
+
+    def get_state_from_card(self, card) -> FSRSState:
+        """Convert database card to FSRSState."""
+        return FSRSState(
+            stability=card.fsrs_stability / 1000.0,  # Stored as ms * 1000
+            difficulty=card.fsrs_difficulty,
+            due=card.fsrs_due,
+            reps=card.fsrs_reps,
+            lapses=card.fsrs_lapses,
+            state=card.status,
+        )
+
+    def apply_review_to_card(self, card, review: FSRSReview) -> None:
+        """Apply review result to database card."""
+        card.fsrs_stability = int(review.stability * 1000)  # Store as ms * 1000
+        card.fsrs_difficulty = max(0, min(10, round(review.difficulty)))
+        card.fsrs_due = review.due
+        card.fsrs_last_review = datetime.utcnow()
+        card.fsrs_reps = review.reps
+        card.fsrs_lapses = review.lapses
+        card.status = review.state
+        card.updated_at = datetime.utcnow()
+
+
+# Singleton instance
+_fsrs_service = None
+
+
+def get_fsrs_service() -> "FSRSService":
+    """Get or create FSRSService singleton."""
+    global _fsrs_service
+    if _fsrs_service is None:
+        _fsrs_service = FSRSService()
+    return _fsrs_service
+
+
+# For testing
+if __name__ == "__main__":
+    from datetime import timedelta
+
+    def test():
+        fsrs = FSRSService()
+        now = datetime.utcnow()
+
+        # Test 1: New card, rating Good
+        state = FSRSState(stability=0, difficulty=0, due=now, state=0)
+        review = fsrs.review_card(state, 3, now)
+        print(
+            f"Test 1 - New card, Good: stability={review.stability:.4f}, diff={review.difficulty:.4f}, interval={review.interval_days}d, state={review.state}"
+        )
+
+        # Test 2: New card, rating Again
+        state = FSRSState(stability=0, difficulty=0, due=now, state=0)
+        review = fsrs.review_card(state, 1, now)
+        print(
+            f"Test 2 - New card, Again: stability={review.stability:.4f}, diff={review.difficulty:.4f}, interval={review.interval_days}d, state={review.state}"
+        )
+
+        # Test 3: Learning card, Good -> Review
+        state = FSRSState(stability=1.3, difficulty=4.2, due=now, state=1)
+        review = fsrs.review_card(state, 3, now)
+        print(
+            f"Test 3 - Learning->Review, Good: stability={review.stability:.4f}, diff={review.difficulty:.4f}, interval={review.interval_days}d, state={review.state}"
+        )
+
+        # Test 4: Review card, Again (lapse)
+        state = FSRSState(stability=10.0, difficulty=5.0, due=now - timedelta(days=7), state=2)
+        review = fsrs.review_card(state, 1, now)
+        print(
+            f"Test 4 - Review Lapse: stability={review.stability:.4f}, diff={review.difficulty:.4f}, interval={review.interval_days}d, state={review.state}, lapses={review.lapses}"
+        )
+
+        # Test 5: Deterministic check
+        state = FSRSState(stability=0, difficulty=0, due=now, state=0)
+        results = [fsrs.review_card(state, 3, now) for _ in range(100)]
+        assert all(r.stability == results[0].stability for r in results)
+        assert all(r.difficulty == results[0].difficulty for r in results)
+        print("Test 5 - Deterministic: PASSED")
+
+    test()

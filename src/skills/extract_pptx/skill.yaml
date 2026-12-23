@@ -1,0 +1,90 @@
+name: extract_pptx
+version: "1.0.0"
+description: "Extract content from PPTX presentations"
+owning_agent: "knowledge"
+tags: ["extraction", "pptx", "powerpoint", "presentation"]
+
+inputs:
+  file_path:
+    type: string
+    description: "Local file path to PPTX file"
+    required: true
+  s3_key:
+    type: string
+    description: "S3 key if file is in S3"
+    required: false
+  s3_bucket:
+    type: string
+    description: "S3 bucket if file is in S3"
+    required: false
+  extract_notes:
+    type: boolean
+    description: "Whether to extract speaker notes"
+    required: false
+    default: true
+  extract_images:
+    type: boolean
+    description: "Whether to extract images (future)"
+    required: false
+    default: false
+
+outputs:
+  title:
+    type: string
+    description: "Presentation title"
+  slides:
+    type: array
+    items:
+      type: object
+      properties:
+        slide_index:
+          type: integer
+        title:
+          type: string
+        content:
+          type: string
+        notes:
+          type: string
+        shapes:
+          type: array
+          items:
+            type: object
+            properties:
+              shape_type:
+                type: string
+              text:
+                type: string
+              left:
+                type: integer
+              top:
+                type: integer
+              width:
+                type: integer
+              height:
+                type: integer
+    description: "Extracted slides with content and layout"
+  chunks:
+    type: array
+    items:
+      type: object
+      properties:
+        chunk_index:
+          type: integer
+        content:
+          type: string
+        token_count:
+          type: integer
+        metadata:
+          type: object
+    description: "Text chunks ready for embedding"
+
+permissions: []
+budgets:
+  timeout_seconds: 60
+  max_tokens: 0
+  max_cost_usd: 0.0
+
+data_egress: none
+provenance:
+  extractor: "python-pptx"
+  version: "1.0.0"

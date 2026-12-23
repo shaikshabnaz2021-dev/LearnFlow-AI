@@ -1,0 +1,76 @@
+name: generate_exercise
+version: "1.0.0"
+description: "Generate applied exercises (scenario, coding, essay, MCQ, project) with rubric"
+owning_agent: "application"
+tags: ["generation", "exercise", "application", "assessment", "rubric"]
+
+inputs:
+  concept_id:
+    type: string
+    format: uuid
+    description: "Target concept for exercise"
+    required: true
+  concept_name:
+    type: string
+    description: "Name of the target concept"
+    required: true
+  concept_definition:
+    type: string
+    description: "Definition of the concept"
+    required: true
+  exercise_type:
+    type: string
+    enum: ["scenario", "coding", "essay", "mcq", "project"]
+    description: "Type of exercise to generate"
+    required: true
+  difficulty:
+    type: string
+    enum: ["beginner", "applied", "interview"]
+    description: "Difficulty level"
+    required: false
+    default: "beginner"
+  context:
+    type: string
+    description: "Additional context or scenario setup"
+    required: false
+    default: ""
+  model_id:
+    type: string
+    description: "LLM model to use"
+    required: false
+    default: "gpt-4o-mini"
+
+outputs:
+  exercise_id:
+    type: string
+    format: uuid
+    description: "Generated exercise ID"
+  exercise_type:
+    type: string
+  prompt_md:
+    type: string
+    description: "Exercise prompt in markdown"
+  rubric:
+    type: object
+    description: "Structured evaluation rubric with criteria and weights"
+  difficulty:
+    type: string
+  expected_answer_shape:
+    type: object
+    description: "JSON schema for expected answer structure"
+  metadata:
+    type: object
+
+permissions:
+  - model_gateway:complete
+  - model_gateway:generate_structured
+
+budgets:
+  timeout_seconds: 90
+  max_tokens: 6000
+  max_cost_usd: 0.30
+
+data_egress: openai
+provenance:
+  generator: "ModelGateway + Structured Output"
+  version: "1.0.0"

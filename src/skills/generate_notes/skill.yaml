@@ -1,0 +1,85 @@
+name: generate_notes
+version: "1.0.0"
+description: "Generate structured learning notes from source chunks with citations"
+owning_agent: "knowledge"
+tags: ["generation", "notes", "knowledge", "citations"]
+
+inputs:
+  chunks:
+    type: array
+    items:
+      type: object
+      properties:
+        chunk_index:
+          type: integer
+        content:
+          type: string
+        token_count:
+          type: integer
+        metadata:
+          type: object
+    description: "Source chunks to generate notes from"
+    required: true
+  source_title:
+    type: string
+    description: "Title of the source"
+    required: true
+  source_type:
+    type: string
+    enum: ["youtube", "pdf", "text", "markdown", "audio", "video"]
+    required: true
+  style:
+    type: string
+    enum: ["summary", "standard", "deep"]
+    description: "Note depth style"
+    required: false
+    default: "standard"
+  model_id:
+    type: string
+    description: "LLM model to use"
+    required: false
+    default: "gpt-4o-mini"
+
+outputs:
+  title:
+    type: string
+    description: "Generated notes title"
+  content_md:
+    type: string
+    description: "Generated notes in markdown"
+  citations:
+    type: object
+    description: "Citation mapping: claim_id -> chunk_index"
+  key_concepts:
+    type: array
+    items:
+      type: object
+      properties:
+        name:
+          type: string
+        definition:
+          type: string
+        chunk_indices:
+          type: array
+          items:
+            type: integer
+    description: "Key concepts extracted with source citations"
+
+  model_id:
+    type: string
+
+  generation_metadata:
+    type: object
+
+permissions:
+  - model_gateway:complete
+
+budgets:
+  timeout_seconds: 120
+  max_tokens: 8000
+  max_cost_usd: 0.50
+
+data_egress: openai
+provenance:
+  generator: "ModelGateway"
+  version: "1.0.0"

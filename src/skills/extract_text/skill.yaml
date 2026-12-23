@@ -1,0 +1,58 @@
+name: extract_text
+version: "1.0.0"
+description: "Extract and clean plain text or markdown content"
+owning_agent: "knowledge"
+tags: ["extraction", "text", "markdown"]
+
+inputs:
+  content:
+    type: string
+    description: "Raw text or markdown content"
+    required: true
+  source_type:
+    type: string
+    enum: ["text", "markdown"]
+    description: "Type of text content"
+    required: true
+    default: "text"
+  metadata:
+    type: object
+    description: "Additional metadata"
+    required: false
+    default: {}
+
+outputs:
+  chunks:
+    type: array
+    items:
+      type: object
+      properties:
+        chunk_index:
+          type: integer
+        content:
+          type: string
+        token_count:
+          type: integer
+        metadata:
+          type: object
+    description: "Cleaned text chunks"
+
+  total_chunks:
+    type: integer
+
+  cleaning_applied:
+    type: array
+    items:
+      type: string
+    description: "List of cleaning operations applied"
+
+permissions: []
+budgets:
+  timeout_seconds: 30
+  max_tokens: 0
+  max_cost_usd: 0.0
+
+data_egress: none
+provenance:
+  extractor: "builtin"
+  version: "1.0.0"

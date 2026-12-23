@@ -1,0 +1,88 @@
+name: generate_infographic
+version: "1.0.0"
+description: "Generate 6-image educational infographic from concepts"
+owning_agent: "visual"
+tags: ["generation", "infographic", "visualization", "education"]
+
+inputs:
+  concept_sets:
+    type: array
+    items:
+      type: object
+      properties:
+        concept_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        key_points:
+          type: array
+          items:
+            type: string
+        visual_type:
+          type: string
+          enum: ["process", "comparison", "timeline", "hierarchy", "statistics", "concept_map"]
+        priority:
+          type: integer
+    description: "Sets of concepts to visualize as infographic panels"
+    required: true
+  source_title:
+    type: string
+    description: "Title of the source material"
+    required: true
+  theme:
+    type: string
+    enum: ["light", "dark", "educational", "minimal"]
+    description: "Visual theme for infographic"
+    required: false
+    default: "educational"
+  model_id:
+    type: string
+    description: "LLM model to use for content planning"
+    required: false
+    default: "gpt-4o-mini"
+
+outputs:
+  infographic_panels:
+    type: array
+    items:
+      type: object
+      properties:
+        panel_index:
+          type: integer
+        title:
+          type: string
+        visual_type:
+          type: string
+        mermaid_code:
+          type: string
+        svg_output:
+          type: string
+        content_summary:
+          type: string
+    description: "6 infographic panels with Mermaid/SVG rendering"
+  layout:
+    type: object
+    properties:
+      grid:
+        type: string
+        enum: ["2x3", "3x2", "1x6"]
+      theme:
+        type: string
+    description: "Infographic layout specification"
+  metadata:
+    type: object
+
+permissions:
+  - model_gateway:complete
+  - model_gateway:generate_structured
+
+budgets:
+  timeout_seconds: 120
+  max_tokens: 8000
+  max_cost_usd: 0.50
+
+data_egress: openai
+provenance:
+  generator: "ModelGateway + Mermaid"
+  version: "1.0.0"

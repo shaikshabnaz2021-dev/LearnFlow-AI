@@ -1,0 +1,96 @@
+{
+  "version": "1.0",
+  "description": "Golden exercise evaluation cases for regression testing",
+  "cases": [
+    {
+      "id": "ex-001",
+      "description": "Scenario exercise - gradient descent optimization",
+      "exercise_type": "scenario",
+      "difficulty": "applied",
+      "concept": "Gradient Descent",
+      "definition": "An optimization algorithm that iteratively minimizes a loss function by moving in the direction of the negative gradient.",
+      "context": "Optimizing a neural network for image classification",
+      "rubric": {
+        "criteria": [
+          {"name": "Concept Application", "weight": 0.4, "description": "Correctly applies the concept to the scenario"},
+          {"name": "Problem Analysis", "weight": 0.3, "description": "Accurately identifies the key elements and relationships"},
+          {"name": "Solution Quality", "weight": 0.3, "description": "Provides a well-reasoned, practical solution"}
+        ],
+        "passing_score": 0.7
+      },
+      "answer": {
+        "analysis": "The scenario requires applying gradient descent to optimize the neural network for image classification. Key considerations include learning rate selection, batch size, and gradient clipping.",
+        "solution": "Initialize learning rate at 0.01, use batch size 32, apply gradient clipping at 1.0, monitor validation loss, implement early stopping.",
+        "reasoning": "Gradient descent requires careful learning rate tuning to avoid divergence. Batch size 32 provides good gradient estimates. Gradient clipping prevents exploding gradients. Early stopping prevents overfitting."
+      },
+      "expected_evaluation": {
+        "passed": true,
+        "total_score_min": 0.7,
+        "min_criterion_scores": {
+          "Concept Application": 0.6,
+          "Problem Analysis": 0.6,
+          "Solution Quality": 0.6
+        }
+      }
+    },
+    {
+      "id": "ex-002",
+      "description": "Coding exercise - implement gradient descent",
+      "exercise_type": "coding",
+      "difficulty": "beginner",
+      "concept": "Gradient Descent",
+      "definition": "An optimization algorithm that iteratively minimizes a loss function by moving in the direction of the negative gradient.",
+      "context": "Implement gradient descent from scratch for linear regression",
+      "rubric": {
+        "criteria": [
+          {"name": "Correctness", "weight": 0.5, "description": "Code produces correct output for test cases"},
+          {"name": "Concept Application", "weight": 0.3, "description": "Correctly implements the target concept"},
+          {"name": "Code Quality", "weight": 0.2, "description": "Clean, readable, well-structured code"}
+        ],
+        "passing_score": 0.7
+      },
+      "answer": {
+        "code": "def gradient_descent(X, y, lr=0.01, epochs=1000):\n    w = np.zeros(X.shape[1])\n    b = 0\n    m = len(y)\n    for epoch in range(epochs):\n        y_pred = X @ w + b\n        error = y_pred - y\n        dw = (2/m) * X.T @ error\n        db = (2/m) * np.sum(error)\n        w -= lr * dw\n        b -= lr * db\n    return w, b",
+        "explanation": "Implements batch gradient descent for linear regression. Computes gradients of MSE loss w.r.t weights and bias, updates parameters using learning rate."
+      },
+      "expected_evaluation": {
+        "passed": true,
+        "total_score_min": 0.7,
+        "min_criterion_scores": {
+          "Correctness": 0.6,
+          "Concept Application": 0.6,
+          "Code Quality": 0.5
+        }
+      }
+    },
+    {
+      "id": "ex-003",
+      "description": "MCQ exercise - gradient descent concepts",
+      "exercise_type": "mcq",
+      "difficulty": "beginner",
+      "concept": "Gradient Descent",
+      "definition": "An optimization algorithm that iteratively minimizes a loss function by moving in the direction of the negative gradient.",
+      "context": "Understanding gradient descent behavior",
+      "rubric": {
+        "criteria": [
+          {"name": "Correct Answer", "weight": 1.0, "description": "Selects the correct option"}
+        ],
+        "passing_score": 1.0,
+        "correct_option": "B",
+        "explanations": {
+          "A": "Incorrect - gradient descent minimizes, not maximizes",
+          "B": "Correct - moves in direction of negative gradient",
+          "C": "Incorrect - that's gradient ascent",
+          "D": "Incorrect - gradient is a vector, not a scalar"
+        }
+      },
+      "answer": {
+        "selected_option": "B"
+      },
+      "expected_evaluation": {
+        "passed": true,
+        "total_score": 1.0
+      }
+    }
+  ]
+}

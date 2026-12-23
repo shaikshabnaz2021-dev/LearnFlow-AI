@@ -1,0 +1,97 @@
+name: extract_youtube
+version: "1.0.0"
+description: "Extract transcript and metadata from YouTube videos"
+owning_agent: "knowledge"
+tags: ["extraction", "youtube", "video", "transcript"]
+
+inputs:
+  url:
+    type: string
+    format: uri
+    pattern: "^(https?://)?(www\\.)?(youtube\\.com|youtu\\.be)/.+"
+    description: "YouTube video URL"
+    required: true
+  prefer_captions:
+    type: boolean
+    description: "Prefer official captions over auto-generated"
+    required: false
+    default: true
+  languages:
+    type: array
+    items:
+      type: string
+    description: "Preferred caption languages (e.g., ['en', 'en-US'])"
+    required: false
+    default: ["en", "en-US", "en-GB"]
+  fallback_to_audio:
+    type: boolean
+    description: "If no captions, download audio for transcription"
+    required: false
+    default: false
+
+outputs:
+  video_id:
+    type: string
+    description: "YouTube video ID"
+
+  title:
+    type: string
+    description: "Video title"
+
+  duration_seconds:
+    type: integer
+    description: "Video duration in seconds"
+
+  channel_name:
+    type: string
+    description: "Channel name"
+
+  transcript:
+    type: string
+    description: "Full transcript text"
+
+  chunks:
+    type: array
+    items:
+      type: object
+      properties:
+        chunk_index:
+          type: integer
+        content:
+          type: string
+        token_count:
+          type: integer
+        start_seconds:
+          type: number
+        end_seconds:
+          type: number
+        metadata:
+          type: object
+    description: "Transcript chunks with timestamps"
+
+  language:
+    type: string
+    description: "Detected/caption language"
+
+  caption_source:
+    type: string
+    enum: ["official", "auto-generated", "translated", "audio-transcription"]
+    description: "Source of captions"
+
+  extraction_method:
+    type: string
+    description: "Method used for extraction"
+
+permissions:
+  - youtube:read
+  - youtube:captions
+
+budgets:
+  timeout_seconds: 180
+  max_tokens: 0
+  max_cost_usd: 0.10
+
+data_egress: youtube.com
+provenance:
+  extractor: "youtube-transcript-api + youtube-dl"
+  version: "1.0.0"

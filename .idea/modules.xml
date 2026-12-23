@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/ShabNaaz.iml" filepath="$PROJECT_DIR$/.idea/ShabNaaz.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/learnflow-ai.iml" filepath="$PROJECT_DIR$/.idea/learnflow-ai.iml" />
     </modules>
   </component>
 </project>

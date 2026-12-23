@@ -1,0 +1,102 @@
+name: seo_surface
+version: "1.0.0"
+description: "SEO-optimized public content surface for sharing notes, cards, and plans"
+owning_agent: "growth"
+tags: ["seo", "public", "sharing", "sitemap", "schema", "og", "twitter"]
+
+inputs:
+  action:
+    type: string
+    enum: ["generate_meta", "generate_sitemap", "generate_robots", "generate_structured_data"]
+    description: "Action to perform"
+    required: true
+  resource_type:
+    type: string
+    enum: ["note", "card", "plan", "profile", "concept"]
+    description: "Type of resource to generate SEO for"
+    required: false
+  resource_id:
+    type: string
+    format: uuid
+    description: "Resource ID for metadata generation"
+    required: false
+  user_id:
+    type: string
+    format: uuid
+    description: "User ID for profile/share pages"
+    required: false
+  include_schema:
+    type: boolean
+    description: "Include Schema.org structured data"
+    required: false
+    default: true
+  include_og:
+    type: boolean
+    description="Include Open Graph tags"
+    required: false
+    default: true
+  include_twitter:
+    type: boolean
+    description="Include Twitter Card tags"
+    required: false
+    default: true
+
+outputs:
+  meta_tags:
+    type: array
+    items:
+      type: object
+      properties:
+        name:
+          type: string
+        content:
+          type: string
+        property:
+          type: string
+    description: "HTML meta tags for SEO"
+  structured_data:
+    type: object
+    description: "Schema.org structured data (JSON-LD)"
+  canonical_url:
+    type: string
+    format: uri
+    description: "Canonical URL for the resource"
+  sitemap_entries:
+    type: array
+    items:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        lastmod:
+          type: string
+          format: date-time
+        changefreq:
+          type: string
+          enum: ["always", "hourly", "daily", "weekly", "monthly", "yearly", "never"]
+        priority:
+          type: number
+          minimum: 0
+          maximum: 1
+    description: "Sitemap entries for sitemap.xml"
+  robots_txt:
+    type: string
+    description: "robots.txt content"
+  rss_feed:
+    type: string
+    description: "RSS/Atom feed XML"
+
+permissions:
+  - database:read
+  - model_gateway:complete
+
+budgets:
+  timeout_seconds: 30
+  max_tokens: 0
+  max_cost_usd: 0.05
+
+data_egress: none
+provenance:
+  generator: "SEOSurface"
+  version: "1.0.0"

@@ -1,0 +1,119 @@
+name: referral_program
+version: "1.0.0"
+description: "Referral program with viral coefficient tracking and reward distribution"
+owning_agent: "growth"
+tags: ["referral", "viral", "growth", "invite", "rewards"]
+
+inputs:
+  action:
+    type: string
+    enum: ["create_code", "redeem_code", "get_stats", "track_conversion"]
+    description: "Action to perform"
+    required: true
+  user_id:
+    type: string
+    format: uuid
+    description: "User ID performing the action"
+    required: true
+  referral_code:
+    type: string
+    description: "Referral code for redemption"
+    required: false
+  referrer_id:
+    type: string
+    format: uuid
+    description: "Referrer user ID (for tracking conversions)"
+    required: false
+
+outputs:
+  referral_code:
+    type: string
+    description: "Generated referral code"
+  referral_url:
+    type: string
+    description: "Shareable referral URL"
+  referrer_stats:
+    type: object
+    description: "Referrer statistics"
+    properties:
+      total_invites:
+        type: integer
+      successful_conversions:
+        type: integer
+      viral_coefficient:
+        type: number
+      rewards_earned:
+        type: array
+        items:
+          type: object
+          properties:
+            threshold:
+              type: integer
+            reward:
+              type: string
+              enum: ["week_pro", "month_pro", "quarter_pro", "year_pro"]
+      pending_rewards:
+        type: array
+        items:
+          type: object
+          properties:
+            threshold:
+              type: integer
+            reward:
+              type: string
+              enum: ["week_pro", "month_pro", "quarter_pro", "year_pro"]
+            progress:
+              type: integer
+            remaining:
+              type: integer
+    conversion_event:
+      type: object
+      description: "Conversion event details (when redeem_code action used)"
+      properties:
+        referrer_id:
+          type: string
+          format: uuid
+        referee_id:
+          type: string
+          format: uuid
+        referral_code:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        reward_triggered:
+          type: boolean
+        reward_type:
+            type: string
+            enum: ["week_pro", "month_pro", "quarter_pro", "year_pro"]
+    stats:
+      type: object
+      description: "Aggregate referral program statistics"
+      properties:
+        total_users:
+          type: integer
+        total_invites_sent:
+          type: integer
+        total_conversions:
+          type: integer
+        viral_coefficient:
+          type: number
+        conversion_rate:
+          type: number
+        avg_invites_per_user:
+          type: number
+
+permissions:
+  - database:read
+  - database:write
+  - model_gateway:complete
+
+budgets:
+  timeout_seconds: 30
+  max_tokens: 0
+  max_cost_usd: 0.10
+
+data_egress: none
+provenance:
+  generator: "ReferralProgram"
+  version: "1.0.0"

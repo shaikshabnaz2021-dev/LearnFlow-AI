@@ -1,0 +1,15 @@
+ERROR: streamlit_app.main: 'Page' object has no attribute '_title'
+OK: streamlit_app.components.sidebar
+OK: streamlit_app.components.header
+OK: streamlit_app.components.today_learning
+OK: streamlit_app.components.learning_plan
+OK: streamlit_app.components.learning_progress
+OK: streamlit_app.components.recommended_methods
+OK: streamlit_app.components.memory_vault
+OK: streamlit_app.components.smart_revision
+OK: streamlit_app.components.session_preview
+OK: streamlit_app.components.api_state
+OK: streamlit_app.theme.tokens
+OK: streamlit_app.theme.styles
+OK: streamlit_app.app_pages.dashboard
+IMPORT_ERRORS: 1

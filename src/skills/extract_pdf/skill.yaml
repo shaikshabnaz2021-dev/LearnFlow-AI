@@ -1,0 +1,73 @@
+name: extract_pdf
+version: "1.0.0"
+description: "Extract text content from PDF files with page-level granularity"
+owning_agent: "knowledge"
+tags: ["extraction", "pdf", "document"]
+
+inputs:
+  file_path:
+    type: string
+    description: "Local file path or S3 key to PDF file"
+    required: true
+  s3_bucket:
+    type: string
+    description: "S3 bucket name if file is in S3"
+    required: false
+  s3_key:
+    type: string
+    description: "S3 key if file is in S3"
+    required: false
+  max_pages:
+    type: integer
+    description: "Maximum pages to extract (0 = all)"
+    required: false
+    default: 0
+  extract_images:
+    type: boolean
+    description: "Whether to extract images (future)"
+    required: false
+    default: false
+
+outputs:
+  chunks:
+    type: array
+    items:
+      type: object
+      properties:
+        chunk_index:
+          type: integer
+        content:
+          type: string
+        token_count:
+          type: integer
+        page_number:
+          type: integer
+        metadata:
+          type: object
+    description: "Extracted text chunks with page references"
+
+  total_pages:
+    type: integer
+    description: "Total pages in PDF"
+
+  total_chunks:
+    type: integer
+    description: "Total chunks extracted"
+
+  extraction_method:
+    type: string
+    description: "Method used for extraction"
+
+permissions:
+  - s3:get_object
+  - s3:put_object
+
+budgets:
+  timeout_seconds: 120
+  max_tokens: 0
+  max_cost_usd: 0.05
+
+data_egress: none
+provenance:
+  extractor: "pypdf/pdfplumber"
+  version: "1.0.0"

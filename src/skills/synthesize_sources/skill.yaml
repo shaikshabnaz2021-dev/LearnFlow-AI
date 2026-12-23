@@ -1,0 +1,110 @@
+name: synthesize_sources
+version: "1.0.0"
+description: "Cross-source synthesis: compare, contrast, integrate, or gap analysis across multiple sources"
+owning_agent: "knowledge"
+tags: ["synthesis", "comparison", "analysis", "integration", "knowledge"]
+
+inputs:
+  source_ids:
+    type: array
+    items:
+      type: string
+      format: uuid
+    description: "Source IDs to synthesize (2-10 sources)"
+    required: true
+    minItems: 2
+    maxItems: 10
+  synthesis_type:
+    type: string
+    enum: ["compare", "contrast", "integrate", "gap_analysis"]
+    description: "Type of synthesis to perform"
+    required: true
+  model_id:
+    type: string
+    description: "LLM model to use"
+    required: false
+    default: "gpt-4o-mini"
+  focus_areas:
+    type: array
+    items:
+      type: string
+    description: "Specific topics or questions to focus on"
+    required: false
+
+outputs:
+  synthesis_report:
+    type: string
+    description: "Markdown synthesis report"
+  key_agreements:
+    type: array
+    items:
+      type: object
+      properties:
+        claim:
+          type: string
+        supporting_sources:
+          type: array
+          items:
+            type: string
+        confidence:
+          type: number
+    description: "Points where sources agree"
+  key_contradictions:
+    type: array
+    items:
+      type: object
+      properties:
+        claim:
+          type: string
+        conflicting_sources:
+          type: array
+          items:
+            type: string
+        resolution:
+          type: string
+        confidence:
+          type: number
+    description: "Points where sources disagree"
+  gap_analysis:
+    type: array
+    items:
+      type: object
+      properties:
+        topic:
+          type: string
+        missing_from:
+          type: array
+          items:
+            type: string
+        suggestion:
+          type: string
+    description: "Topics covered by some sources but missing from others"
+  citations:
+    type: array
+    items:
+      type: object
+      properties:
+        chunk_id:
+          type: string
+          format: uuid
+        text:
+          type: string
+        source_id:
+          type: string
+          format: uuid
+        source_title:
+          type: string
+    description: "Citations for all claims in the report"
+
+permissions:
+  - model_gateway:complete
+
+budgets:
+  timeout_seconds: 120
+  max_tokens: 8000
+  max_cost_usd: 0.50
+
+data_egress: openai
+provenance:
+  generator: "ModelGateway"
+  version: "1.0.0"

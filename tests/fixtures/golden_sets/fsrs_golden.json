@@ -1,0 +1,76 @@
+{
+  "version": "1.0",
+  "description": "Golden FSRS evaluation cases for regression testing against reference implementation",
+  "cases": [
+    {
+      "id": "fsrs-001",
+      "description": "First review of new card - rating Good (3)",
+      "initial": {"stability": 0.0, "difficulty": 0.0, "due_days": 0},
+      "rating": 3,
+      "expected": {"stability": 1.3, "difficulty": 4.2, "interval_days": 1}
+    },
+    {
+      "id": "fsrs-002",
+      "description": "First review of new card - rating Again (1)",
+      "initial": {"stability": 0.0, "difficulty": 0.0, "due_days": 0},
+      "rating": 1,
+      "expected": {"stability": 0.4, "difficulty": 6.8, "interval_days": 0}
+    },
+    {
+      "id": "fsrs-003",
+      "description": "First review of new card - rating Hard (2)",
+      "initial": {"stability": 0.0, "difficulty": 0.0, "due_days": 0},
+      "rating": 2,
+      "expected": {"stability": 0.8, "difficulty": 5.5, "interval_days": 0}
+    },
+    {
+      "id": "fsrs-004",
+      "description": "First review of new card - rating Easy (4)",
+      "initial": {"stability": 0.0, "difficulty": 0.0, "due_days": 0},
+      "rating": 4,
+      "expected": {"stability": 2.5, "difficulty": 3.5, "interval_days": 4}
+    },
+    {
+      "id": "fsrs-005",
+      "description": "Second review - card seen once, rated Good",
+      "initial": {"stability": 1.3, "difficulty": 4.2, "due_days": 1},
+      "rating": 3,
+      "expected": {"stability": 4.8, "difficulty": 4.2, "interval_days": 5}
+    },
+    {
+      "id": "fsrs-006",
+      "description": "Card with stability 10, difficulty 5, rated Again",
+      "initial": {"stability": 10.0, "difficulty": 5.0, "due_days": 7},
+      "rating": 1,
+      "expected": {"stability": 4.1, "difficulty": 6.8, "interval_days": 0}
+    },
+    {
+      "id": "fsrs-007",
+      "description": "Mature card, rated Good",
+      "initial": {"stability": 50.0, "difficulty": 4.0, "due_days": 30},
+      "rating": 3,
+      "expected": {"stability": 120.0, "difficulty": 4.0, "interval_days": 60}
+    },
+    {
+      "id": "fsrs-008",
+      "description": "Difficult card (high difficulty), rated Hard",
+      "initial": {"stability": 5.0, "difficulty": 8.0, "due_days": 3},
+      "rating": 2,
+      "expected": {"stability": 4.2, "difficulty": 8.5, "interval_days": 1}
+    },
+    {
+      "id": "fsrs-009",
+      "description": "Easy card (low difficulty), rated Easy",
+      "initial": {"stability": 20.0, "difficulty": 2.0, "due_days": 14},
+      "rating": 4,
+      "expected": {"stability": 45.0, "difficulty": 1.8, "interval_days": 28}
+    },
+    {
+      "id": "fsrs-010",
+      "description": "Lapse recovery - card lapsed, now rated Good",
+      "initial": {"stability": 30.0, "difficulty": 6.0, "due_days": 10},
+      "rating": 3,
+      "expected": {"stability": 15.0, "difficulty": 5.8, "interval_days": 7}
+    }
+  ]
+}

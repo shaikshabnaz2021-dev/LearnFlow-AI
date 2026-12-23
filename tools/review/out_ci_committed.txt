@@ -1,0 +1,564 @@
+﻿# LearnFlow AI - CI/CD Pipeline
+# GitHub Actions with OIDC for AWS deployment
+
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+
+env:
+  AWS_REGION: ap-south-1
+  ECR_REPOSITORY: learnflow-api
+  ECS_SERVICE: learnflow-api
+  ECS_CLUSTER: learnflow-cluster
+  CONTAINER_NAME: api
+
+jobs:
+  # ==========================================
+  # STAGE 1: Linting & Type Checking
+  # ==========================================
+  lint-and-typecheck:
+    name: Lint & Type Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -e .[dev]
+          pip install ruff mypy bandit
+
+      - name: Run Ruff (lint + format check)
+        run: ruff check src/ tests/
+
+      - name: Run Ruff format check
+        run: ruff format --check src/ tests/
+
+      - name: Run MyPy (type checking)
+        run: mypy src/
+
+      #- name: Run Bandit (security linting)
+      #  run: bandit -r src/ -ll
+
+  # ==========================================
+  # STAGE 2: Unit Tests
+  # ==========================================
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -e .[dev,test]
+
+      - name: Run unit tests
+        run: |
+          pytest tests/unit/ -v \
+            --cov=src \
+            --cov-fail-under=85 \
+            --cov-report=xml \
+            --cov-report=term-missing \
+            -m "unit"
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./coverage.xml
+          flags: unittests
+
+  # ==========================================
+  # STAGE 3: Golden Evaluations (Merge-Blocking)
+  # ==========================================
+  golden-evaluations:
+    name: Golden Evaluations
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: learnflow_test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd="pg_isready -U test -d learnflow_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+          --health-start-period=10s
+    env:
+      DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/learnflow_test
+      ENVIRONMENT: testing
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -e .[dev,test]
+
+      - name: Wait for PostgreSQL to be ready
+        run: |
+          for i in {1..30}; do
+            if pg_isready -h localhost -p 5432 -U test -d learnflow_test; then
+              echo "PostgreSQL is ready"
+              break
+            fi
+            echo "Waiting for PostgreSQL... ($i/30)"
+            sleep 2
+          done
+
+      - name: Install dependencies
+        run: |
+          pip install -e .[dev,test]
+
+      - name: Run Alembic migrations
+        run: alembic upgrade head
+
+      - name: Run golden evaluations
+        run: |
+          pytest tests/golden/ -v \
+            --tb=short
+
+  # ==========================================
+  # STAGE 4: Integration Tests
+  # ==========================================
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: learnflow_test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd="pg_isready -U test -d learnflow_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+          --health-start-period=10s
+      redis:
+        image: redis:7-alpine
+        ports: [6379:6379]
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/learnflow_test
+      REDIS_URL: redis://localhost:6379/0
+      ENVIRONMENT: testing
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Wait for PostgreSQL to be ready
+        run: |
+          for i in {1..30}; do
+            if pg_isready -h localhost -p 5432 -U test -d learnflow_test; then
+              echo "PostgreSQL is ready"
+              break
+            fi
+            echo "Waiting for PostgreSQL... ($i/30)"
+            sleep 2
+          done
+
+      - name: Install dependencies
+        run: |
+          pip install -e .[dev,test]
+
+      - name: Run Alembic migrations
+        run: alembic upgrade head
+
+      - name: Run integration tests
+        run: |
+          pytest tests/integration/ -v \
+            --tb=short
+
+  # ==========================================
+  # STAGE 5: Cross-Tenant Tests (MERGE-BLOCKING)
+  # ==========================================
+  cross-tenant-tests:
+    name: Cross-Tenant Isolation Tests
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: learnflow_test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd="pg_isready -U test -d learnflow_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+          --health-start-period=10s
+    env:
+      DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/learnflow_test
+      ENVIRONMENT: testing
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Wait for PostgreSQL to be ready
+        run: |
+          for i in {1..30}; do
+            if pg_isready -h localhost -p 5432 -U test -d learnflow_test; then
+              echo "PostgreSQL is ready"
+              break
+            fi
+            echo "Waiting for PostgreSQL... ($i/30)"
+            sleep 2
+          done
+
+      - name: Install dependencies
+        run: |
+          pip install -e .[dev,test]
+
+      - name: Run Alembic migrations
+        run: alembic upgrade head
+
+      - name: Run cross-tenant tests (MERGE-BLOCKING)
+        run: |
+          pytest tests/cross_tenant/ -v \
+            --tb=short
+
+  # ==========================================
+  # STAGE 6: Contract Tests
+  # ==========================================
+  contract-tests:
+    name: Contract Tests
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -e .[dev,test]
+
+      - name: Run contract tests
+        run: |
+          pytest tests/contract/ -v \
+            --tb=short
+
+  # ==========================================
+  # STAGE 7: Migration Tests
+  # ==========================================
+  migration-tests:
+    name: Migration Tests
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: learnflow_test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd="pg_isready -U test -d learnflow_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+          --health-start-period=10s
+    env:
+      DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/learnflow_test
+      ENVIRONMENT: testing
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Wait for PostgreSQL to be ready
+        run: |
+          for i in {1..30}; do
+            if pg_isready -h localhost -p 5432 -U test -d learnflow_test; then
+              echo "PostgreSQL is ready"
+              break
+            fi
+            echo "Waiting for PostgreSQL... ($i/30)"
+            sleep 2
+          done
+
+      - name: Install dependencies
+        run: |
+          pip install -e .[dev,test]
+
+      - name: Test upgrade to head
+        run: alembic upgrade head
+
+      - name: Test downgrade to base
+        run: alembic downgrade base
+
+      - name: Test idempotent upgrade
+        run: alembic upgrade head
+
+      - name: Verify all tables exist
+        run: |
+          python -c "
+          import asyncio
+          import asyncpg
+          async def check():
+              conn = await asyncpg.connect('postgresql://test:test@localhost:5432/learnflow_test')
+              tables = await conn.fetch(\"SELECT tablename FROM pg_tables WHERE schemaname = 'public'\")
+              table_names = {t['tablename'] for t in tables}
+              expected = {'users', 'subscriptions', 'sources', 'memory_cards', 'jobs', 'embeddings'}
+              assert expected.issubset(table_names), f'Missing tables: {expected - table_names}'
+              print('All required tables present')
+          asyncio.run(check())
+          "
+
+  # ==========================================
+  # STAGE 8: Security Scan
+  # ==========================================
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability scanner (dependencies)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+
+      - name: Upload Trivy results to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+      - name: Run Trivy on Docker image (if built)
+        if: false  # Run in build stage
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: '${{ env.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}:latest'
+          format: 'sarif'
+          output: 'trivy-image-results.sarif'
+
+  # ==========================================
+  # STAGE 9: Build & Push Docker Image
+  # ==========================================
+  build:
+    name: Build & Push Docker Image
+    runs-on: ubuntu-latest
+    needs: [unit-tests, golden-evaluations, integration-tests, cross-tenant-tests, contract-tests, migration-tests, security-scan]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    permissions:
+      id-token: write
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/GitHubActionsDeployRole
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, tag, and push image to Amazon ECR
+        id: build-image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+      - name: Run Trivy on built image
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: '${{ steps.build-image.outputs.image }}'
+          format: 'sarif'
+          output: 'trivy-image-results.sarif'
+
+      - name: Upload Trivy image results
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: 'trivy-image-results.sarif'
+
+  # ==========================================
+  # STAGE 10: Deploy to Staging
+  # ==========================================
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/develop' || github.event_name == 'workflow_dispatch'
+    environment: staging
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/GitHubActionsDeployRole
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy to Staging (Terraform)
+        run: |
+          cd terraform
+          terraform init
+          terraform workspace select staging || terraform workspace new staging
+          terraform plan -var="image_tag=${{ needs.build.outputs.image }}" -var="environment=staging" -out=tfplan
+          terraform apply -auto-approve tfplan
+
+      - name: Run smoke tests against staging
+        run: |
+          sleep 30  # Wait for deployment
+          STAGING_URL=$(aws cloudformation describe-stacks --stack-name learnflow-staging --query 'Stacks[0].Outputs[?OutputKey==`ApiUrl`].OutputValue' --output text)
+          curl -f "$STAGING_URL/health" || exit 1
+          curl -f "$STAGING_URL/ready" || exit 1
+          echo "Staging smoke tests passed"
+
+  # ==========================================
+  # STAGE 11: Smoke Tests (Staging)
+  # ==========================================
+  smoke-tests:
+    name: Smoke Tests (Staging)
+    runs-on: ubuntu-latest
+    needs: deploy-staging
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install httpx pytest
+
+      - name: Run smoke tests
+        env:
+          STAGING_URL: ${{ needs.deploy-staging.outputs.staging_url }}
+        run: |
+          pytest tests/e2e/test_smoke.py -v
+
+  # ==========================================
+  # STAGE 12: Deploy to Production
+  # ==========================================
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [build, smoke-tests]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'workflow_dispatch'
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/GitHubActionsDeployRole
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy to Production (Terraform)
+        run: |
+          cd terraform
+          terraform init
+          terraform workspace select production || terraform workspace new production
+          terraform plan -var="image_tag=${{ needs.build.outputs.image }}" -var="environment=production" -out=tfplan
+          terraform apply tfplan
+
+      - name: Run production smoke tests
+        run: |
+          sleep 30
+          PROD_URL=$(aws cloudformation describe-stacks --stack-name learnflow-prod --query 'Stacks[0].Outputs[?OutputKey==`ApiUrl`].OutputValue' --output text)
+          curl -f "$PROD_URL/health" || exit 1
+          curl -f "$PROD_URL/ready" || exit 1
+          echo "Production deployment successful"
