@@ -1,0 +1,9 @@
+{
+  "items": [],
+  "pagination": {
+    "next_cursor": null,
+    "prev_cursor": null,
+    "limit": 20,
+    "has_more": false
+  }
+}

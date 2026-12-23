@@ -1,0 +1,11 @@
+{
+  "_description": "jobs.result written by worker-ai when generate_concepts fails at the concept upsert step",
+  "error_code": "JOB_FAILED",
+  "message": "Failed to upsert concepts after 2 attempts: UniqueViolation on (user_id, name)",
+  "retryable": false,
+  "details": {
+    "step": "concept_upsert",
+    "provider_error": null
+  },
+  "trace_id": "00000000-0000-0000-0000-000000000099"
+}

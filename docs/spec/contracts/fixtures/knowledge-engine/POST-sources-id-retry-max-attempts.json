@@ -1,0 +1,11 @@
+{
+  "type": "https://api.learnflow.ai/errors/resource-conflict",
+  "title": "State Conflict",
+  "status": 409,
+  "detail": "Max retry attempts reached (3). Set force=true to override.",
+  "instance": "/api/v1/sources/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/retry",
+  "error_code": "STATE_CONFLICT",
+  "trace_id": "00000000-0000-0000-0000-000000000099",
+  "validation_errors": null,
+  "retry_after": null
+}

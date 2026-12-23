@@ -1,0 +1,11 @@
+{
+  "type": "https://api.learnflow.ai/errors/resource-not-found",
+  "title": "Resource Not Found",
+  "status": 404,
+  "detail": "Note not found",
+  "instance": "/api/v1/notes/ffffffff-ffff-ffff-ffff-ffffffffffff",
+  "error_code": "RESOURCE_NOT_FOUND",
+  "trace_id": "00000000-0000-0000-0000-000000000099",
+  "validation_errors": null,
+  "retry_after": null
+}
