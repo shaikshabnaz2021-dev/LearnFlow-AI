@@ -92,13 +92,16 @@ Output format (JSON):
                     children[cid].append(related_id)
                     parents[related_id] = cid
 
-        # Find root (concept with no parent)
+        # Find root (concept with no parent).
+        # Guard against cycles in the relationship graph with a visited set;
+        # without it a cycle causes an infinite loop.
         if root_id not in parents:
             root_id = root_id
         else:
-            # Traverse up to find root
             current = root_id
-            while current in parents:
+            visited: set[str] = set()
+            while current in parents and current not in visited:
+                visited.add(current)
                 current = parents[current]
             root_id = current
 

@@ -5,8 +5,10 @@ import time
 from typing import Any
 
 import httpx
+import jwt
 from fastapi import Request
-from jose import JWTError, jwt
+from jwt.algorithms import RSAAlgorithm
+from jwt.exceptions import ExpiredSignatureError, InvalidTokenError, PyJWTError
 
 from src.shared import get_logger, settings
 from src.shared.exceptions import (
@@ -51,12 +53,12 @@ class CognitoAuth:
             logger.info("JWKS fetched and cached")
             return self._jwks_cache
 
-    def _get_signing_key(self, kid: str) -> dict:
-        """Get signing key from JWKS by key ID."""
+    def _get_signing_key(self, kid: str) -> Any:
+        """Get RSA public key from JWKS by key ID."""
         jwks = self._jwks_cache or {}
         for key in jwks.get("keys", []):
             if key.get("kid") == kid:
-                return key
+                return RSAAlgorithm.from_jwk(key)
         raise TokenInvalidError  # Signing key not found in JWKS
 
     async def verify_token(self, token: str) -> dict[str, Any]:
@@ -70,11 +72,11 @@ class CognitoAuth:
             if not kid:
                 raise TokenInvalidError  # Token missing 'kid' header
 
-            # Fetch JWKS and get signing key
+            # Fetch JWKS and convert JWK → RSA public key object
             await self._fetch_jwks()
             signing_key = self._get_signing_key(kid)
 
-            # Verify and decode token
+            # Verify and decode token (PyJWT 2.x API)
             claims = jwt.decode(
                 token,
                 signing_key,
@@ -87,12 +89,14 @@ class CognitoAuth:
             logger.debug("Token verified", sub=claims.get("sub"), token_use=claims.get("token_use"))
             return claims
 
-        except jwt.ExpiredSignatureError:
+        except ExpiredSignatureError:
             raise TokenExpiredError  # Token has expired
-        except jwt.JWTClaimsError as e:
+        except InvalidTokenError as e:
             raise TokenInvalidError(f"Invalid token claims: {e!s}")
-        except JWTError as e:
+        except PyJWTError as e:
             raise TokenInvalidError(f"Token verification failed: {e!s}")
+        except (TokenExpiredError, TokenInvalidError):
+            raise
         except Exception as e:
             logger.error("Token verification error", error=str(e))
             raise TokenInvalidError  # Token verification failed
