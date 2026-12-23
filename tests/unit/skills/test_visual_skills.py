@@ -90,7 +90,7 @@ class TestInfographicGenerator:
                 "name": f"Concept {i}",
                 "key_points": ["Point 1"],
                 "visual_type": "concept_map",
-                "priority": i,
+                "priority": i + 1,  # priority >= 1 required by schema
             }
             for i in range(4)  # Only 4 provided, should pad to 6
         ]

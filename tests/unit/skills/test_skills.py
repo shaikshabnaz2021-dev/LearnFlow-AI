@@ -25,6 +25,10 @@ class TestSkillRegistry:
             "embed_text",
             "generate_notes",
             "generate_concepts",
+            "generate_mindmap",
+            "generate_infographic",
+            "generate_exercise",
+            "evaluate_exercise",
         ]
         assert set(skills) == set(expected)
 
@@ -75,11 +79,11 @@ class TestTextChunker:
 
     @pytest.mark.asyncio
     async def test_chunking_empty_text(self):
-        from src.skills.chunk_text.extractor import TextChunker
+        from src.skills.chunk_text.extractor import ChunkingError, TextChunker
 
         chunker = TextChunker()
 
-        with pytest.raises(ValueError, match="Text cannot be empty"):
+        with pytest.raises((ValueError, ChunkingError), match="[Ee]mpty|empty"):
             await chunker.chunk({"text": ""})
 
     @pytest.mark.asyncio
