@@ -1,66 +1,59 @@
 # LearnFlow AI - Pytest Configuration
 # Shared fixtures and test configuration
+#
+# IMPORTANT: No src.* imports at module level.
+# All src imports are deferred into fixture bodies so that unit/contract
+# tests can collect without triggering the full application import chain.
+# A broken import in src will only fail jobs that actually use that fixture.
 
+import os
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
 
-from src.infrastructure.database.models import (
-    Concept,
-    MemoryCard,
-    Source,
-    User,
+# ---------------------------------------------------------------------------
+# Database URL
+# ---------------------------------------------------------------------------
+_TEST_DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql+asyncpg://test:test@localhost:5432/learnflow_test",
 )
-from src.infrastructure.repositories.job_repository import JobRepository
-from src.infrastructure.repositories.source_repository import SourceRepository
-from src.shared.database import Base
-
-# Test database URL — overridden by DATABASE_URL env var in CI
-TEST_DATABASE_URL = "postgresql+asyncpg://test:test@localhost:5432/learnflow_test"
 
 
-# NOTE: Do NOT define a custom event_loop fixture here.
-# pytest-asyncio >= 0.21 manages the event loop automatically when
-# asyncio_mode = "auto" is set in pyproject.toml. A custom event_loop
-# fixture is deprecated and raises a PytestDeprecationWarning that
-# --strict-config converts to an error, breaking every test job.
+# ---------------------------------------------------------------------------
+# Engine / session (DB-dependent jobs only)
+# ---------------------------------------------------------------------------
 
 
 @pytest.fixture(scope="session")
 async def test_engine():
-    """Create test database engine (session-scoped)."""
-    import os
+    """Session-scoped async database engine."""
+    from sqlalchemy.ext.asyncio import create_async_engine
+    from sqlalchemy.pool import NullPool
 
-    db_url = os.getenv("DATABASE_URL", TEST_DATABASE_URL)
-    engine = create_async_engine(
-        db_url,
-        poolclass=NullPool,
-        echo=False,
-    )
+    engine = create_async_engine(_TEST_DATABASE_URL, poolclass=NullPool, echo=False)
     yield engine
     await engine.dispose()
 
 
 @pytest.fixture
-async def db_session(test_engine) -> AsyncGenerator[AsyncSession, None]:
-    """Create database session with transaction rollback."""
+async def db_session(test_engine) -> AsyncGenerator:
+    """Function-scoped session with per-test rollback."""
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+    from src.shared.database import Base
+
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
-    async_session_maker = async_sessionmaker(
-        test_engine, class_=AsyncSession, expire_on_commit=False
-    )
-
-    async with async_session_maker() as session:
-        # Set tenant context for RLS testing
-        test_user_id = uuid.uuid4()
-        await session.execute(text("SELECT set_tenant_context(:uid)"), {"uid": str(test_user_id)})
+    maker = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
+    async with maker() as session:
+        tid = uuid.uuid4()
+        await session.execute(text("SELECT set_tenant_context(:uid)"), {"uid": str(tid)})
         yield session
         await session.rollback()
 
@@ -68,21 +61,30 @@ async def db_session(test_engine) -> AsyncGenerator[AsyncSession, None]:
         await conn.run_sync(Base.metadata.drop_all)
 
 
+# ---------------------------------------------------------------------------
+# Shared user IDs
+# ---------------------------------------------------------------------------
+
+
 @pytest.fixture
 def test_user_id() -> uuid.UUID:
-    """Fixed test user ID for consistent testing."""
     return uuid.UUID("550e8400-e29b-41d4-a716-446655440000")
 
 
 @pytest.fixture
 def another_user_id() -> uuid.UUID:
-    """Another test user ID for cross-tenant tests."""
     return uuid.UUID("660e8400-e29b-41d4-a716-446655440001")
 
 
+# ---------------------------------------------------------------------------
+# ORM object fixtures (DB-dependent)
+# ---------------------------------------------------------------------------
+
+
 @pytest.fixture
-async def test_user(db_session: AsyncSession, test_user_id: uuid.UUID) -> User:
-    """Create test user."""
+async def test_user(db_session, test_user_id):
+    from src.infrastructure.database.models import User
+
     user = User(
         id=test_user_id,
         email="test@example.com",
@@ -101,8 +103,9 @@ async def test_user(db_session: AsyncSession, test_user_id: uuid.UUID) -> User:
 
 
 @pytest.fixture
-async def another_user(db_session: AsyncSession, another_user_id: uuid.UUID) -> User:
-    """Create another test user."""
+async def another_user(db_session, another_user_id):
+    from src.infrastructure.database.models import User
+
     user = User(
         id=another_user_id,
         email="other@example.com",
@@ -118,134 +121,108 @@ async def another_user(db_session: AsyncSession, another_user_id: uuid.UUID) -> 
 
 
 @pytest.fixture
-async def source_factory(db_session: AsyncSession, test_user_id: uuid.UUID):
-    """Factory for creating test sources."""
+async def source_factory(db_session, test_user_id):
+    from src.infrastructure.database.models import Source
 
-    async def _create_source(
-        source_type: str = "text",
-        title: str = "Test Source",
-        status: str = "ready",
-        **kwargs,
-    ) -> Source:
-        source = Source(
+    async def _create(type_="text", title="Test Source", status="ready", **kw):
+        s = Source(
             user_id=test_user_id,
-            type=source_type,
+            type=type_,
             title=title,
             status=status,
             language="en",
             metadata={},
-            **kwargs,
+            **kw,
         )
-        db_session.add(source)
+        db_session.add(s)
         await db_session.flush()
-        return source
+        return s
 
-    return _create_source
+    return _create
 
 
 @pytest.fixture
-async def source_repo(db_session: AsyncSession) -> SourceRepository:
-    """Source repository instance."""
+async def source_repo(db_session):
+    from src.infrastructure.repositories.source_repository import SourceRepository
+
     return SourceRepository(db_session)
 
 
 @pytest.fixture
-async def job_repo(db_session: AsyncSession) -> JobRepository:
-    """Job repository instance."""
+async def job_repo(db_session):
+    from src.infrastructure.repositories.job_repository import JobRepository
+
     return JobRepository(db_session)
 
 
-# Cross-tenant test fixtures
-@pytest.fixture
-async def cross_tenant_sources(
-    db_session: AsyncSession,
-    test_user_id: uuid.UUID,
-    another_user_id: uuid.UUID,
-) -> dict[str, list[Source]]:
-    """Create sources for both users for cross-tenant testing."""
-    sources: dict[str, list[Source]] = {"user_a": [], "user_b": []}
-
-    for i in range(3):
-        source_a = Source(
-            user_id=test_user_id,
-            type="text",
-            title=f"User A Source {i}",
-            status="ready",
-            language="en",
-        )
-        source_b = Source(
-            user_id=another_user_id,
-            type="text",
-            title=f"User B Source {i}",
-            status="ready",
-            language="en",
-        )
-        db_session.add(source_a)
-        db_session.add(source_b)
-        sources["user_a"].append(source_a)
-        sources["user_b"].append(source_b)
-
-    await db_session.flush()
-    return sources
+# ---------------------------------------------------------------------------
+# Cross-tenant fixtures (DB-dependent)
+# ---------------------------------------------------------------------------
 
 
 @pytest.fixture
-async def cross_tenant_cards(
-    db_session: AsyncSession,
-    test_user_id: uuid.UUID,
-    another_user_id: uuid.UUID,
-) -> dict[str, list[MemoryCard]]:
-    """Create memory cards for both users for cross-tenant testing."""
-    cards: dict[str, list[MemoryCard]] = {"user_a": [], "user_b": []}
+async def cross_tenant_sources(db_session, test_user_id, another_user_id):
+    from src.infrastructure.database.models import Source
 
-    concept_a = Concept(
-        user_id=test_user_id,
-        name="Test Concept A",
-        definition="Test definition A",
-        mastery_score=0.5,
-    )
-    concept_b = Concept(
-        user_id=another_user_id,
-        name="Test Concept B",
-        definition="Test definition B",
-        mastery_score=0.5,
-    )
-    db_session.add(concept_a)
-    db_session.add(concept_b)
+    result: dict = {"user_a": [], "user_b": []}
+    for i in range(3):
+        a = Source(user_id=test_user_id, type="text", title=f"A{i}", status="ready", language="en")
+        b = Source(
+            user_id=another_user_id, type="text", title=f"B{i}", status="ready", language="en"
+        )
+        db_session.add(a)
+        db_session.add(b)
+        result["user_a"].append(a)
+        result["user_b"].append(b)
+    await db_session.flush()
+    return result
+
+
+@pytest.fixture
+async def cross_tenant_cards(db_session, test_user_id, another_user_id):
+    from src.infrastructure.database.models import Concept, MemoryCard
+
+    cards: dict = {"user_a": [], "user_b": []}
+    ca = Concept(user_id=test_user_id, name="CA", definition="defA", mastery_score=0.5)
+    cb = Concept(user_id=another_user_id, name="CB", definition="defB", mastery_score=0.5)
+    db_session.add(ca)
+    db_session.add(cb)
     await db_session.flush()
 
     for i in range(3):
-        card_a = MemoryCard(
+        a = MemoryCard(
             user_id=test_user_id,
-            concept_id=concept_a.id,
+            concept_id=ca.id,
             card_type="basic",
-            front_md=f"Front A {i}",
-            back_md=f"Back A {i}",
+            front_md=f"FA{i}",
+            back_md=f"BA{i}",
             status="review",
             fsrs_due=datetime.utcnow(),
         )
-        card_b = MemoryCard(
+        b = MemoryCard(
             user_id=another_user_id,
-            concept_id=concept_b.id,
+            concept_id=cb.id,
             card_type="basic",
-            front_md=f"Front B {i}",
-            back_md=f"Back B {i}",
+            front_md=f"FB{i}",
+            back_md=f"BB{i}",
             status="review",
             fsrs_due=datetime.utcnow(),
         )
-        db_session.add(card_a)
-        db_session.add(card_b)
-        cards["user_a"].append(card_a)
-        cards["user_b"].append(card_b)
-
+        db_session.add(a)
+        db_session.add(b)
+        cards["user_a"].append(a)
+        cards["user_b"].append(b)
     await db_session.flush()
     return cards
 
 
-# Mock fixtures for external services
+# ---------------------------------------------------------------------------
+# Mock fixtures for external services (no src imports needed)
+# ---------------------------------------------------------------------------
+
+
 @pytest.fixture
 def mock_cognito():
-    """Mock Cognito auth."""
     mock = AsyncMock()
     mock.verify_access_token.return_value = {
         "sub": "test-user-id",
@@ -253,25 +230,18 @@ def mock_cognito():
         "token_use": "access",
         "exp": int(datetime.utcnow().timestamp()) + 3600,
     }
-    mock.verify_id_token.return_value = {
-        "sub": "test-user-id",
-        "email": "test@example.com",
-    }
+    mock.verify_id_token.return_value = {"sub": "test-user-id", "email": "test@example.com"}
     mock.refresh_access_token.return_value = {
         "access_token": "new-access-token",
         "id_token": "new-id-token",
         "expires_in": 3600,
     }
-    mock.get_user_info.return_value = {
-        "sub": "test-user-id",
-        "email": "test@example.com",
-    }
+    mock.get_user_info.return_value = {"sub": "test-user-id", "email": "test@example.com"}
     return mock
 
 
 @pytest.fixture
 def mock_s3():
-    """Mock S3 client."""
     mock = AsyncMock()
     mock.generate_presigned_upload_url.return_value = "https://s3.example.com/presigned-url"
     mock.generate_presigned_download_url.return_value = "https://s3.example.com/download-url"
@@ -284,7 +254,6 @@ def mock_s3():
 
 @pytest.fixture
 def mock_sqs():
-    """Mock SQS client."""
     mock = AsyncMock()
     mock.send_job.return_value = "message-id-123"
     mock.send_batch_jobs.return_value = ["msg-1", "msg-2"]
@@ -296,10 +265,9 @@ def mock_sqs():
 
 @pytest.fixture
 def mock_model_gateway():
-    """Mock ModelGateway."""
     mock = AsyncMock()
     mock.complete.return_value = MagicMock(
-        content='{"title": "Test Notes", "content_md": "# Test Notes\n\nContent here.", "citations": {"claim1": 0}, "key_concepts": []}',
+        content='{"title":"Test","content_md":"# Test\n\nContent.","citations":{},"key_concepts":[]}',
         input_tokens=100,
         output_tokens=200,
         latency_ms=500,
@@ -314,7 +282,6 @@ def mock_model_gateway():
 
 @pytest.fixture
 def mock_s3_client():
-    """Mock S3 client for file operations."""
     mock = AsyncMock()
     mock.generate_presigned_upload_url.return_value = "https://s3.example.com/upload"
     mock.generate_presigned_download_url.return_value = "https://s3.example.com/download"
@@ -324,10 +291,13 @@ def mock_s3_client():
     return mock
 
 
-# Golden evaluation fixtures
+# ---------------------------------------------------------------------------
+# Golden evaluation fixtures (no src imports)
+# ---------------------------------------------------------------------------
+
+
 @pytest.fixture
 def golden_retrieval_queries() -> list[dict]:
-    """Golden retrieval evaluation queries."""
     return [
         {
             "id": "ret-001",
@@ -355,7 +325,6 @@ def golden_retrieval_queries() -> list[dict]:
 
 @pytest.fixture
 def golden_fsrs_cases() -> list[dict]:
-    """Golden FSRS evaluation cases."""
     return [
         {
             "id": "fsrs-001",
@@ -372,64 +341,18 @@ def golden_fsrs_cases() -> list[dict]:
     ]
 
 
+# ---------------------------------------------------------------------------
+# API client (deferred — only used by integration/API tests)
+# ---------------------------------------------------------------------------
+
+
 @pytest.fixture
 def api_client():
-    """FastAPI test client.
-
-    Import is deferred to fixture body so that test jobs that don't use this
-    fixture (unit, contract, golden) can still collect tests even when the
-    full application import chain is not available.
+    """FastAPI test client. Import deferred so unit/contract jobs don't
+    need the full application import chain at collection time.
     """
     from fastapi.testclient import TestClient
 
     from src.api.main import app
 
     return TestClient(app)
-
-
-# Helper functions for tests
-def create_test_source(
-    user_id: uuid.UUID,
-    source_type: str = "text",
-    title: str = "Test Source",
-    status: str = "ready",
-) -> Source:
-    """Create a test source instance."""
-    return Source(
-        user_id=user_id,
-        type=source_type,
-        title=title,
-        status=status,
-        language="en",
-    )
-
-
-def create_test_concept(
-    user_id: uuid.UUID,
-    name: str = "Test Concept",
-    mastery_score: float = 0.5,
-) -> Concept:
-    """Create a test concept instance."""
-    return Concept(
-        user_id=user_id,
-        name=name,
-        definition="Test definition",
-        mastery_score=mastery_score,
-    )
-
-
-def create_test_memory_card(
-    user_id: uuid.UUID,
-    concept_id: uuid.UUID | None = None,
-    status: str = "review",
-) -> MemoryCard:
-    """Create a test memory card instance."""
-    return MemoryCard(
-        user_id=user_id,
-        concept_id=concept_id,
-        card_type="basic",
-        front_md="Front",
-        back_md="Back",
-        status=status,
-        fsrs_due=datetime.utcnow(),
-    )
