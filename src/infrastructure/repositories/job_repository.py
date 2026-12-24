@@ -28,10 +28,10 @@ class JobRepository(PaginatedRepository[Job]):
         return "jobs"
 
     async def get_by_id(self, job_id: UUID, user_id: UUID) -> Job | None:
-        """Get job by ID (RLS enforced)."""
+        """Get job by ID scoped to user (application-level tenant filter)."""
         from src.infrastructure.database.models import Job
 
-        stmt = select(Job).where(Job.id == job_id)
+        stmt = select(Job).where(Job.id == job_id, Job.user_id == user_id)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
