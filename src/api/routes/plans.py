@@ -504,7 +504,9 @@ async def apply_reschedule(
             UUID(item_id): datetime.fromisoformat(start_str)
             for item_id, start_str in apply_data.new_start_times.items()
         }
-        count = await item_repo.reschedule_items(UUID(current_user_id), list(new_times.keys()), new_times)
+        count = await item_repo.reschedule_items(
+            UUID(current_user_id), list(new_times.keys()), new_times
+        )
         await session.commit()
 
     return {"message": f"Rescheduled {count} items successfully"}
@@ -551,17 +553,19 @@ def _generate_ics(plan) -> str:
             end_str = item.scheduled_end.strftime("%Y%m%dT%H%M%S")
             uid = f"{item.id}@learnflow.ai"
 
-            lines.extend([
-                "BEGIN:VEVENT",
-                f"UID:{uid}",
-                f"DTSTAMP:{datetime.utcnow().strftime('%Y%m%dT%H%M%SZ')}",
-                f"DTSTART:{start_str}",
-                f"DTEND:{end_str}",
-                f"SUMMARY:{item.title}",
-                f"DESCRIPTION:{item.description or ''}",
-                f"STATUS:{'CONFIRMED' if item.status == 'completed' else 'TENTATIVE'}",
-                "END:VEVENT",
-            ])
+            lines.extend(
+                [
+                    "BEGIN:VEVENT",
+                    f"UID:{uid}",
+                    f"DTSTAMP:{datetime.utcnow().strftime('%Y%m%dT%H%M%SZ')}",
+                    f"DTSTART:{start_str}",
+                    f"DTEND:{end_str}",
+                    f"SUMMARY:{item.title}",
+                    f"DESCRIPTION:{item.description or ''}",
+                    f"STATUS:{'CONFIRMED' if item.status == 'completed' else 'TENTATIVE'}",
+                    "END:VEVENT",
+                ]
+            )
 
     lines.append("END:VCALENDAR")
     return "\r\n".join(lines)

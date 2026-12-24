@@ -2,7 +2,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LearnFlow AI — Main Dashboard</title>
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <!-- CDN-NEUTRALIZED (F5-MED D-059): Tailwind CSS CDN removed - prevents remote JS execution when viewing locally. CDN was: cdn.tailwindcss.com -->
   <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
@@ -147,10 +147,10 @@ globalThis.tailwind.config = {
 };
 if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 </script>
-  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <!-- CDN-NEUTRALIZED (F5-MED D-059): Remote font/icon resource removed - prevents network load when viewing locally. Resource was: https://fonts.googleapis.com/css2?family=Alata&amp;display=swap ... -->
+  <!-- CDN-NEUTRALIZED (F5-MED D-059): Remote font/icon resource removed - prevents network load when viewing locally. Resource was: https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;di ... -->
+  <!-- CDN-NEUTRALIZED (F5-MED D-059): Remote font/icon resource removed - prevents network load when viewing locally. Resource was: https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=sw ... -->
+  <!-- CDN-NEUTRALIZED (F5-MED D-059): Remote font/icon resource removed - prevents network load when viewing locally. Resource was: https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100 ... -->
   <style>
     .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
       display: inline-block;
@@ -228,9 +228,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">quiz</span>
             <span data-design-text-token="label-lg">Active Recall</span>
           </a>
-          <a href="#application-practice" data-nav-item="Application Practice" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-DEFAULT text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change">
+          <a href="#application-practice" data-nav-item="Application Practice" data-phase="P1-excluded-from-MVP" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-DEFAULT text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change opacity-40 cursor-not-allowed pointer-events-none" aria-disabled="true" title="P1 feature — not in MVP scope">
+            <!-- P1-EXCLUDED: Application Practice is a P1 feature (Application Coach, D-012). Not included in MVP. Remove this annotation and restore interactivity when activating P1 behind the application_coach feature flag. -->
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">code_blocks</span>
             <span data-design-text-token="label-lg">Application Practice</span>
+            <span class="ml-auto text-[10px] font-mono bg-warning-container text-on-warning-container px-1 rounded">P1</span>
           </a>
           <a href="#analytics" data-nav-item="Analytics" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-DEFAULT text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change">
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">monitoring</span>
@@ -496,15 +498,15 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm">
                   <div class="bg-light-surface-container-low rounded-md p-3 flex flex-col gap-0.5">
                     <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Overall</span>
-                    <span class="font-headline text-headline-lg text-light-primary tabular-nums" data-design-text-token="headline-lg">68%</span>
+                    <!-- PLACEHOLDER_NOT_REAL: Overall metric - not a real value --><span class="font-headline text-headline-lg text-light-primary tabular-nums" data-design-text-token="headline-lg">___%</span>
                   </div>
                   <div class="bg-light-surface-container-low rounded-md p-3 flex flex-col gap-0.5">
                     <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Recall Accuracy</span>
-                    <span class="font-headline text-headline-lg text-light-secondary tabular-nums" data-design-text-token="headline-lg">88%</span>
+                    <!-- PLACEHOLDER_NOT_REAL: Recall Accuracy metric - not a real value, replace with API data --><span class="font-headline text-headline-lg text-light-secondary tabular-nums" data-design-text-token="headline-lg">___%</span>
                   </div>
                   <div class="bg-light-surface-container-low rounded-md p-3 flex flex-col gap-0.5">
                     <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Retention</span>
-                    <span class="font-headline text-headline-lg text-teal tabular-nums" data-design-text-token="headline-lg">91%</span>
+                    <!-- PLACEHOLDER_NOT_REAL: Retention metric - not a real value, replace with API data --><span class="font-headline text-headline-lg text-teal tabular-nums" data-design-text-token="headline-lg">___%</span>
                   </div>
                   <div class="bg-light-surface-container-low rounded-md p-3 flex flex-col gap-0.5">
                     <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Topics Learned</span>
@@ -661,7 +663,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
               <div class="flex flex-col gap-2.5" id="memory-vault-list">
                 <!-- Machine Learning -->
-                <button type="button" onclick="openTopicFromVault(&#39;Machine Learning&#39;, 92)" class="vault-item w-full text-left p-3 rounded-md border border-light-outline-variant bg-light-surface hover:border-light-secondary hover:bg-light-primary-soft transition-colors duration-state-change flex flex-col gap-2">
+                <button type="button" onclick="openTopicFromVault(&#39;Machine Learning&#39;, 0 /* PLACEHOLDER_NOT_REAL */)" class="vault-item w-full text-left p-3 rounded-md border border-light-outline-variant bg-light-surface hover:border-light-secondary hover:bg-light-primary-soft transition-colors duration-state-change flex flex-col gap-2">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Machine Learning</span>
                     <!-- COMPONENT: badge-success -->
@@ -671,42 +673,42 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                   </div>
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex-1 h-2 rounded-full bg-light-surface-container overflow-hidden">
-                      <div class="h-full bg-success rounded-full" style="width: 92%;"></div>
+                      <div class="h-full bg-success rounded-full" style="width: 0%;" <!-- PLACEHOLDER_NOT_REAL: memory strength bar -->></div>
                     </div>
-                    <span class="font-mono text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">92%</span>
+                    <!-- PLACEHOLDER_NOT_REAL: memory strength value --><span class="font-mono text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">0%</span>
                   </div>
                 </button>
 
                 <!-- Deep Learning -->
-                <button type="button" onclick="openTopicFromVault(&#39;Deep Learning&#39;, 85)" class="vault-item w-full text-left p-3 rounded-md border border-light-outline-variant bg-light-surface hover:border-light-secondary hover:bg-light-primary-soft transition-colors duration-state-change flex flex-col gap-2">
+                <button type="button" onclick="openTopicFromVault(&#39;Deep Learning&#39;, 0 /* PLACEHOLDER_NOT_REAL */)" class="vault-item w-full text-left p-3 rounded-md border border-light-outline-variant bg-light-surface hover:border-light-secondary hover:bg-light-primary-soft transition-colors duration-state-change flex flex-col gap-2">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Deep Learning</span>
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Strong</span>
                   </div>
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex-1 h-2 rounded-full bg-light-surface-container overflow-hidden">
-                      <div class="h-full bg-success rounded-full" style="width: 85%;"></div>
+                      <div class="h-full bg-success rounded-full" style="width: 0%;" <!-- PLACEHOLDER_NOT_REAL: memory strength bar -->></div>
                     </div>
-                    <span class="font-mono text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">85%</span>
+                    <!-- PLACEHOLDER_NOT_REAL: memory strength value --><span class="font-mono text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">0%</span>
                   </div>
                 </button>
 
                 <!-- RAG -->
-                <button type="button" onclick="openTopicFromVault(&#39;RAG&#39;, 78)" class="vault-item w-full text-left p-3 rounded-md border border-light-outline-variant bg-light-surface hover:border-light-secondary hover:bg-light-primary-soft transition-colors duration-state-change flex flex-col gap-2">
+                <button type="button" onclick="openTopicFromVault(&#39;RAG&#39;, 0 /* PLACEHOLDER_NOT_REAL */)" class="vault-item w-full text-left p-3 rounded-md border border-light-outline-variant bg-light-surface hover:border-light-secondary hover:bg-light-primary-soft transition-colors duration-state-change flex flex-col gap-2">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">RAG</span>
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-teal-container text-on-teal-container font-label text-label-sm" data-design-text-token="label-sm">Review in 2d</span>
                   </div>
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex-1 h-2 rounded-full bg-light-surface-container overflow-hidden">
-                      <div class="h-full bg-teal rounded-full" style="width: 78%;"></div>
+                      <div class="h-full bg-teal rounded-full" style="width: 0%;" <!-- PLACEHOLDER_NOT_REAL: memory strength bar -->></div>
                     </div>
-                    <span class="font-mono text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">78%</span>
+                    <!-- PLACEHOLDER_NOT_REAL: memory strength value --><span class="font-mono text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">0%</span>
                   </div>
                 </button>
 
                 <!-- Agentic AI -->
-                <button type="button" onclick="openTopicFromVault(&#39;Agentic AI&#39;, 60)" class="vault-item w-full text-left p-3 rounded-md border border-light-outline-variant bg-light-surface hover:border-light-secondary hover:bg-light-primary-soft transition-colors duration-state-change flex flex-col gap-2">
+                <button type="button" onclick="openTopicFromVault(&#39;Agentic AI&#39;, 0 /* PLACEHOLDER_NOT_REAL */)" class="vault-item w-full text-left p-3 rounded-md border border-light-outline-variant bg-light-surface hover:border-light-secondary hover:bg-light-primary-soft transition-colors duration-state-change flex flex-col gap-2">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Agentic AI</span>
                     <!-- COMPONENT: badge-warning -->
@@ -723,16 +725,16 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 </button>
 
                 <!-- MCP -->
-                <button type="button" onclick="openTopicFromVault(&#39;MCP&#39;, 42)" class="vault-item w-full text-left p-3 rounded-md border border-light-outline-variant bg-light-surface hover:border-light-secondary hover:bg-light-primary-soft transition-colors duration-state-change flex flex-col gap-2">
+                <button type="button" onclick="openTopicFromVault(&#39;MCP&#39;, 0 /* PLACEHOLDER_NOT_REAL */)" class="vault-item w-full text-left p-3 rounded-md border border-light-outline-variant bg-light-surface hover:border-light-secondary hover:bg-light-primary-soft transition-colors duration-state-change flex flex-col gap-2">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">MCP</span>
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container font-label text-label-sm" data-design-text-token="label-sm">Needs Recall</span>
                   </div>
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex-1 h-2 rounded-full bg-light-surface-container overflow-hidden">
-                      <div class="h-full bg-light-tertiary rounded-full" style="width: 42%;"></div>
+                      <div class="h-full bg-light-tertiary rounded-full" style="width: 0%;" <!-- PLACEHOLDER_NOT_REAL: memory strength bar -->></div>
                     </div>
-                    <span class="font-mono text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">42%</span>
+                    <!-- PLACEHOLDER_NOT_REAL: memory strength value --><span class="font-mono text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">0%</span>
                   </div>
                 </button>
               </div>
