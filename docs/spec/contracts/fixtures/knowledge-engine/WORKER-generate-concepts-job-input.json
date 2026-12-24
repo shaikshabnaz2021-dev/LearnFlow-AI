@@ -1,0 +1,6 @@
+{
+  "_description": "jobs.payload for a generate_concepts job (read by worker-ai from jobs table)",
+  "source_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  "user_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+  "force_regenerate": false
+}

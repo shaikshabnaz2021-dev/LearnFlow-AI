@@ -1,0 +1,18 @@
+{
+  "type": "https://api.learnflow.ai/errors/validation-failed",
+  "title": "Validation Failed",
+  "status": 422,
+  "detail": "Request validation failed for 1 field",
+  "instance": "/api/v1/ask",
+  "error_code": "VALIDATION_FAILED",
+  "trace_id": "00000000-0000-0000-0000-000000000099",
+  "validation_errors": [
+    {
+      "field": "question",
+      "message": "String should have at least 1 character",
+      "code": "STRING_TOO_SHORT",
+      "value": ""
+    }
+  ],
+  "retry_after": null
+}

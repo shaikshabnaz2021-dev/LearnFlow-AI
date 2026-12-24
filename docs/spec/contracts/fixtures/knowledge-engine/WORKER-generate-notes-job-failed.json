@@ -1,0 +1,11 @@
+{
+  "_description": "jobs.result written by worker-ai when generate_notes fails",
+  "error_code": "PROVIDER_UNAVAILABLE",
+  "message": "OpenAI API returned 503 after 3 retries",
+  "retryable": true,
+  "details": {
+    "step": "model_call",
+    "provider_error": "openai.error.ServiceUnavailableError: The server is currently overloaded with other requests."
+  },
+  "trace_id": "00000000-0000-0000-0000-000000000099"
+}

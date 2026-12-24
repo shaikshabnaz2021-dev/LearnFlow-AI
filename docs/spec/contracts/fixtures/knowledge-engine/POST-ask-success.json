@@ -1,0 +1,23 @@
+{
+  "answer": "Supervised learning is a machine learning paradigm where models are trained on labelled data — input-output pairs — so they can predict outputs for new inputs. The model learns by minimising a loss function that measures the discrepancy between its predictions and the true labels.",
+  "citations": [
+    {
+      "chunk_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+      "source_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "source_title": "Introduction to Machine Learning — Lecture",
+      "passage": "Supervised learning is a type of machine learning in which models are trained using labelled data. Each training example consists of an input paired with the correct output. The model adjusts its parameters to minimise prediction error.",
+      "confidence": 0.91
+    },
+    {
+      "chunk_id": "dddddddd-dddd-dddd-dddd-dddddddddddd",
+      "source_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "source_title": "Introduction to Machine Learning — Lecture",
+      "passage": "The loss function is a central component of supervised learning. It quantifies how well or poorly the model is performing and drives the optimisation process during training.",
+      "confidence": 0.79
+    }
+  ],
+  "retrieved_chunk_count": 10,
+  "model_profile": "text-gen/standard",
+  "insufficient_evidence": false,
+  "question": "What is supervised learning?"
+}
