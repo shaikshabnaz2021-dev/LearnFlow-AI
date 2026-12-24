@@ -1,51 +1,166 @@
-"""Knowledge bank page: imported sources and their status."""
+"""Knowledge bank page: imported sources with processing status, notes, and concepts."""
 
-import pandas as pd
+from __future__ import annotations
+
+from typing import Any
+
 import streamlit as st
 
 from streamlit_app.api import api_base_url, get_endpoint, unreachable_alert
+from streamlit_app.components.api_state import render_error, render_empty
+from streamlit_app.api_fixture_layer import is_fixture_response, render_fixture_banner
+from streamlit_app.components.notes_viewer import render_notes_list
+from streamlit_app.components.concept_viewer import render_concepts_list
+from streamlit_app.components.source_retry import render_retry_button
+
+
+# ---------------------------------------------------------------------------
+# Status helpers
+# ---------------------------------------------------------------------------
+
+_STATUS_CHIP: dict[str, str] = {
+    "ready": "lf-chip-success",
+    "queued": "lf-chip-primary",
+    "extracting": "lf-chip-primary",
+    "chunking": "lf-chip-primary",
+    "embedding": "lf-chip-primary",
+    "failed": "lf-chip-warning",
+    "error": "lf-chip-warning",
+}
+
+
+def _status_chip(status: str) -> str:
+    css = _STATUS_CHIP.get(status.lower(), "lf-chip-surface")
+    return f'<span class="lf-chip {css}">{status}</span>'
+
+
+# ---------------------------------------------------------------------------
+# Page
+# ---------------------------------------------------------------------------
 
 if st.button("Refresh sources", icon=":material/refresh:"):
     get_endpoint.clear()
 
 st.caption(
-    "Sources move through queued, extracting, embedding, and ready states as "
-    "the ingest pipeline processes them."
+    "Sources move through queued, extracting, chunking, embedding, and ready states "
+    "as the ingest pipeline processes them. Ready sources have notes and concepts available."
 )
 
+# Fetch sources
 with st.skeleton(height=320):
     result = get_endpoint(api_base_url(), "/sources")
+
+if is_fixture_response(result):
+    render_fixture_banner()
 
 if not result["ok"]:
     unreachable_alert(result["error"])
     st.stop()
 
 payload = result["data"] or {}
-items = payload.get("items") if isinstance(payload, dict) else payload
+items: list[dict[str, Any]] = payload.get("items") if isinstance(payload, dict) else payload
 if not isinstance(items, list):
     items = []
 
 if not items:
-    st.info("No sources have been imported yet.")
+    render_empty("No sources have been imported yet.")
     st.stop()
 
-sources = pd.DataFrame(items)
-sources = sources.reindex(
-    columns=["id", "type", "title", "status", "language", "chunk_count", "created_at"]
-)
-sources = sources.fillna("—")
+# ---------------------------------------------------------------------------
+# Source cards
+# ---------------------------------------------------------------------------
 
-st.dataframe(
-    sources,
-    column_config={
-        "id": st.column_config.TextColumn("ID", width="small"),
-        "type": st.column_config.TextColumn("Type"),
-        "title": st.column_config.TextColumn("Title"),
-        "status": st.column_config.TextColumn("Status"),
-        "language": st.column_config.TextColumn("Language"),
-        "chunk_count": st.column_config.NumberColumn("Chunks", format="%d"),
-        "created_at": st.column_config.TextColumn("Imported"),
-    },
-    hide_index=True,
-    alt="Imported sources with their type, processing status, and chunk counts",
-)
+for source in items:
+    source_id: str = source.get("id") or ""
+    source_title: str = source.get("title") or "Untitled source"
+    source_type: str = source.get("type") or "unknown"
+    source_status: str = source.get("status") or "unknown"
+    chunk_count: int = int(source.get("chunk_count") or 0)
+    created_at: str = source.get("created_at") or ""
+    is_ready = source_status.lower() == "ready"
+    is_failed = source_status.lower() in ("failed", "error")
+
+    with st.expander(
+        f"{source_title}",
+        expanded=False,
+        icon=":material/article:" if source_type == "document" else ":material/link:",
+    ):
+        # Header row: type, status, chunks, date
+        col_meta, col_actions = st.columns([3, 1])
+        with col_meta:
+            st.markdown(
+                f"{_status_chip(source_status)} "
+                f'<span class="lf-chip lf-chip-surface">{source_type}</span>',
+                unsafe_allow_html=True,
+            )
+            st.caption(
+                f"ID: `{source_id[:8]}…`"
+                + (f" · {chunk_count} chunks" if chunk_count else "")
+                + (f" · imported {created_at[:10]}" if created_at else "")
+            )
+
+        with col_actions:
+            if is_failed:
+                render_retry_button(source_id, source_status, key_prefix=f"kb_{source_id}_")
+
+        if not is_ready:
+            st.info(
+                f"This source is **{source_status}** and not yet ready. "
+                "Notes and concepts will be available once processing completes."
+            )
+            continue
+
+        # Notes and concepts for ready sources
+        tab_notes, tab_concepts = st.tabs(["📝 Notes", "🧠 Concepts"])
+
+        with tab_notes:
+            # Notes count badge — load lazily via the notes endpoint
+            notes_result = get_endpoint(api_base_url(), f"/sources/{source_id}/notes")
+            if is_fixture_response(notes_result):
+                render_fixture_banner()
+            if notes_result["ok"]:
+                st.markdown(
+                    '<span class="lf-badge-numeric">1</span> note available',
+                    unsafe_allow_html=True,
+                )
+                note = notes_result["data"]
+                if note:
+                    # Render a compact preview (title + truncated body)
+                    note_title = note.get("title") or "Notes"
+                    note_content = note.get("content_md") or ""
+                    version = note.get("version", 1)
+                    st.markdown(
+                        f"**{note_title}** "
+                        f'<span class="lf-chip lf-chip-surface">v{version}</span>',
+                        unsafe_allow_html=True,
+                    )
+                    st.markdown(note_content[:400] + ("…" if len(note_content) > 400 else ""))
+                    if st.button(
+                        "View full notes",
+                        key=f"kb_view_notes_{source_id}",
+                        icon=":material/open_in_new:",
+                    ):
+                        st.session_state["notes_source_filter"] = source_id
+                        st.switch_page("app_pages/notes.py")
+            elif notes_result.get("status_code") == 404:
+                render_empty("No notes generated yet for this source.")
+            else:
+                render_error(notes_result.get("error", "Unknown error"), label="Notes unavailable")
+
+        with tab_concepts:
+            concepts_result = get_endpoint(api_base_url(), f"/sources/{source_id}/concepts")
+            if is_fixture_response(concepts_result):
+                render_fixture_banner()
+            if concepts_result["ok"]:
+                payload_c = concepts_result["data"] or {}
+                items_c = payload_c.get("items") if isinstance(payload_c, dict) else payload_c
+                count_c = len(items_c) if isinstance(items_c, list) else 0
+                st.markdown(
+                    f'<span class="lf-badge-numeric">{count_c}</span> concept{"s" if count_c != 1 else ""} extracted',
+                    unsafe_allow_html=True,
+                )
+                render_concepts_list(source_id=source_id, key_prefix=f"kb_{source_id}_")
+            elif concepts_result.get("status_code") == 404:
+                render_empty("No concepts extracted yet for this source.")
+            else:
+                render_error(concepts_result.get("error", "Unknown error"), label="Concepts unavailable")
