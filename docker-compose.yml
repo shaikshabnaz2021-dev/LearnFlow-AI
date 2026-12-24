@@ -17,6 +17,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./alembic:/alembic:ro
+      - ./docker/init-app-role.sql:/docker-entrypoint-initdb.d/01-init-app-role.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U learnflow -d learnflow"]
       interval: 10s
@@ -78,6 +79,8 @@ services:
       retries: 5
 
   # API service (for local development with hot reload)
+  # Uses learnflow_app role (non-superuser, no BYPASSRLS) for all runtime DB access.
+  # The 'learnflow' superuser is reserved for migrations (alembic upgrade head).
   api:
     build:
       context: .
@@ -85,7 +88,7 @@ services:
     container_name: learnflow-api
     environment:
       - ENVIRONMENT=development
-      - DATABASE_URL=postgresql+asyncpg://learnflow:learnflow@postgres:5432/learnflow
+      - DATABASE_URL=postgresql+asyncpg://learnflow_app:learnflow_app@postgres:5432/learnflow
       - REDIS_URL=redis://redis:6379/0
       - AWS_ENDPOINT_URL=http://localstack:4566
       - AWS_REGION=ap-south-1
@@ -130,7 +133,7 @@ services:
       - api
     command: streamlit run streamlit_app/main.py --server.port=8501 --server.address=0.0.0.0
 
-  # Worker for async job processing
+  # Ingest worker — uses learnflow_app role (non-superuser, no BYPASSRLS) [C-4]
   worker-ingest:
     build:
       context: .
@@ -138,7 +141,7 @@ services:
     container_name: learnflow-worker-ingest
     environment:
       - ENVIRONMENT=development
-      - DATABASE_URL=postgresql+asyncpg://learnflow:learnflow@postgres:5432/learnflow
+      - DATABASE_URL=postgresql+asyncpg://learnflow_app:learnflow_app@postgres:5432/learnflow
       - REDIS_URL=redis://redis:6379/0
       - AWS_ENDPOINT_URL=http://localstack:4566
       - AWS_REGION=ap-south-1
@@ -160,6 +163,7 @@ services:
         condition: service_healthy
     command: python -m src.workers.ingest_worker
 
+  # AI worker — uses learnflow_app role (non-superuser, no BYPASSRLS) [C-4]
   worker-ai:
     build:
       context: .
@@ -167,7 +171,7 @@ services:
     container_name: learnflow-worker-ai
     environment:
       - ENVIRONMENT=development
-      - DATABASE_URL=postgresql+asyncpg://learnflow:learnflow@postgres:5432/learnflow
+      - DATABASE_URL=postgresql+asyncpg://learnflow_app:learnflow_app@postgres:5432/learnflow
       - REDIS_URL=redis://redis:6379/0
       - AWS_ENDPOINT_URL=http://localstack:4566
       - AWS_REGION=ap-south-1
