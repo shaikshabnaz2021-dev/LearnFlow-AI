@@ -4,15 +4,15 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from src.infrastructure.auth.cognito import get_current_user_id
 from src.infrastructure.repositories.note_repository import NoteRepository
 from src.shared import get_logger
 from src.shared.database import get_db_session
-from src.shared.exceptions import AuthenticationError
+from src.shared.exceptions import AuthenticationError, NotFoundError, ValidationError
 
 router = APIRouter(prefix="/notes", tags=["Notes"])
 logger = get_logger("notes")
@@ -35,6 +35,8 @@ async def get_current_user_id_dependency(
 
 
 class NoteItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     source_id: UUID
     title: str
@@ -43,11 +45,6 @@ class NoteItem(BaseModel):
     citations: dict
     created_at: str
     updated_at: str
-
-    class Config:
-        """Pydantic model config."""
-
-        from_attributes = True
 
 
 class NotePatchRequest(BaseModel):
@@ -90,9 +87,15 @@ async def list_notes(
 ) -> dict:
     """List notes with cursor pagination and sort."""
     if sort not in _SORT_VALUES:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Invalid sort value. Allowed: {sorted(_SORT_VALUES)}",
+        raise ValidationError(
+            message=f"Invalid sort value. Allowed: {sorted(_SORT_VALUES)}",
+            validation_errors=[
+                {
+                    "field": "sort",
+                    "message": f"Invalid sort value. Allowed: {sorted(_SORT_VALUES)}",
+                    "code": "INVALID_ENUM",
+                }
+            ],
         )
 
     async with get_db_session() as session:
@@ -122,16 +125,7 @@ async def get_note(
         note = await repo.get_by_id(note_id, UUID(current_user_id))
 
     if note is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "type": "https://api.learnflow.ai/errors/resource-not-found",
-                "title": "Not Found",
-                "status": 404,
-                "detail": "Note not found.",
-                "error_code": "RESOURCE_NOT_FOUND",
-            },
-        )
+        raise NotFoundError(resource_type="Note", resource_id=str(note_id))
     return _note_to_dict(note)
 
 
@@ -145,46 +139,49 @@ async def patch_note(
     via parent_note_id chain (OD-1 linked-list strategy).
     """
     if body.title is None and body.content_md is None and body.citations is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={
-                "type": "https://api.learnflow.ai/errors/validation-error",
-                "title": "Unprocessable Entity",
-                "status": 422,
-                "detail": "At least one field (title, content_md, or citations) must be provided.",
-                "error_code": "VALIDATION_ERROR",
-            },
+        raise ValidationError(
+            message="At least one field (title, content_md, or citations) must be provided.",
+            validation_errors=[
+                {
+                    "field": "body",
+                    "message": "At least one field (title, content_md, or citations) must be provided.",
+                    "code": "REQUIRED",
+                }
+            ],
         )
 
     # Validate field constraints
     if body.title is not None:
         stripped = body.title.strip()
         if len(stripped) == 0 or len(stripped) > 500:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="title must be 1-500 non-whitespace characters",
+            raise ValidationError(
+                message="title must be 1-500 non-whitespace characters",
+                validation_errors=[
+                    {
+                        "field": "title",
+                        "message": "title must be 1-500 non-whitespace characters",
+                        "code": "INVALID_LENGTH",
+                    }
+                ],
             )
 
     if body.content_md is not None and (len(body.content_md) == 0 or len(body.content_md) > 50000):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="content_md must be 1-50000 characters",
+        raise ValidationError(
+            message="content_md must be 1-50000 characters",
+            validation_errors=[
+                {
+                    "field": "content_md",
+                    "message": "content_md must be 1-50000 characters",
+                    "code": "INVALID_LENGTH",
+                }
+            ],
         )
 
     async with get_db_session() as session:
         repo = NoteRepository(session)
         existing = await repo.get_by_id(note_id, UUID(current_user_id))
         if existing is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/resource-not-found",
-                    "title": "Not Found",
-                    "status": 404,
-                    "detail": "Note not found.",
-                    "error_code": "RESOURCE_NOT_FOUND",
-                },
-            )
+            raise NotFoundError(resource_type="Note", resource_id=str(note_id))
 
         # Create a new version row that points to the current row as parent
         new_note_data = {
@@ -220,16 +217,7 @@ async def list_note_versions(
 
     if not versions and cursor is None:
         # Note not found or no versions
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "type": "https://api.learnflow.ai/errors/resource-not-found",
-                "title": "Not Found",
-                "status": 404,
-                "detail": "Note not found.",
-                "error_code": "RESOURCE_NOT_FOUND",
-            },
-        )
+        raise NotFoundError(resource_type="Note", resource_id=str(note_id))
 
     items = [
         {
@@ -254,9 +242,11 @@ async def restore_note_version(
     the target version. Does not delete any existing version rows.
     """
     if body.version < 1:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="version must be >= 1",
+        raise ValidationError(
+            message="version must be >= 1",
+            validation_errors=[
+                {"field": "version", "message": "version must be >= 1", "code": "INVALID_RANGE"}
+            ],
         )
 
     async with get_db_session() as session:
@@ -270,29 +260,14 @@ async def restore_note_version(
         )
 
     if not all_versions:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "type": "https://api.learnflow.ai/errors/resource-not-found",
-                "title": "Not Found",
-                "status": 404,
-                "detail": "Note not found.",
-                "error_code": "RESOURCE_NOT_FOUND",
-            },
-        )
+        raise NotFoundError(resource_type="Note", resource_id=str(note_id))
 
     # Find the target version
     target = next((v for v in all_versions if v.version == body.version), None)
     if target is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "type": "https://api.learnflow.ai/errors/resource-not-found",
-                "title": "Not Found",
-                "status": 404,
-                "detail": f"Version {body.version} does not exist in this note's history.",
-                "error_code": "RESOURCE_NOT_FOUND",
-            },
+        raise NotFoundError(
+            resource_type="Note version",
+            resource_id=f"{note_id}@v{body.version}",
         )
 
     # The current note is the one with the highest version

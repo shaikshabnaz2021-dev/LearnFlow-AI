@@ -176,7 +176,7 @@ class QAService:
         except Exception as exc:
             from src.shared.exceptions import ProviderUnavailableError
 
-            raise ProviderUnavailableError(f"ModelGateway unavailable: {exc}") from exc
+            raise ProviderUnavailableError(provider="ModelGateway") from exc
 
         # Step 5: Answer validation — map cited [N] markers to chunk_ids
         import re

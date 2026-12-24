@@ -28,14 +28,26 @@ def _make_concept():
 
 
 def _build_app(mock_repo=None):
-    from fastapi import FastAPI
+    from fastapi import FastAPI, Request
+    from fastapi.responses import JSONResponse
 
     from src.api.routes import concepts as concepts_module
+    from src.shared import get_trace_id
+    from src.shared.exceptions import LearnFlowError
 
     async def _fake_auth(credentials=None):
         return USER_ID
 
     app = FastAPI()
+
+    @app.exception_handler(LearnFlowError)
+    async def learnflow_error_handler(request: Request, exc: LearnFlowError) -> JSONResponse:
+        trace_id = get_trace_id()
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=exc.to_problem_detail(str(request.url), trace_id),
+        )
+
     app.dependency_overrides[concepts_module.get_current_user_id_dependency] = _fake_auth
     app.include_router(concepts_module.router)
     return app

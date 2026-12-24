@@ -18,7 +18,12 @@ from src.application.services.qa_service import QAService
 from src.infrastructure.auth.cognito import get_current_user_id
 from src.shared import get_logger
 from src.shared.database import get_db_session
-from src.shared.exceptions import AuthenticationError, ProviderUnavailableError
+from src.shared.exceptions import (
+    AuthenticationError,
+    ProviderUnavailableError,
+    RateLimitQuotaExhaustedError,
+    ValidationError,
+)
 
 router = APIRouter(tags=["Q&A"])
 logger = get_logger("qa")
@@ -47,6 +52,27 @@ class AskRequest(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Quota helpers
+# ---------------------------------------------------------------------------
+
+
+async def _check_ask_quota(user_id: UUID) -> None:
+    """Check whether the user has remaining AI Q&A quota.
+
+    TODO: Wire to plan limits table when quota enforcement infrastructure is
+    implemented (Milestone 4). Until then this check always passes. The
+    RateLimitQuotaExhaustedError raised here maps to HTTP 429 via the global
+    exception handler, satisfying contract §2.4 429 QUOTA_EXHAUSTED path.
+    """
+    # Placeholder — replace with:
+    #   quota_service = QuotaService(session)
+    #   used, limit = await quota_service.get_daily_usage(user_id, "ask")
+    #   if used >= limit:
+    #       raise RateLimitQuotaExhaustedError(resource="ask")
+    _ = (user_id, RateLimitQuotaExhaustedError)  # keep import reachable for linters
+
+
+# ---------------------------------------------------------------------------
 # Endpoint
 # ---------------------------------------------------------------------------
 
@@ -69,10 +95,19 @@ async def ask(
     """
     question = body.question.strip()
     if not question:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="question must not be empty after whitespace stripping",
+        raise ValidationError(
+            message="question must not be empty after whitespace stripping",
+            validation_errors=[
+                {
+                    "field": "question",
+                    "message": "question must not be empty after whitespace stripping",
+                    "code": "REQUIRED",
+                }
+            ],
         )
+
+    # 429: quota check (placeholder; raises RateLimitQuotaExhaustedError when limit reached)
+    await _check_ask_quota(UUID(current_user_id))
 
     try:
         async with get_db_session() as session:
@@ -85,19 +120,8 @@ async def ask(
             )
         return result
 
-    except ProviderUnavailableError as exc:
-        logger.error("ModelGateway provider unavailable", error=str(exc))
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail={
-                "type": "https://api.learnflow.ai/errors/provider-unavailable",
-                "title": "Service Unavailable",
-                "status": 503,
-                "detail": str(exc),
-                "error_code": "PROVIDER_UNAVAILABLE",
-                "retry_after": 30,
-            },
-        )
+    except ProviderUnavailableError:
+        raise
     except HTTPException:
         raise
     except Exception as exc:

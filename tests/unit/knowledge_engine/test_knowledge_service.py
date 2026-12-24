@@ -5,7 +5,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
+
+from src.shared.exceptions import ConflictError, NotFoundError, ValidationError
 
 USER_ID = uuid4()
 SOURCE_ID = uuid4()
@@ -83,7 +84,7 @@ class TestEnqueueNotesGeneration:
     @pytest.mark.asyncio
     async def test_422_when_source_not_ready(self):
         svc = _build_bare_svc(source=_make_source("extracting"))
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(ValidationError) as exc_info:
             await svc.enqueue_notes_generation(SOURCE_ID, USER_ID)
         assert exc_info.value.status_code == 422
 
@@ -93,7 +94,7 @@ class TestEnqueueNotesGeneration:
         svc = _build_bare_svc(source=_make_source("ready"))
         with (
             patch.object(svc, "_get_active_job_for_source", return_value=active),
-            pytest.raises(HTTPException) as exc_info,
+            pytest.raises(ConflictError) as exc_info,
         ):
             await svc.enqueue_notes_generation(SOURCE_ID, USER_ID)
         assert exc_info.value.status_code == 409
@@ -106,7 +107,7 @@ class TestEnqueueNotesGeneration:
         source_repo = AsyncMock()
         source_repo.get_by_id = AsyncMock(return_value=None)
         svc = KnowledgeService(session, source_repo, AsyncMock(), AsyncMock())
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(NotFoundError) as exc_info:
             await svc.enqueue_notes_generation(SOURCE_ID, USER_ID)
         assert exc_info.value.status_code == 404
 
@@ -115,7 +116,7 @@ class TestRetrySourceImport:
     @pytest.mark.asyncio
     async def test_409_when_source_not_failed(self):
         svc = _build_bare_svc(source=_make_source("ready"))
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(ConflictError) as exc_info:
             await svc.retry_source_import(SOURCE_ID, USER_ID)
         assert exc_info.value.status_code == 409
 
@@ -135,12 +136,11 @@ class TestRetrySourceImport:
         # Patch select so it doesn't try to build a real SQLAlchemy query
         with (
             patch("src.application.services.knowledge_service.select"),
-            pytest.raises(HTTPException) as exc_info,
+            pytest.raises(ConflictError) as exc_info,
         ):
             await svc.retry_source_import(SOURCE_ID, USER_ID, force=False)
         assert exc_info.value.status_code == 409
-        detail = exc_info.value.detail
-        assert "force" in str(detail).lower()
+        assert "force" in exc_info.value.message.lower()
 
     @pytest.mark.asyncio
     async def test_success_normal_retry(self):

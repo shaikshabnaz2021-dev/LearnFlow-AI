@@ -4,14 +4,14 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from src.infrastructure.auth.cognito import get_current_user_id
 from src.infrastructure.repositories.concept_repository import ConceptRepository
 from src.shared import get_logger
 from src.shared.database import get_db_session
-from src.shared.exceptions import AuthenticationError
+from src.shared.exceptions import AuthenticationError, NotFoundError, ValidationError
 
 router = APIRouter(prefix="/concepts", tags=["Concepts"])
 logger = get_logger("concepts")
@@ -74,9 +74,15 @@ async def list_concepts(
 ) -> dict:
     """List concepts with cursor pagination and sort."""
     if sort not in _SORT_VALUES:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Invalid sort value. Allowed: {sorted(_SORT_VALUES)}",
+        raise ValidationError(
+            message=f"Invalid sort value. Allowed: {sorted(_SORT_VALUES)}",
+            validation_errors=[
+                {
+                    "field": "sort",
+                    "message": f"Invalid sort value. Allowed: {sorted(_SORT_VALUES)}",
+                    "code": "INVALID_ENUM",
+                }
+            ],
         )
 
     async with get_db_session() as session:
@@ -106,16 +112,7 @@ async def get_concept(
         concept = await repo.get_by_id(concept_id, UUID(current_user_id))
 
     if concept is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "type": "https://api.learnflow.ai/errors/resource-not-found",
-                "title": "Not Found",
-                "status": 404,
-                "detail": "Concept not found.",
-                "error_code": "RESOURCE_NOT_FOUND",
-            },
-        )
+        raise NotFoundError(resource_type="Concept", resource_id=str(concept_id))
     return _concept_to_dict(concept)
 
 
@@ -137,29 +134,14 @@ async def get_concept_mastery(
         concept_repo = ConceptRepository(session)
         concept = await concept_repo.get_by_id(concept_id, UUID(current_user_id))
         if concept is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/resource-not-found",
-                    "title": "Not Found",
-                    "status": 404,
-                    "detail": "Concept not found.",
-                    "error_code": "RESOURCE_NOT_FOUND",
-                },
-            )
+            raise NotFoundError(resource_type="Concept", resource_id=str(concept_id))
 
         snapshot = await concept_repo.get_mastery(concept_id, UUID(current_user_id))
 
     if snapshot is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "type": "https://api.learnflow.ai/errors/resource-not-found",
-                "title": "Not Found",
-                "status": 404,
-                "detail": "No mastery data found for this concept.",
-                "error_code": "RESOURCE_NOT_FOUND",
-            },
+        raise NotFoundError(
+            resource_type="Mastery data",
+            resource_id=str(concept_id),
         )
 
     return {
@@ -185,16 +167,7 @@ async def get_concept_sources(
         repo = ConceptRepository(session)
         concept = await repo.get_by_id(concept_id, UUID(current_user_id))
         if concept is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/resource-not-found",
-                    "title": "Not Found",
-                    "status": 404,
-                    "detail": "Concept not found.",
-                    "error_code": "RESOURCE_NOT_FOUND",
-                },
-            )
+            raise NotFoundError(resource_type="Concept", resource_id=str(concept_id))
 
         citations, pagination = await repo.get_source_citations(
             concept_id=concept_id,

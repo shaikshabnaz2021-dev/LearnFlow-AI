@@ -28,15 +28,26 @@ def _make_note(id_str=None, version=1, parent_note_id=None):
 
 def _build_app(mock_repo):
     """Build a minimal FastAPI app with the notes router; auth is bypassed."""
-    from fastapi import FastAPI
+    from fastapi import FastAPI, Request
+    from fastapi.responses import JSONResponse
 
     app = FastAPI()
 
     from src.api.routes import notes as notes_module
+    from src.shared import get_trace_id
+    from src.shared.exceptions import LearnFlowError
 
     # Patch the auth dependency to return a fixed user_id
     async def _fake_auth(credentials=None):
         return USER_ID
+
+    @app.exception_handler(LearnFlowError)
+    async def learnflow_error_handler(request: Request, exc: LearnFlowError) -> JSONResponse:
+        trace_id = get_trace_id()
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=exc.to_problem_detail(str(request.url), trace_id),
+        )
 
     app.dependency_overrides[notes_module.get_current_user_id_dependency] = _fake_auth
 
@@ -75,14 +86,26 @@ class TestListNotes:
         assert "pagination" in data
 
     def test_422_on_invalid_sort(self):
-        from fastapi import FastAPI
+        from fastapi import FastAPI, Request
+        from fastapi.responses import JSONResponse
 
         from src.api.routes import notes as notes_module
+        from src.shared import get_trace_id
+        from src.shared.exceptions import LearnFlowError
 
         async def _fake_auth(credentials=None):
             return USER_ID
 
         app = FastAPI()
+
+        @app.exception_handler(LearnFlowError)
+        async def learnflow_error_handler(request: Request, exc: LearnFlowError) -> JSONResponse:
+            trace_id = get_trace_id()
+            return JSONResponse(
+                status_code=exc.status_code,
+                content=exc.to_problem_detail(str(request.url), trace_id),
+            )
+
         app.dependency_overrides[notes_module.get_current_user_id_dependency] = _fake_auth
         app.include_router(notes_module.router)
 
@@ -115,14 +138,26 @@ class TestGetNote:
 
 class TestPatchNote:
     def test_422_when_no_fields_provided(self):
-        from fastapi import FastAPI
+        from fastapi import FastAPI, Request
+        from fastapi.responses import JSONResponse
 
         from src.api.routes import notes as notes_module
+        from src.shared import get_trace_id
+        from src.shared.exceptions import LearnFlowError
 
         async def _fake_auth(credentials=None):
             return USER_ID
 
         app = FastAPI()
+
+        @app.exception_handler(LearnFlowError)
+        async def learnflow_error_handler(request: Request, exc: LearnFlowError) -> JSONResponse:
+            trace_id = get_trace_id()
+            return JSONResponse(
+                status_code=exc.status_code,
+                content=exc.to_problem_detail(str(request.url), trace_id),
+            )
+
         app.dependency_overrides[notes_module.get_current_user_id_dependency] = _fake_auth
         app.include_router(notes_module.router)
         client = TestClient(app, raise_server_exceptions=False)

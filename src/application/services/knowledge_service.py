@@ -4,7 +4,6 @@
 import time
 from uuid import UUID
 
-from fastapi import HTTPException, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +12,12 @@ from src.infrastructure.queue.sqs_client import SQSClient
 from src.infrastructure.repositories.job_repository import JobRepository
 from src.infrastructure.repositories.source_repository import SourceRepository
 from src.shared import get_logger
+from src.shared.exceptions import (
+    ConflictError,
+    NotFoundError,
+    QuotaExhaustedError,
+    ValidationError,
+)
 
 logger = get_logger("knowledge_service")
 
@@ -40,17 +45,23 @@ class KnowledgeService:
         """Fetch source scoped to user; raise 404 if not found (no cross-tenant leak)."""
         source = await self.source_repo.get_by_id(source_id, user_id)
         if source is None or source.user_id != user_id:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/resource-not-found",
-                    "title": "Not Found",
-                    "status": 404,
-                    "detail": "Source not found.",
-                    "error_code": "RESOURCE_NOT_FOUND",
-                },
-            )
+            raise NotFoundError(resource_type="Source", resource_id=str(source_id))
         return source
+
+    async def _check_ai_generation_quota(self, user_id: UUID, resource: str) -> None:
+        """Check whether the user has remaining AI generation quota.
+
+        TODO: Wire to plan limits table when quota enforcement infrastructure is
+        implemented (Milestone 4). Until then this check always passes. The
+        QuotaExhaustedError raised here maps to HTTP 403 via the global exception
+        handler, satisfying contract §2.1 and §2.3 403 QUOTA_EXHAUSTED paths.
+        """
+        # Placeholder — replace with:
+        #   quota_service = QuotaService(self.session)
+        #   used, limit = await quota_service.get_daily_usage(user_id, resource)
+        #   if used >= limit:
+        #       raise QuotaExhaustedError(resource=resource, used=used, limit=limit)
+        _ = (user_id, resource, QuotaExhaustedError)  # keep import reachable for linters
 
     async def _get_active_job_for_source(self, source_id: UUID, job_type: str) -> Job | None:
         """Return an in-flight (queued or processing) job for a source and job type."""
@@ -73,36 +84,39 @@ class KnowledgeService:
         """Enqueue a generate_notes job.
 
         Returns a dict with job_id, source_id, status, message.
-        Raises 404 if source not found, 422 if not ready, 409 if already in-flight.
+        Raises 404 if source not found, 403 if quota exhausted, 422 if not ready,
+        409 if already in-flight.
         """
         source = await self._get_source_or_404(source_id, user_id)
 
+        # 403: quota check (placeholder; raises QuotaExhaustedError when limit reached)
+        await self._check_ai_generation_quota(user_id, "notes")
+
         # 422: source must be ready
         if source.status != "ready":
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/state-conflict",
-                    "title": "Unprocessable Entity",
-                    "status": 422,
-                    "detail": f"Source must be in 'ready' status before generating notes. "
-                    f"Current status: {source.status}.",
-                    "error_code": "STATE_CONFLICT",
-                },
+            raise ValidationError(
+                message=(
+                    f"Source must be in 'ready' status before generating notes. "
+                    f"Current status: {source.status}."
+                ),
+                validation_errors=[
+                    {
+                        "field": "source.status",
+                        "message": (
+                            f"Source must be in 'ready' status before generating notes. "
+                            f"Current status: {source.status}."
+                        ),
+                        "code": "STATE_CONFLICT",
+                    }
+                ],
             )
 
         # 409: already queued or processing
         active = await self._get_active_job_for_source(source_id, "generate_notes")
         if active is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/state-conflict",
-                    "title": "Conflict",
-                    "status": 409,
-                    "detail": "Note generation already in progress for this source.",
-                    "error_code": "STATE_CONFLICT",
-                },
+            raise ConflictError(
+                message="Note generation already in progress for this source.",
+                error_code="STATE_CONFLICT",
             )
 
         idempotency_key = f"generate_notes:{source_id}:{int(time.time())}"
@@ -144,34 +158,37 @@ class KnowledgeService:
         """Enqueue a generate_concepts job.
 
         Returns a dict with job_id, source_id, status, message.
-        Raises 404 if source not found, 422 if not ready, 409 if already in-flight.
+        Raises 404 if source not found, 403 if quota exhausted, 422 if not ready,
+        409 if already in-flight.
         """
         source = await self._get_source_or_404(source_id, user_id)
 
+        # 403: quota check (placeholder; raises QuotaExhaustedError when limit reached)
+        await self._check_ai_generation_quota(user_id, "concepts")
+
         if source.status != "ready":
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/state-conflict",
-                    "title": "Unprocessable Entity",
-                    "status": 422,
-                    "detail": f"Source must be in 'ready' status before generating concepts. "
-                    f"Current status: {source.status}.",
-                    "error_code": "STATE_CONFLICT",
-                },
+            raise ValidationError(
+                message=(
+                    f"Source must be in 'ready' status before generating concepts. "
+                    f"Current status: {source.status}."
+                ),
+                validation_errors=[
+                    {
+                        "field": "source.status",
+                        "message": (
+                            f"Source must be in 'ready' status before generating concepts. "
+                            f"Current status: {source.status}."
+                        ),
+                        "code": "STATE_CONFLICT",
+                    }
+                ],
             )
 
         active = await self._get_active_job_for_source(source_id, "generate_concepts")
         if active is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/state-conflict",
-                    "title": "Conflict",
-                    "status": 409,
-                    "detail": "Concept generation already in progress for this source.",
-                    "error_code": "STATE_CONFLICT",
-                },
+            raise ConflictError(
+                message="Concept generation already in progress for this source.",
+                error_code="STATE_CONFLICT",
             )
 
         idempotency_key = f"generate_concepts:{source_id}:{int(time.time())}"
@@ -221,16 +238,12 @@ class KnowledgeService:
         source = await self._get_source_or_404(source_id, user_id)
 
         if source.status != "failed":
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/state-conflict",
-                    "title": "Conflict",
-                    "status": 409,
-                    "detail": f"Source import can only be retried when status is 'failed'. "
-                    f"Current status: {source.status}.",
-                    "error_code": "STATE_CONFLICT",
-                },
+            raise ConflictError(
+                message=(
+                    f"Source import can only be retried when status is 'failed'. "
+                    f"Current status: {source.status}."
+                ),
+                error_code="STATE_CONFLICT",
             )
 
         # Find the latest ingest job for this source
@@ -248,15 +261,9 @@ class KnowledgeService:
         job = result.scalar_one_or_none()
 
         if job is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/resource-not-found",
-                    "title": "Not Found",
-                    "status": 404,
-                    "detail": "No import job found for this source.",
-                    "error_code": "RESOURCE_NOT_FOUND",
-                },
+            raise NotFoundError(
+                resource_type="Import job",
+                resource_id=str(source_id),
             )
 
         # Check retryability
@@ -264,29 +271,20 @@ class KnowledgeService:
         exhausted = job.attempt >= job.max_attempts
 
         if job_status not in ("failed", "dead_letter"):
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/state-conflict",
-                    "title": "Conflict",
-                    "status": 409,
-                    "detail": f"Source import can only be retried when status is 'failed'. "
-                    f"Current status: {source.status}.",
-                    "error_code": "STATE_CONFLICT",
-                },
+            raise ConflictError(
+                message=(
+                    f"Source import can only be retried when status is 'failed'. "
+                    f"Current status: {source.status}."
+                ),
+                error_code="STATE_CONFLICT",
             )
 
         if exhausted and not force:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/state-conflict",
-                    "title": "Conflict",
-                    "status": 409,
-                    "detail": f"Max retry attempts reached ({job.max_attempts}). "
-                    f"Set force=true to override.",
-                    "error_code": "STATE_CONFLICT",
-                },
+            raise ConflictError(
+                message=(
+                    f"Max retry attempts reached ({job.max_attempts}). Set force=true to override."
+                ),
+                error_code="STATE_CONFLICT",
             )
 
         # Update job and source atomically

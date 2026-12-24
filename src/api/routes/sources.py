@@ -33,6 +33,7 @@ from src.infrastructure.repositories.source_repository import SourceRepository
 from src.infrastructure.storage.s3_client import S3Client
 from src.shared import get_logger
 from src.shared.database import get_db_session
+from src.shared.exceptions import NotFoundError
 
 router = APIRouter(prefix="/sources", tags=["Sources"])
 logger = get_logger("sources")
@@ -544,31 +545,15 @@ async def get_source_notes(
         source_repo = SourceRepository(session)
         source = await source_repo.get_by_id(source_id, UUID(current_user_id))
         if source is None or source.user_id != UUID(current_user_id):
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/resource-not-found",
-                    "title": "Not Found",
-                    "status": 404,
-                    "detail": "Source not found.",
-                    "error_code": "RESOURCE_NOT_FOUND",
-                },
-            )
+            raise NotFoundError(resource_type="Source", resource_id=str(source_id))
 
         note_repo = NoteRepository(session)
         note = await note_repo.get_current_for_source(source_id, UUID(current_user_id))
 
     if note is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "type": "https://api.learnflow.ai/errors/resource-not-found",
-                "title": "Not Found",
-                "status": 404,
-                "detail": "No notes found for this source. "
-                "Use POST /sources/{id}/notes to trigger generation.",
-                "error_code": "RESOURCE_NOT_FOUND",
-            },
+        raise NotFoundError(
+            resource_type="Note",
+            resource_id=str(source_id),
         )
 
     return {
@@ -641,16 +626,7 @@ async def get_source_concepts(
         source_repo = SourceRepository(session)
         source = await source_repo.get_by_id(source_id, UUID(current_user_id))
         if source is None or source.user_id != UUID(current_user_id):
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={
-                    "type": "https://api.learnflow.ai/errors/resource-not-found",
-                    "title": "Not Found",
-                    "status": 404,
-                    "detail": "Source not found.",
-                    "error_code": "RESOURCE_NOT_FOUND",
-                },
-            )
+            raise NotFoundError(resource_type="Source", resource_id=str(source_id))
 
         concept_repo = ConceptRepository(session)
         concepts, pagination = await concept_repo.list_paginated(
