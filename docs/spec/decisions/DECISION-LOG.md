@@ -4,16 +4,16 @@ Single source of truth for approved decisions. **No approved decision is changed
 
 ## Wave 0.1 (D-001..D-008) — Proposed, carried forward
 
-| # | Decision | Status | Wave |
-|---|----------|--------|------|
-| D-001 | Web-first; Streamlit thin client over FastAPI; no business logic in UI | Proposed | 0.1 |
-| D-002 | Seven core modules and the 7-stage lifecycle are the product backbone; every feature must map to a lifecycle stage | Proposed | 0.1 |
-| D-003 | Free tier keeps the full memory loop free; paid value = AI generation volume/depth | Proposed | 0.1 |
-| D-004 | Five-agent architecture (Knowledge, Memory, Tutor, Visual, Application) with LangGraph orchestration; Study Coach scheduling is deterministic Python, AI-assisted only for narration/decomposition | Proposed | 0.1 |
-| D-005 | Modular monolith for MVP; separately scalable workers only where justified (ingestion, embedding) | Proposed | 0.1 |
-| D-006 | MVP targets 1,000 registered / 100 concurrent users; NFR figures are planning targets pending validation | Proposed | 0.1 |
-| D-007 | English UI in MVP; multi-lingual content accepted via model capability | Proposed | 0.1 |
-| D-008 | Personal data never used for model training; export/delete in MVP | Proposed | 0.1 |
+| # | Decision | Status | Wave | Notes |
+|---|----------|--------|------|-------|
+| D-001 | Web-first; Streamlit thin client over FastAPI; no business logic in UI | Proposed | 0.1 | Awaiting user approval |
+| D-002 | Seven core modules and the 7-stage lifecycle are the product backbone; every feature must map to a lifecycle stage | Proposed | 0.1 | Awaiting user approval |
+| D-003 | Free tier keeps the full memory loop free; paid value = AI generation volume/depth | Proposed | 0.1 | Awaiting user approval; billing implementation also pending |
+| D-004 | Five-agent architecture (Knowledge, Memory, Tutor, Visual, Application) with LangGraph orchestration; Study Coach scheduling is deterministic Python, AI-assisted only for narration/decomposition | Proposed | 0.1 | Awaiting user approval; agent activation pending Phase 1 completion |
+| D-005 | Modular monolith for MVP; separately scalable workers only where justified (ingestion, embedding) | Proposed | 0.1 | Awaiting user approval |
+| D-006 | MVP targets 1,000 registered / 100 concurrent users; NFR figures are planning targets pending validation | Proposed | 0.1 | Awaiting implementation; NFR targets unvalidated |
+| D-007 | English UI in MVP; multi-lingual content accepted via model capability | Proposed | 0.1 | Awaiting user approval |
+| D-008 | Personal data never used for model training; export/delete in MVP | Proposed | 0.1 | Awaiting user approval; data export endpoint pending implementation |
 
 ## Wave 0.2 — PRD scope amendments (D-009..D-016)
 
