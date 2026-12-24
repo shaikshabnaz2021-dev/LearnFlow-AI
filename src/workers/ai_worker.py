@@ -16,8 +16,6 @@ from __future__ import annotations
 import asyncio
 import os
 import signal
-import sys
-from uuid import UUID
 
 from src.shared import get_db_session, get_logger
 from src.shared.config import get_settings
@@ -142,22 +140,18 @@ async def _process_job(job) -> None:
         result = await handler(job)
         async with get_db_session() as session:
             await session.execute(
-                update(Job)
-                .where(Job.id == job.id)
-                .values(status="completed", result=result)
+                update(Job).where(Job.id == job.id).values(status="completed", result=result)
             )
             await session.commit()
         logger.info("Job completed", job_id=str(job.id), job_type=job_type)
 
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.error("Job handler raised exception", job_id=str(job.id), error=str(exc))
         async with get_db_session() as session:
             # Reload attempt count
             from sqlalchemy import select
 
-            row = (
-                await session.execute(select(Job).where(Job.id == job.id))
-            ).scalar_one_or_none()
+            row = (await session.execute(select(Job).where(Job.id == job.id))).scalar_one_or_none()
             if row is None:
                 return
 
@@ -179,11 +173,11 @@ async def _process_job(job) -> None:
 
 async def _poll_db() -> list:
     """Claim up to _BATCH_SIZE queued AI jobs from the database."""
+    import datetime as dt
+
     from sqlalchemy import update
 
     from src.infrastructure.database.models import Job
-    from sqlalchemy import select
-    import datetime
 
     async with get_db_session() as session:
         # Claim available jobs atomically via UPDATE … RETURNING
@@ -197,7 +191,7 @@ async def _poll_db() -> list:
             .values(
                 status="processing",
                 locked_by=_WORKER_ID,
-                locked_at=datetime.datetime.utcnow(),
+                locked_at=dt.datetime.utcnow(),
             )
             .returning(Job)
             .limit(_BATCH_SIZE)
@@ -216,14 +210,14 @@ async def _try_sqs_poll() -> list:
         client = SQSClient()
         messages = await client.receive_messages("ai", max_messages=_BATCH_SIZE, wait_seconds=5)
         return messages
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.debug("SQS poll failed; falling back to DB poll", error=str(exc))
         return []
 
 
 async def run() -> None:
     """Main event loop: poll for jobs and dispatch them."""
-    global _shutdown
+    global _shutdown  # noqa: PLW0602
 
     signal.signal(signal.SIGTERM, _handle_signal)
     signal.signal(signal.SIGINT, _handle_signal)
