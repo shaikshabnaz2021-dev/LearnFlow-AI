@@ -1,9 +1,11 @@
 # Wave 0.10 Completion Report — Phase 0 Exit Review
 
-- **Status:** Complete (Pending Approval)
+- **Status:** Complete (Approved 2026-12-18)
 - **Branch:** `wave/0.10-phase0-exit-review` (from `develop` @ `c3f44ca`)
 - **Baseline:** `c3f44ca` (Wave 0.5 merged; Waves 0.6–0.9 on separate branches)
-- **Approval:** <pending>
+- **Approval:** Approved 2026-12-18 (see `docs/reviews/wave-0.10/approval-record.md`)
+
+> **Change note:** Header updated from 'Pending Approval' to 'Approved 2026-12-18' to match docs/reviews/wave-0.10/approval-record.md (governance-reconciliation item 2).
 
 ## Wave 0.9 approval recorded
 
