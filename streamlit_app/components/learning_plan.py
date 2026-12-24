@@ -25,7 +25,7 @@ from streamlit_app.components.api_state import render_empty, render_error, rende
 
 # Five fixed pedagogical stages.
 # (name, icon, badge_bg_var, badge_fg_var, method_caption)
-_STAGES: list[tuple[str, str, str, str, str]] = [
+LEARNING_STAGES: list[tuple[str, str, str, str, str]] = [
     (
         "Learn",
         "🎬",
@@ -117,7 +117,7 @@ def render_learning_plan(plans_today_result: dict[str, Any] | None = None) -> No
 
     # Five-stage grid: one column per stage.
     stage_cols = st.columns(5)
-    for i, (name, icon, bg_var, fg_var, caption) in enumerate(_STAGES):
+    for i, (name, icon, bg_var, fg_var, caption) in enumerate(LEARNING_STAGES):
         is_done = stage_done.get(i, False)
         dur_minutes = stage_minutes.get(i, None)
         dur_str = f"{dur_minutes} min" if dur_minutes is not None else "—"

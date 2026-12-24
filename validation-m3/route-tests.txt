@@ -1,0 +1,40 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui
+configfile: pyproject.toml
+plugins: anyio-4.16.0, Faker-40.83.0, platformdirs-4.16.0, asyncio-1.5.0, cov-7.1.0, mock-3.17.0, timeout-2.4.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=function
+timeout: 60.0s
+timeout method: thread
+timeout func_only: False
+collecting ... collected 4 items
+
+tests/unit/test_today_routes.py::test_saved_topic_is_per_user_and_rechecked PASSED [ 25%]
+tests/unit/test_today_routes.py::test_topic_store_failure_is_visible PASSED [ 50%]
+tests/unit/test_today_routes.py::test_start_resume_and_complete_one_activity PASSED [ 75%]
+tests/unit/test_today_routes.py::test_cannot_start_missing_or_unowned_item PASSED [100%]
+
+============================== warnings summary ===============================
+..\..\.venv\Lib\site-packages\pythonjsonlogger\jsonlogger.py:11
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.venv\Lib\site-packages\pythonjsonlogger\jsonlogger.py:11: DeprecationWarning: pythonjsonlogger.jsonlogger has been moved to pythonjsonlogger.json
+    warnings.warn(
+
+src\infrastructure\database\models.py:130
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui\src\infrastructure\database\models.py:130: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+    class Subscription(Base):
+
+src\infrastructure\database\models.py:217
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui\src\infrastructure\database\models.py:217: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+    class Source(Base):
+
+src\infrastructure\database\models.py:280
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui\src\infrastructure\database\models.py:280: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+    class SourceChunk(Base):
+
+src\infrastructure\database\models.py:1110
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui\src\infrastructure\database\models.py:1110: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+    class ConsentRecord(Base):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 4 passed, 5 warnings in 7.63s ========================
