@@ -47,36 +47,55 @@ class FeatureFlagService:
     """
 
     # P1 Feature Flags (from Wave 0.7 decisions D-044 through D-049)
-    P1_FLAGS = {
-        "visual_studio": FeatureFlag(
-            name="visual_studio",
-            description="Visual Learning Studio: mind maps, infographics, gallery",
-            status=FeatureFlagStatus.GRADUAL_ROLLOUT,
-            rollout_percentage=0,  # Start at 0%, increase gradually
-            metadata={"wave": "0.7", "decision": "D-044"},
-        ),
-        "application_coach": FeatureFlag(
-            name="application_coach",
-            description="Application Coach: applied exercises, rubric evaluation",
-            status=FeatureFlagStatus.GRADUAL_ROLLOUT,
-            rollout_percentage=0,
-            metadata={"wave": "0.7", "decision": "D-044"},
-        ),
-        "expanded_analytics": FeatureFlag(
-            name="expanded_analytics",
-            description="Expanded Analytics: weak concept reports, retention curves",
-            status=FeatureFlagStatus.GRADUAL_ROLLOUT,
-            rollout_percentage=0,
-            metadata={"wave": "0.7", "decision": "D-049"},
-        ),
-        "dark_mode": FeatureFlag(
-            name="dark_mode",
-            description="Dark mode UI support",
-            status=FeatureFlagStatus.GRADUAL_ROLLOUT,
-            rollout_percentage=0,
-            metadata={"wave": "0.7", "decision": "D-049"},
-        ),
-    }
+    # Stored as constructor-kwargs tuples to ensure each service instance
+    # starts from a clean, immutable default state.
+    _P1_FLAG_DEFAULTS: list[dict] = [
+        {
+            "name": "visual_studio",
+            "description": "Visual Learning Studio: mind maps, infographics, gallery",
+            "status": FeatureFlagStatus.GRADUAL_ROLLOUT,
+            "rollout_percentage": 0,
+            "metadata": {"wave": "0.7", "decision": "D-044"},
+        },
+        {
+            "name": "application_coach",
+            "description": "Application Coach: applied exercises, rubric evaluation",
+            "status": FeatureFlagStatus.GRADUAL_ROLLOUT,
+            "rollout_percentage": 0,
+            "metadata": {"wave": "0.7", "decision": "D-044"},
+        },
+        {
+            "name": "expanded_analytics",
+            "description": "Expanded Analytics: weak concept reports, retention curves",
+            "status": FeatureFlagStatus.GRADUAL_ROLLOUT,
+            "rollout_percentage": 0,
+            "metadata": {"wave": "0.7", "decision": "D-049"},
+        },
+        {
+            "name": "dark_mode",
+            "description": "Dark mode UI support",
+            "status": FeatureFlagStatus.GRADUAL_ROLLOUT,
+            "rollout_percentage": 0,
+            "metadata": {"wave": "0.7", "decision": "D-049"},
+        },
+    ]
+
+    # Legacy alias kept for any external code that inspects P1_FLAGS directly.
+    # It is rebuilt on demand from _P1_FLAG_DEFAULTS and must NOT be mutated.
+    @classmethod
+    def _build_p1_flags(cls) -> dict[str, "FeatureFlag"]:
+        return {
+            d["name"]: FeatureFlag(
+                name=d["name"],
+                description=d["description"],
+                status=d["status"],
+                rollout_percentage=d["rollout_percentage"],
+                metadata=dict(d["metadata"]),
+            )
+            for d in cls._P1_FLAG_DEFAULTS
+        }
+
+    P1_FLAGS = property(lambda self: self._build_p1_flags())  # type: ignore[assignment]
 
     def __init__(self):
         self._flags: dict[str, FeatureFlag] = {}
@@ -90,9 +109,18 @@ class FeatureFlagService:
         if self._initialized:
             return
 
-        # Load P1 flags
-        for name, flag in self.P1_FLAGS.items():
-            self._flags[name] = flag
+        # Build fresh FeatureFlag instances from the immutable defaults each time,
+        # so each service instance starts from a clean slate.
+        for d in self._P1_FLAG_DEFAULTS:
+            self._flags[d["name"]] = FeatureFlag(
+                name=d["name"],
+                description=d["description"],
+                status=d["status"],
+                rollout_percentage=d["rollout_percentage"],
+                allowed_users=set(),
+                excluded_users=set(),
+                metadata=dict(d["metadata"]),
+            )
 
         # Try to load from Redis if configured
         if settings.REDIS_URL:
@@ -143,22 +171,25 @@ class FeatureFlagService:
         if flag.status == FeatureFlagStatus.ENABLED:
             return True
 
+        # Normalise user_id to str for membership tests (sets store str values)
+        uid_str: str | None = str(user_id) if user_id is not None else None
+
         if flag.status == FeatureFlagStatus.USER_OPT_IN:
-            return user_id in flag.allowed_users and user_id not in flag.excluded_users
+            return uid_str in flag.allowed_users and uid_str not in flag.excluded_users
 
         if flag.status == FeatureFlagStatus.GRADUAL_ROLLOUT:
             # Check explicit exclusions first
-            if user_id and user_id in flag.excluded_users:
+            if uid_str and uid_str in flag.excluded_users:
                 return False
 
             # Check explicit inclusions
-            if user_id and user_id in flag.allowed_users:
+            if uid_str and uid_str in flag.allowed_users:
                 return True
 
             # Check rollout percentage using consistent hashing
-            if flag.rollout_percentage > 0 and user_id:
+            if flag.rollout_percentage > 0 and uid_str:
                 # Use consistent hashing for stable rollout
-                hash_value = hash(f"{flag.name}:{user_id}") % 100
+                hash_value = hash(f"{flag.name}:{uid_str}") % 100
                 return hash_value < flag.rollout_percentage
 
             # If no user_id provided, check global rollout
@@ -199,8 +230,8 @@ class FeatureFlagService:
         if not flag:
             return False
 
-        flag.allowed_users.add(user_id)
-        flag.excluded_users.discard(user_id)
+        flag.allowed_users.add(str(user_id))
+        flag.excluded_users.discard(str(user_id))
         flag.updated_at = datetime.utcnow()
 
         await self._save_to_redis(flag)
@@ -213,7 +244,7 @@ class FeatureFlagService:
         if not flag:
             return False
 
-        flag.allowed_users.discard(user_id)
+        flag.allowed_users.discard(str(user_id))
         flag.updated_at = datetime.utcnow()
 
         await self._save_to_redis(flag)
@@ -226,8 +257,8 @@ class FeatureFlagService:
         if not flag:
             return False
 
-        flag.excluded_users.add(user_id)
-        flag.allowed_users.discard(user_id)
+        flag.excluded_users.add(str(user_id))
+        flag.allowed_users.discard(str(user_id))
         flag.updated_at = datetime.utcnow()
 
         await self._save_to_redis(flag)
