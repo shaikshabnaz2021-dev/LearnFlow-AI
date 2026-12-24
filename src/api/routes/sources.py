@@ -33,6 +33,7 @@ from src.infrastructure.repositories.source_repository import SourceRepository
 from src.infrastructure.storage.s3_client import S3Client
 from src.shared import get_logger
 from src.shared.database import get_db_session
+from src.shared.exceptions import NotFoundError
 
 router = APIRouter(prefix="/sources", tags=["Sources"])
 logger = get_logger("sources")
@@ -531,34 +532,76 @@ async def get_source_notes(
     source_id: UUID,
     current_user_id: str = Depends(get_current_user_id),
 ) -> dict:
-    """Get AI-generated notes for a source."""
+    """Get AI-generated notes for a source (highest version).
+
+    Returns 404 if source not found, not owned, or no note exists yet.
+    """
     logger.debug("Source notes requested", user_id=current_user_id, source_id=str(source_id))
 
-    # Placeholder - implement actual service call
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Source notes not implemented yet",
-    )
+    from src.infrastructure.repositories.note_repository import NoteRepository
+    from src.infrastructure.repositories.source_repository import SourceRepository
+
+    async with get_db_session() as session:
+        source_repo = SourceRepository(session)
+        source = await source_repo.get_by_id(source_id, UUID(current_user_id))
+        if source is None or source.user_id != UUID(current_user_id):
+            raise NotFoundError(resource_type="Source", resource_id=str(source_id))
+
+        note_repo = NoteRepository(session)
+        note = await note_repo.get_current_for_source(source_id, UUID(current_user_id))
+
+    if note is None:
+        raise NotFoundError(
+            resource_type="Note",
+            resource_id=str(source_id),
+        )
+
+    return {
+        "id": str(note.id),
+        "source_id": str(note.source_id),
+        "title": note.title,
+        "content_md": note.content_md,
+        "version": note.version,
+        "citations": note.citations or {},
+        "created_at": note.created_at.isoformat() if note.created_at else None,
+        "updated_at": note.updated_at.isoformat() if note.updated_at else None,
+    }
 
 
 @router.post(
     "/{source_id}/notes",
     response_model=dict,
-    summary="Regenerate notes for source",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Enqueue notes generation for source",
 )
 async def regenerate_source_notes(
     request: Request,
     source_id: UUID,
     current_user_id: str = Depends(get_current_user_id),
 ) -> dict:
-    """Regenerate AI notes for a source."""
-    logger.info("Notes regeneration requested", user_id=current_user_id, source_id=str(source_id))
+    """Enqueue a generate_notes job for the source.
 
-    # Placeholder - implement actual service call
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Notes regeneration not implemented yet",
-    )
+    Returns 202 on success. 409 if a job is already queued/processing.
+    422 if source is not in 'ready' status.
+    """
+    logger.info("Notes generation requested", user_id=current_user_id, source_id=str(source_id))
+
+    from src.application.services.knowledge_service import KnowledgeService
+    from src.infrastructure.queue.sqs_client import SQSClient
+    from src.infrastructure.repositories.job_repository import JobRepository
+    from src.infrastructure.repositories.source_repository import SourceRepository
+
+    async with get_db_session() as session:
+        svc = KnowledgeService(
+            session=session,
+            source_repo=SourceRepository(session),
+            job_repo=JobRepository(session),
+            sqs_client=SQSClient(),
+        )
+        return await svc.enqueue_notes_generation(
+            source_id=source_id,
+            user_id=UUID(current_user_id),
+        )
 
 
 @router.get(
@@ -569,21 +612,52 @@ async def regenerate_source_notes(
 async def get_source_concepts(
     request: Request,
     source_id: UUID,
+    cursor: str | None = Query(None),
+    limit: int = Query(20, ge=1, le=100),
     current_user_id: str = Depends(get_current_user_id),
 ) -> dict:
-    """Get concepts extracted from a source."""
+    """Get paginated concepts extracted from a source."""
     logger.debug("Source concepts requested", user_id=current_user_id, source_id=str(source_id))
 
-    # Placeholder - implement actual service call
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Source concepts not implemented yet",
-    )
+    from src.infrastructure.repositories.concept_repository import ConceptRepository
+    from src.infrastructure.repositories.source_repository import SourceRepository
+
+    async with get_db_session() as session:
+        source_repo = SourceRepository(session)
+        source = await source_repo.get_by_id(source_id, UUID(current_user_id))
+        if source is None or source.user_id != UUID(current_user_id):
+            raise NotFoundError(resource_type="Source", resource_id=str(source_id))
+
+        concept_repo = ConceptRepository(session)
+        concepts, pagination = await concept_repo.list_paginated(
+            user_id=UUID(current_user_id),
+            cursor=cursor,
+            limit=limit,
+            source_id=source_id,
+        )
+
+    items = [
+        {
+            "id": str(c.id),
+            "source_id": str(c.source_id) if c.source_id else None,
+            "name": c.name,
+            "definition": c.definition,
+            "description": c.description,
+            "aliases": c.aliases or [],
+            "relationships": c.relationships or {},
+            "mastery_score": float(c.mastery_score) if c.mastery_score is not None else 0.0,
+            "created_at": c.created_at.isoformat() if c.created_at else None,
+            "updated_at": c.updated_at.isoformat() if c.updated_at else None,
+        }
+        for c in concepts
+    ]
+    return {"items": items, "pagination": pagination}
 
 
 @router.post(
     "/{source_id}/retry",
-    response_model=SourceImportResponse,
+    response_model=dict,
+    status_code=status.HTTP_202_ACCEPTED,
     summary="Retry failed source import",
 )
 async def retry_source_import(
@@ -591,12 +665,27 @@ async def retry_source_import(
     source_id: UUID,
     retry_data: SourceRetryRequest,
     current_user_id: str = Depends(get_current_user_id),
-) -> SourceImportResponse:
-    """Retry a failed source import."""
+) -> dict:
+    """Retry a failed source import job.
+
+    State machine per contract §4. 409 for wrong states.
+    """
     logger.info("Source import retry requested", user_id=current_user_id, source_id=str(source_id))
 
-    # Placeholder - implement actual service call
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Source retry not implemented yet",
-    )
+    from src.application.services.knowledge_service import KnowledgeService
+    from src.infrastructure.queue.sqs_client import SQSClient
+    from src.infrastructure.repositories.job_repository import JobRepository
+    from src.infrastructure.repositories.source_repository import SourceRepository
+
+    async with get_db_session() as session:
+        svc = KnowledgeService(
+            session=session,
+            source_repo=SourceRepository(session),
+            job_repo=JobRepository(session),
+            sqs_client=SQSClient(),
+        )
+        return await svc.retry_source_import(
+            source_id=source_id,
+            user_id=UUID(current_user_id),
+            force=retry_data.force if retry_data else False,
+        )
