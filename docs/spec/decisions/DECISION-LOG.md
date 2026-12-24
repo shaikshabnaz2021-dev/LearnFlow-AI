@@ -111,10 +111,26 @@ X1 LLM model IDs · X2 embedding model/dims · X3 extraction library · X4 trans
 |---|----------|--------|------|
 | D-057 | Wave 0.8/0.9 approval-record vs exit-review discrepancy: approval records show Pending while `docs/spec/10-PHASE0-EXIT-REVIEW.md` §1.1 and decision log claim Approved (user, 2026-12-18); no approval evidence found in the repository; requires explicit user resolution before either record can be corrected | Proposed | governance-reconciliation |
 
+## M3 open decisions (OD series — recommendations pending required user approval)
+
+| # | Recommendation | Status | Context |
+|---|---|---|---|
+| OD-1 | Retain the existing note version chain as-is for M3 (no rework of note versioning) | Pending user approval | M3 Memory Experience scoping |
+| OD-2 | Distinguish unassessed mastery from zero mastery in APIs/UI (null vs 0 semantics) | Pending user approval | Memory Vault / analytics semantics |
+| OD-3 | Synchronous JSON responses for MVP memory endpoints; streaming deferred | Pending user approval | Grounded Q&A / coach responses |
+| OD-4 | Mastery trends computed from genuine review data only; null when insufficient data (never fabricated, never zero-filled) | Pending user approval | Required-memory analytics |
+| OD-5 | Minimal Q&A telemetry (question asked, answer served, latency; no content payloads) | Pending user approval | Telemetry scope |
+| OD-6 | Database-enforced concept deduplication (uniqueness constraint + backfill); proposal, duplicate-data analysis and migration tests to be produced under LEARNFLOW-18 — no schema change applied until user approval | Pending user approval | KE closure |
+
+Notes:
+- OD-7 and OD-8 runtime verification is delegated to the M3 post-merge verification run (LEARNFLOW-14); their status will be recorded only from verified runtime evidence.
+- Wave 0.8/0.9 approval fabrication risk remains governed by D-057; no approval records are created or implied here. Wave 0.10 report inconsistency corrections will be applied only after the LEARNFLOW-14 verification report lands, using its recorded evidence.
+
 ## Change log
 
 | Date | Change |
 |---|---|
+| M3 kickoff | OD-1..OD-6 added as Pending recommendations for user approval; OD-7/OD-8 runtime verification and Wave 0.10 report corrections tied to LEARNFLOW-14 verified evidence. |
 | governance-reconciliation | D-057 added: wave 0.8/0.9 approval-record vs exit-review discrepancy recorded as Proposed, requires explicit user resolution. |
 | Wave 0.2 correction pass | Six review findings resolved: F1 multi-user B2C + RLS tenant isolation (D-019 clarified); F2 payment interfaces made provider-neutral (X6); F3 ADR statuses normalized to Proposed — Pending User Approval; F4 OAuth token storage moved to encrypted token store (D-029); F5 transactional outbox adopted (D-022); F6 roadmap wave references corrected and DPDP added to privacy planning. No D-ID numbering changed. |
 | Wave 0.2 approval (user) | D-017..D-030 **Approved** by explicit user approval (2026-12-04); ADR-001..ADR-014 → **Accepted**. Wave 0.1 entries D-001..D-008 remain Proposed (Wave 0.1 approval not separately recorded); they are architecturally subsumed by the approved Wave 0.2 decisions and require no separate action unless the user requests it. |
