@@ -15,8 +15,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Install Python dependencies
+# Copy both pyproject.toml AND the package source so that pip install -e
+# can resolve all declared dependencies (including pdfplumber and openai).
+# Without src/ present at build time, the editable install only processes
+# metadata and skips dependency resolution — leaving pdfplumber missing at
+# runtime.  [B-9 fix]
 COPY pyproject.toml .
+COPY src/ src/
+
+# Install the package and all dependencies (including [dev] extras for
+# pytest/ruff availability inside the container if needed).
 RUN pip install --no-cache-dir -e ".[dev]"
 
 # Create non-root user

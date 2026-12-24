@@ -36,8 +36,8 @@ class BaseRepository[T](ABC):
         # Actual enforcement happens at the database level via RLS
 
     async def get_by_id(self, id: UUID, user_id: UUID) -> T | None:
-        """Get entity by ID (RLS enforced)."""
-        stmt = select(self.model).where(self.model.id == id)
+        """Get entity by ID scoped to the given user (application-level tenant filter)."""
+        stmt = select(self.model).where(self.model.id == id, self.model.user_id == user_id)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -99,6 +99,10 @@ class PaginatedRepository(BaseRepository[T], ABC):
 
         # Build query
         stmt = select(self.model)
+
+        # Always scope to the requesting user
+        if hasattr(self.model, "user_id"):
+            stmt = stmt.where(self.model.user_id == user_id)
 
         # Apply cursor filter
         if cursor_values:

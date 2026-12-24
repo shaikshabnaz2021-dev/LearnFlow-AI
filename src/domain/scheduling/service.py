@@ -445,6 +445,11 @@ class RescheduleService:
         return True
 
 
+def get_scheduler() -> StudyCoachScheduler:
+    """Factory function returning a StudyCoachScheduler instance."""
+    return StudyCoachScheduler()
+
+
 # For testing
 if __name__ == "__main__":
     from datetime import time

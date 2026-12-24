@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
+from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.api.schemas.analytics import (
     AnalyticsDashboardExpandedResponse,
     AnalyticsDashboardResponse,
@@ -26,11 +27,6 @@ from src.shared.database import get_db_session
 
 router = APIRouter(prefix="/analytics", tags=["Learning Analytics"])
 logger = get_logger("analytics")
-
-
-# Mock dependency - replace with actual auth
-async def get_current_user_id(request: Request) -> str:
-    return getattr(request.state, "user_id", "00000000-0000-0000-0000-000000000001")
 
 
 @router.get(

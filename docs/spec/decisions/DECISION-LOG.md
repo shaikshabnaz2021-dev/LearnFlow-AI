@@ -4,16 +4,16 @@ Single source of truth for approved decisions. **No approved decision is changed
 
 ## Wave 0.1 (D-001..D-008) — Proposed, carried forward
 
-| # | Decision | Status | Wave |
-|---|----------|--------|------|
-| D-001 | Web-first; Streamlit thin client over FastAPI; no business logic in UI | Proposed | 0.1 |
-| D-002 | Seven core modules and the 7-stage lifecycle are the product backbone; every feature must map to a lifecycle stage | Proposed | 0.1 |
-| D-003 | Free tier keeps the full memory loop free; paid value = AI generation volume/depth | Proposed | 0.1 |
-| D-004 | Five-agent architecture (Knowledge, Memory, Tutor, Visual, Application) with LangGraph orchestration; Study Coach scheduling is deterministic Python, AI-assisted only for narration/decomposition | Proposed | 0.1 |
-| D-005 | Modular monolith for MVP; separately scalable workers only where justified (ingestion, embedding) | Proposed | 0.1 |
-| D-006 | MVP targets 1,000 registered / 100 concurrent users; NFR figures are planning targets pending validation | Proposed | 0.1 |
-| D-007 | English UI in MVP; multi-lingual content accepted via model capability | Proposed | 0.1 |
-| D-008 | Personal data never used for model training; export/delete in MVP | Proposed | 0.1 |
+| # | Decision | Status | Wave | Notes |
+|---|----------|--------|------|-------|
+| D-001 | Web-first; Streamlit thin client over FastAPI; no business logic in UI | Proposed | 0.1 | Awaiting user approval |
+| D-002 | Seven core modules and the 7-stage lifecycle are the product backbone; every feature must map to a lifecycle stage | Proposed | 0.1 | Awaiting user approval |
+| D-003 | Free tier keeps the full memory loop free; paid value = AI generation volume/depth | Proposed | 0.1 | Awaiting user approval; billing implementation also pending |
+| D-004 | Five-agent architecture (Knowledge, Memory, Tutor, Visual, Application) with LangGraph orchestration; Study Coach scheduling is deterministic Python, AI-assisted only for narration/decomposition | Proposed | 0.1 | Awaiting user approval; agent activation pending Phase 1 completion |
+| D-005 | Modular monolith for MVP; separately scalable workers only where justified (ingestion, embedding) | Proposed | 0.1 | Awaiting user approval |
+| D-006 | MVP targets 1,000 registered / 100 concurrent users; NFR figures are planning targets pending validation | Proposed | 0.1 | Awaiting implementation; NFR targets unvalidated |
+| D-007 | English UI in MVP; multi-lingual content accepted via model capability | Proposed | 0.1 | Awaiting user approval |
+| D-008 | Personal data never used for model training; export/delete in MVP | Proposed | 0.1 | Awaiting user approval; data export endpoint pending implementation |
 
 ## Wave 0.2 — PRD scope amendments (D-009..D-016)
 
@@ -105,10 +105,17 @@ X1 LLM model IDs · X2 embedding model/dims · X3 extraction library · X4 trans
 | D-055 | CERT-In empanelment: Start Week 2, target pre-launch | **Approved (user, 2026-12-18)** | 0.8 |
 | D-056 | Penetration test: Lightweight pre-launch | **Approved (user, 2026-12-18)** | 0.8 |
 
+## governance-reconciliation decisions
+
+| # | Decision | Status | Wave |
+|---|----------|--------|------|
+| D-057 | Wave 0.8/0.9 approval-record vs exit-review discrepancy: approval records show Pending while `docs/spec/10-PHASE0-EXIT-REVIEW.md` §1.1 and decision log claim Approved (user, 2026-12-18); no approval evidence found in the repository; requires explicit user resolution before either record can be corrected | Proposed | governance-reconciliation |
+
 ## Change log
 
 | Date | Change |
 |---|---|
+| governance-reconciliation | D-057 added: wave 0.8/0.9 approval-record vs exit-review discrepancy recorded as Proposed, requires explicit user resolution. |
 | Wave 0.2 correction pass | Six review findings resolved: F1 multi-user B2C + RLS tenant isolation (D-019 clarified); F2 payment interfaces made provider-neutral (X6); F3 ADR statuses normalized to Proposed — Pending User Approval; F4 OAuth token storage moved to encrypted token store (D-029); F5 transactional outbox adopted (D-022); F6 roadmap wave references corrected and DPDP added to privacy planning. No D-ID numbering changed. |
 | Wave 0.2 approval (user) | D-017..D-030 **Approved** by explicit user approval (2026-12-04); ADR-001..ADR-014 → **Accepted**. Wave 0.1 entries D-001..D-008 remain Proposed (Wave 0.1 approval not separately recorded); they are architecturally subsumed by the approved Wave 0.2 decisions and require no separate action unless the user requests it. |
 | Wave 0.3 | D-031 (two-queue topology: ingest-queue + ai-queue) and D-032 (in-process outbox relay with advisory-lock leader) added as Proposed — Pending User Approval; `02-TECH-STACK.md` queue open point resolved (v0.2); `03-SYSTEM-ARCHITECTURE.md` created; risk register R14/R15; check-docs requires the 03 doc. Reviewer correction pass (v0.3): X12 registered in the deferred-decision table. |
@@ -123,3 +130,6 @@ X1 LLM model IDs · X2 embedding model/dims · X3 extraction library · X4 trans
 | Wave 0.9 | `09-TEST-STRATEGY-LAUNCH-READINESS.md` created (test strategy, golden evaluations, load tests, runbooks, checklists, CI/CD validation, observability dashboards, launch readiness); no new decisions; risks R51–R60; traceability extended to test/launch columns. |
 | Wave 0.10 | `10-PHASE0-EXIT-REVIEW.md` created (architecture sign-off, Phase 1 sprint plan S1–S5, team assignments 10 people, budget ₹7.44Cr, exit criteria, success metrics, 8-role sign-off); no new decisions; risks R61–R68; traceability extended to architecture/Phase 1 columns. |
 | Wave 0.10 approval (user) | Wave 0.10 **Approved** by explicit user approval (2026-12-18), completing Phase 0 and authorizing Phase 1 initiation; approval record `docs/reviews/wave-0.10/approval-record.md` updated. Phase 0 complete: 10 waves, 49 decisions (47 Approved, 2 Proposed), 14 ADRs compliant, 68 risks tracked, full traceability. |
+| 2026-12-23 doc correction | **Documentation error corrected (Proposed, D-057):** `IMPLEMENTATION_STATUS.md` attributed `src/infrastructure/database/models.py` and `src/skills/generate_mindmap/extractor.py` to commit `6373fb3` and attributed `pyproject.toml` and `.github/workflows/ci.yml` to commit `8a781d2`. Verified via `git show --stat` that the attribution was inverted. Corrected to match actual git history: backend/test changes (`models.py`, `extractor.py`, `conftest.py`, `test_sprint2_features.py`) belong to `8a781d2`; CI/deps/design changes (`ci.yml`, `pyproject.toml`, Stitch dashboard) belong to `6373fb3`. All cross-references in IMPLEMENTATION_STATUS.md updated to point independent review note to the correct commit `8a781d2`. No git history modified. |
+| 2026-12-23 deps lockfile | **Lockfile regenerated (Proposed, D-058):** `uv.lock` regenerated to match `pyproject.toml` dependency floor bumps committed in `6373fb3`. Floors raised: fastapi `>=0.109.0`→`>=0.115.0`, pydantic `>=2.6.0`→`>=2.9.0`, sqlalchemy `>=2.0.25`→`>=2.0.30`, alembic `>=1.13.0`→`>=1.13.1`, boto3/botocore `>=1.34`→`>=1.35`, httpx `>=0.26`→`>=0.27`, pytest `>=7.4`→`>=8.0`, pytest-cov `>=4.1`→`>=5.0`, pytest-mock `>=3.12`→`>=3.14`, plus security-motivated `python-multipart >=0.0.9`. Lock confirmed current by `uv lock --directory <worktree>` (no changes needed; lock was already regenerated before this correction pass). |
+| 2026-12-23 Stitch reference | **Stitch dashboard reference governed (Proposed, D-059):** `docs/ui-reference/stitch-dashboard/` added in commit `6373fb3` as a non-canonical design exploration artifact per D-027/ADR-011. This directory is exploration-only; canonical design tokens remain the Figma Dev Mode export (R40 drift-check source). No code may be built directly from this artifact until it is linked to a reviewed Figma screen. The `@components/*.html` sticker-sheet references in `learnflow_ai_design_system.md` are documentation placeholders; those files do not exist in this repository. CDN-executable content in `code.html` neutralized (script/link tags replaced with comments) to prevent remote code execution when opening the file locally. `Application Practice` nav item annotated as P1-excluded in both files. |

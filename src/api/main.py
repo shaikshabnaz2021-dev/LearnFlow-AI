@@ -16,7 +16,21 @@ from src.api.middleware.security import (
     SecurityHeadersMiddleware,
 )
 from src.api.middleware.tenant_context import TenantContextMiddleware
-from src.api.routes import analytics, auth, exercises, memory, plans, sources, visual, webhooks
+from src.api.routes import (
+    analytics,
+    auth,
+    concepts,
+    exercises,
+    memory,
+    notes,
+    plans,
+    qa,
+    recommendations,
+    sessions,
+    sources,
+    visual,
+    webhooks,
+)
 from src.shared import (
     InternalError,
     LearnFlowError,
@@ -141,12 +155,17 @@ def create_app() -> FastAPI:
     # Include API routers
     app.include_router(auth.router, prefix=settings.API_PREFIX)
     app.include_router(sources.router, prefix=settings.API_PREFIX)
+    app.include_router(notes.router, prefix=settings.API_PREFIX)
+    app.include_router(concepts.router, prefix=settings.API_PREFIX)
+    app.include_router(qa.router, prefix=settings.API_PREFIX)
     app.include_router(memory.router, prefix=settings.API_PREFIX)
     app.include_router(plans.router, prefix=settings.API_PREFIX)
     app.include_router(analytics.router, prefix=settings.API_PREFIX)
     app.include_router(exercises.router, prefix=settings.API_PREFIX)
     app.include_router(visual.router, prefix=settings.API_PREFIX)
     app.include_router(webhooks.router, prefix=settings.API_PREFIX)
+    app.include_router(sessions.router, prefix=settings.API_PREFIX)
+    app.include_router(recommendations.router, prefix=settings.API_PREFIX)
     # TODO: add jobs, admin routers
 
     return app

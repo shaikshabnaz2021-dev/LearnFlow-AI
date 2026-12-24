@@ -1,9 +1,11 @@
 # Wave 0.10 Completion Report — Phase 0 Exit Review
 
-- **Status:** Complete (Pending Approval)
+- **Status:** Complete (Approved 2026-12-18)
 - **Branch:** `wave/0.10-phase0-exit-review` (from `develop` @ `c3f44ca`)
 - **Baseline:** `c3f44ca` (Wave 0.5 merged; Waves 0.6–0.9 on separate branches)
-- **Approval:** <pending>
+- **Approval:** Approved 2026-12-18 (see `docs/reviews/wave-0.10/approval-record.md`)
+
+> **Change note:** Header updated from 'Pending Approval' to 'Approved 2026-12-18' to match docs/reviews/wave-0.10/approval-record.md (governance-reconciliation item 2).
 
 ## Wave 0.9 approval recorded
 
@@ -22,7 +24,9 @@ Wave 0.9 deliverable set **Approved** (user, 2026-12-18); `docs/reviews/wave-0.9
 
 ## Architecture decisions recorded
 
-No new architecture decisions (Wave 0.10 is final exit review; all 49 decisions already tracked). All implementation-time decisions X1–X16 remain open with owners/milestones per `02-TECH-STACK.md` §9.
+No new architecture decisions (Wave 0.10 is final exit review; all 57 decisions already tracked). All implementation-time decisions X1–X16 remain open with owners/milestones per `02-TECH-STACK.md` §9.
+
+> Decision count updated from 49 to 57 (governance-reconciliation item 3).
 
 ## Phase 0 Summary (10 Waves Complete)
 
@@ -39,13 +43,15 @@ No new architecture decisions (Wave 0.10 is final exit review; all 49 decisions 
 | **0.9** | Test Strategy & Launch Readiness | ✅ Approved | 2026-12-18 |
 | **0.10** | Phase 0 Exit Review | 📋 **Pending** | — |
 
-**Total: 49 decisions tracked (47 Approved, 2 Proposed from Wave 0.1)**
+**Total: 57 decisions tracked (54 Approved, 3 Proposed — D-001..D-008 Wave 0.1 carry-forward + D-057)**
+
+> Decision count updated from 49 to 57 (governance-reconciliation item 3).
 
 ## Key Specifications Delivered
 
 ### 1. Architecture Sign-Off (§2)
 - **All 14 ADRs verified compliant** with evidence references
-- **Decision log integrity**: 49 decisions tracked, no silent changes, approval chain complete
+- **Decision log integrity**: 57 decisions tracked, no silent changes, approval chain complete
 - **Cross-cutting invariants confirmed**: 5-agent architecture, deterministic boundary, multi-user B2C, API-first, WordPress outside core, documentation traceability
 
 ### 2. Phase 1 Sprint Plan (§3) — 10 Weeks, 5 Sprints
@@ -93,7 +99,7 @@ No new architecture decisions (Wave 0.10 is final exit review; all 49 decisions 
 |-----------|--------|
 | All 10 waves approved | ✅ |
 | All 14 ADRs compliant | ✅ |
-| All 49 decisions tracked | ✅ |
+| All 57 decisions tracked | ✅ |
 | Cross-cutting invariants verified | ✅ |
 | Risk register reviewed (68 risks) | ✅ |
 | Traceability matrix complete | ✅ |

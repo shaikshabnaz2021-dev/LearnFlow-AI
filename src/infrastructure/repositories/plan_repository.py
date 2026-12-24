@@ -29,7 +29,7 @@ class StudyPlanRepository(PaginatedRepository):
         return "study_plans"
 
     async def get_by_id(self, plan_id: UUID, user_id: UUID) -> Any | None:
-        stmt = select(StudyPlan).where(StudyPlan.id == plan_id)
+        stmt = select(StudyPlan).where(StudyPlan.id == plan_id, StudyPlan.user_id == user_id)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -80,7 +80,7 @@ class PlanItemRepository(PaginatedRepository):
         return "plan_items"
 
     async def get_by_id(self, item_id: UUID, user_id: UUID) -> Any | None:
-        stmt = select(PlanItem).where(PlanItem.id == item_id)
+        stmt = select(PlanItem).where(PlanItem.id == item_id, PlanItem.user_id == user_id)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -176,7 +176,9 @@ class FocusSessionRepository(PaginatedRepository):
         return "focus_sessions"
 
     async def get_by_id(self, session_id: UUID, user_id: UUID) -> Any | None:
-        stmt = select(FocusSession).where(FocusSession.id == session_id)
+        stmt = select(FocusSession).where(
+            FocusSession.id == session_id, FocusSession.user_id == user_id
+        )
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 

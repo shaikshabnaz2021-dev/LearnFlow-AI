@@ -22,7 +22,7 @@
 | **0.9** | Test Strategy & Launch Readiness | ✅ Approved | 2026-12-18 | Golden evals, Load tests, Runbooks, Checklists, CI/CD, Dashboards, Launch readiness |
 | **0.10** | Phase 0 Exit Review | 📋 **In Progress** | — | Architecture sign-off, Phase 1 sprint plan, Team assignments, Budget approval |
 
-### 1.2 Architecture Decision Summary (49 Decisions)
+### 1.2 Architecture Decision Summary (57 Decisions)
 
 | Category | Decisions | Status |
 |----------|-----------|--------|
@@ -30,7 +30,10 @@
 | **Architecture/ADRs** (D-017–D-043) | 27 | All **Approved** |
 | **UI/UX** (D-044–D-049) | 6 | All **Approved** |
 | **Business/Compliance** (D-050–D-056) | 7 | All **Approved** |
-| **Total** | **49** | **47 Approved, 2 Proposed (Wave 0.1)** |
+| **Governance reconciliation** (D-057) | 1 | Proposed |
+| **Total** | **57** | **54 Approved, 3 Proposed (D-001..D-008 Wave 0.1 carry-forward + D-057)** |
+
+> Decision count updated from 49 to 57 (governance-reconciliation item 3).
 
 ### 1.3 Risk Register Summary (60 Risks)
 
@@ -68,7 +71,7 @@
 
 ### 2.2 Decision Log Integrity
 
-- **No silent changes**: All 49 decisions tracked with status, date, scope
+- **No silent changes**: All 57 decisions tracked with status, date, scope
 - **Approval chain**: Each wave approved explicitly by user with date
 - **Traceability**: Every decision linked to ADR, spec doc, risk, test
 - **Open decisions**: Only X1–X16 (implementation-time, not approval gates)
@@ -313,7 +316,9 @@
 |-----------|--------|----------|
 | All 10 waves approved | ✅ | Approval records for Waves 0.1–0.9 |
 | All 14 ADRs compliant | ✅ | Architecture sign-off §2.1 |
-| All 49 decisions tracked | ✅ | Decision log integrity §2.2 |
+| All 57 decisions tracked | ✅ | Decision log integrity §2.2 |
+
+> Decision count updated from 49 to 57 (governance-reconciliation item 3).
 | Cross-cutting invariants verified | ✅ | §2.3 |
 | Risk register reviewed | ✅ | 60 risks, mitigations documented |
 | Traceability matrix complete | ✅ | FR → Test → Figma → Jira for all MVP FRs |

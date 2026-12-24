@@ -50,9 +50,30 @@ page = st.navigation(
             icon=":material/library_books:",
             url_path="knowledge_bank",
             help=(
-                "Imported learning sources with their processing status; "
-                "refresh the list on demand."
+                "Imported learning sources with their processing status, "
+                "notes count, and concepts count."
             ),
+        ),
+        st.Page(
+            "app_pages/notes.py",
+            title="Notes",
+            icon=":material/notes:",
+            url_path="notes",
+            help="AI-generated notes from your sources with inline edit and version history.",
+        ),
+        st.Page(
+            "app_pages/concepts.py",
+            title="Concepts",
+            icon=":material/lightbulb:",
+            url_path="concepts",
+            help="Extracted concepts with mastery scores and source provenance.",
+        ),
+        st.Page(
+            "app_pages/qa.py",
+            title="Ask",
+            icon=":material/question_answer:",
+            url_path="qa",
+            help="Ask questions grounded in your imported sources with inline citations.",
         ),
         st.Page(
             "app_pages/memory_coach.py",

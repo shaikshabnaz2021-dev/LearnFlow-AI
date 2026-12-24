@@ -3,6 +3,8 @@ name: "LearnFlow AI Design System"
 description: "A calm, structured SaaS design system for LearnFlow AI pairing deep navy authority with bright educational accents and crisp white surfaces."
 ---
 
+> **⚠️ EXPLORATION REFERENCE ONLY (D-059, Proposed)** — This document is a non-canonical Stitch export per D-027/ADR-011. Canonical design tokens come from the Figma Dev Mode export. No code may be built from this document until it is linked to a reviewed Figma screen. See DECISION-LOG.md D-027 and D-059.
+
 ## Overview
 
 LearnFlow AI is a personal AI learning companion for students and working professionals who want to learn any topic on any day, retain knowledge long-term through FSRS spaced repetition, and apply what they learn in real-world scenarios.
@@ -238,17 +240,21 @@ motion:
 - **Tone:** Encouraging, clear, and practical—like a sharp, supportive tutor. Avoid hype or buzzwords.
 - **Capitalisation:** Title Case for navigation items, section titles, and primary CTAs (`Start Learning`, `Start Revision`, `Memory Vault`); sentence case for descriptions and tips.
 - **Terminology:** Consistently use *Memory Vault* (past topics), *Smart Revision* (FSRS due queue), *Active Recall*, and *Today's Learning*. Never imply a rigid 90-day lock-in—emphasize *Any Topic, Any Day*.
+- **P1 nav items:** *Application Practice* is a P1 feature (Application Coach, D-012); do not treat it as an MVP navigation requirement in dashboard-parity work.
 - **Button Labels:** Action-oriented verb phrases (`Start Learning`, `Start Revision`, `Review Now`, `Explore Topic`).
 - **Numbers:** Always use `tabular-nums` for percentages, FSRS intervals (`in 1 day`, `Due today`), and study durations (`15 min`, `25:00`).
 
 ## Components
 
-Component implementations live as individual HTML sticker sheet files in
-`components/`. Each file contains the canonical, styled HTML components with
-`<!-- COMPONENT: name -->` comment markers. Read each file before use.
+> **NOTE (Proposed, D-059):** This design system document is a non-canonical Stitch exploration reference per D-027/ADR-011. The `@components/*.html` sticker sheet paths below are documentation placeholders — those files do not exist in this repository. Do not use this document as an engineering source until it is linked to a reviewed Figma screen.
 
-- **Badge** → `@components/badge.html` — `badge-numeric`, `badge-dot`
-- **Button** → `@components/button.html` — `button-primary`, `button-icon`, `button-with-icon`
-- **Card** → `@components/card.html` — `card-elevated`, `card-action`, `card-interactive`, `card-interactive-2`
-- **Input Field** → `@components/input-field.html` — `input-field-text`, `input-field-icon`
-- **Typography** → `@components/typography.html` — `typography-display`, `typography-body`, `typography-label`
+Component implementations are documented as individual HTML sticker sheet files in
+`components/`. Each file would contain the canonical, styled HTML components with
+`<!-- COMPONENT: name -->` comment markers. **These files are not present in this
+repository and must be sourced from the reviewed Figma export before use.**
+
+- **Badge** → `@components/badge.html` *(placeholder — file not in repository)*
+- **Button** → `@components/button.html` *(placeholder — file not in repository)*
+- **Card** → `@components/card.html` *(placeholder — file not in repository)*
+- **Input Field** → `@components/input-field.html` *(placeholder — file not in repository)*
+- **Typography** → `@components/typography.html` *(placeholder — file not in repository)*
