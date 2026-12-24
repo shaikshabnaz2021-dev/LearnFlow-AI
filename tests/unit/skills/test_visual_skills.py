@@ -163,16 +163,20 @@ class TestFeatureFlags:
 
     @pytest.mark.asyncio
     async def test_feature_flag_user_opt_in(self):
+        from unittest.mock import patch
         from uuid import UUID
 
         from src.infrastructure.feature_flags.service import FeatureFlagService, FeatureFlagStatus
 
-        service = FeatureFlagService()
-        await service.initialize()
+        # Patch REDIS_URL to empty so the unit test does not load live Redis state
+        with patch("src.infrastructure.feature_flags.service.settings") as mock_settings:
+            mock_settings.REDIS_URL = ""
+            service = FeatureFlagService()
+            await service.initialize()
 
         test_user = UUID("550e8400-e29b-41d4-a716-446655440000")
 
-        # Test default state (disabled)
+        # Test default state (disabled — visual_studio starts GRADUAL_ROLLOUT rollout_percentage=0)
         assert not service.is_enabled("visual_studio", test_user)
 
         # Enable for specific user
@@ -182,12 +186,15 @@ class TestFeatureFlags:
 
     @pytest.mark.asyncio
     async def test_feature_flag_gradual_rollout(self):
+        from unittest.mock import patch
         from uuid import UUID
 
         from src.infrastructure.feature_flags.service import FeatureFlagService, FeatureFlagStatus
 
-        service = FeatureFlagService()
-        await service.initialize()
+        with patch("src.infrastructure.feature_flags.service.settings") as mock_settings:
+            mock_settings.REDIS_URL = ""
+            service = FeatureFlagService()
+            await service.initialize()
 
         test_user = UUID("550e8400-e29b-41d4-a716-446655440000")
 
