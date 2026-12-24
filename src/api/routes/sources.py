@@ -15,6 +15,7 @@ from fastapi import (
     status,
 )
 
+from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.api.schemas.sources import (
     SearchResponse,
     SourceChunkListResponse,
@@ -31,7 +32,6 @@ from src.infrastructure.queue.sqs_client import SQSClient
 from src.infrastructure.repositories.job_repository import JobRepository
 from src.infrastructure.repositories.source_repository import SourceRepository
 from src.infrastructure.storage.s3_client import S3Client
-from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.shared import get_logger
 from src.shared.database import get_db_session
 

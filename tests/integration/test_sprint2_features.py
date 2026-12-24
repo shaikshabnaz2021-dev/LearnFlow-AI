@@ -692,20 +692,25 @@ class TestCrossTenantIsolation:
     _USER_B_ID = "660e8400-e29b-41d4-a716-446655440001"
 
     @staticmethod
-    def _make_client(user_id: str | None):
-        from src.api.main import create_app
-        from src.api.routes.auth import get_current_user_id_dependency
+    def _make_client(user_id: str | None) -> None:  # type: ignore[return-value]
         from fastapi import HTTPException
         from fastapi.testclient import TestClient
 
+        from src.api.main import create_app
+        from src.api.routes.auth import get_current_user_id_dependency
+
         app = create_app()
         if user_id is None:
+
             async def _unauth():
                 raise HTTPException(status_code=401, detail="Unauthorized")
+
             app.dependency_overrides[get_current_user_id_dependency] = _unauth
         else:
+
             async def _auth():
                 return user_id
+
             app.dependency_overrides[get_current_user_id_dependency] = _auth
         return TestClient(app, raise_server_exceptions=False)
 

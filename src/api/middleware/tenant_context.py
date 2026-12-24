@@ -18,7 +18,7 @@
 
 from collections.abc import AsyncGenerator, Callable
 
-from fastapi import Depends, Request, Response
+from fastapi import Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.base import BaseHTTPMiddleware

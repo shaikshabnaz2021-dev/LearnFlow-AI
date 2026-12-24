@@ -4,9 +4,7 @@
 
 from __future__ import annotations
 
-import re
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID
 
 import pytest

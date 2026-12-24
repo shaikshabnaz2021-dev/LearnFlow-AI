@@ -15,19 +15,24 @@ CARD_B_ID = str(uuid.uuid4())
 
 
 def _get_test_client(user_id: str | None) -> TestClient:
+    from fastapi import HTTPException
+
     from src.api.main import create_app
     from src.api.routes.auth import get_current_user_id_dependency
-    from fastapi import HTTPException
 
     app = create_app()
 
     if user_id is None:
+
         async def _unauth():
             raise HTTPException(status_code=401, detail="Unauthorized")
+
         app.dependency_overrides[get_current_user_id_dependency] = _unauth
     else:
+
         async def _auth():
             return user_id
+
         app.dependency_overrides[get_current_user_id_dependency] = _auth
 
     return TestClient(app, raise_server_exceptions=False)

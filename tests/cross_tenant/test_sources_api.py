@@ -10,8 +10,6 @@
 from __future__ import annotations
 
 import uuid
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -38,6 +36,7 @@ def _get_test_client(user_id: str | None) -> TestClient:
 
         app.dependency_overrides[get_current_user_id_dependency] = _unauth
     else:
+
         async def _auth():
             return user_id
 
@@ -86,8 +85,8 @@ class TestSourcesAPICrossTenant:
 
     def test_different_users_get_different_tokens(self) -> None:
         """Two different user tokens resolve to different user IDs."""
-        from src.api.routes.auth import get_current_user_id_dependency
         from src.api.main import create_app
+        from src.api.routes.auth import get_current_user_id_dependency
 
         app_a = create_app()
         app_b = create_app()

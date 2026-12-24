@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
+from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.api.schemas.analytics import (
     AnalyticsDashboardExpandedResponse,
     AnalyticsDashboardResponse,
@@ -21,7 +22,6 @@ from src.infrastructure.repositories.memory_repository import (
     ReviewLogRepository,
 )
 from src.infrastructure.repositories.source_repository import SourceRepository
-from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.shared import get_logger
 from src.shared.database import get_db_session
 

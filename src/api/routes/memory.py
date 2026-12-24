@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi import status as http_status
 
+from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.api.schemas.memory import (
     CardReviewRequest,
     CardReviewResponse,
@@ -24,7 +25,6 @@ from src.api.schemas.memory import (
 )
 from src.application.services.memory_service import MemoryService
 from src.domain.fsrs.service import get_fsrs_service
-from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.infrastructure.database.models import MemoryCard, ReviewLog
 from src.infrastructure.repositories.memory_repository import (
     MemoryCardRepository,
