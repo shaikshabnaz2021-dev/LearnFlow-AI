@@ -105,10 +105,17 @@ X1 LLM model IDs · X2 embedding model/dims · X3 extraction library · X4 trans
 | D-055 | CERT-In empanelment: Start Week 2, target pre-launch | **Approved (user, 2026-12-18)** | 0.8 |
 | D-056 | Penetration test: Lightweight pre-launch | **Approved (user, 2026-12-18)** | 0.8 |
 
+## governance-reconciliation decisions
+
+| # | Decision | Status | Wave |
+|---|----------|--------|------|
+| D-057 | Wave 0.8/0.9 approval-record vs exit-review discrepancy: approval records show Pending while `docs/spec/10-PHASE0-EXIT-REVIEW.md` §1.1 and decision log claim Approved (user, 2026-12-18); no approval evidence found in the repository; requires explicit user resolution before either record can be corrected | Proposed | governance-reconciliation |
+
 ## Change log
 
 | Date | Change |
 |---|---|
+| governance-reconciliation | D-057 added: wave 0.8/0.9 approval-record vs exit-review discrepancy recorded as Proposed, requires explicit user resolution. |
 | Wave 0.2 correction pass | Six review findings resolved: F1 multi-user B2C + RLS tenant isolation (D-019 clarified); F2 payment interfaces made provider-neutral (X6); F3 ADR statuses normalized to Proposed — Pending User Approval; F4 OAuth token storage moved to encrypted token store (D-029); F5 transactional outbox adopted (D-022); F6 roadmap wave references corrected and DPDP added to privacy planning. No D-ID numbering changed. |
 | Wave 0.2 approval (user) | D-017..D-030 **Approved** by explicit user approval (2026-12-04); ADR-001..ADR-014 → **Accepted**. Wave 0.1 entries D-001..D-008 remain Proposed (Wave 0.1 approval not separately recorded); they are architecturally subsumed by the approved Wave 0.2 decisions and require no separate action unless the user requests it. |
 | Wave 0.3 | D-031 (two-queue topology: ingest-queue + ai-queue) and D-032 (in-process outbox relay with advisory-lock leader) added as Proposed — Pending User Approval; `02-TECH-STACK.md` queue open point resolved (v0.2); `03-SYSTEM-ARCHITECTURE.md` created; risk register R14/R15; check-docs requires the 03 doc. Reviewer correction pass (v0.3): X12 registered in the deferred-decision table. |
