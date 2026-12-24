@@ -46,8 +46,8 @@ class SourceRepository(PaginatedRepository[Source]):
         )
 
     async def get_by_id(self, source_id: UUID, user_id: UUID) -> Source | None:
-        """Get source by ID (RLS enforced)."""
-        stmt = select(Source).where(Source.id == source_id)
+        """Get source by ID scoped to user (application-level tenant filter)."""
+        stmt = select(Source).where(Source.id == source_id, Source.user_id == user_id)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 

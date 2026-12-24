@@ -174,11 +174,15 @@ class PgvectorRetrievalPort(RetrievalPort):
         k: int = 60,
         filters: dict | None = None,
     ) -> list[RetrievalResult]:
-        """Pure full-text search using PostgreSQL FTS."""
-        logger.debug("FTS search requested", user_id=str(user_id), query=query, k=k)
+        """Pure full-text search using the GIN expression index on source_chunks.content.
 
-        # Parse query for FTS (simple approach - could be enhanced)
-        fts_query = query.replace(" ", " & ")
+        The committed GIN index is on to_tsvector('english', content) — there is
+        no fts_vector column.  We match the index by using the same expression in
+        both the WHERE predicate and the ts_rank_cd() scoring call.
+        websearch_to_tsquery() is used instead of the previous raw '&' join so
+        that phrase syntax and negation are handled correctly.
+        """
+        logger.debug("FTS search requested", user_id=str(user_id), query=query, k=k)
 
         result = await self.session.execute(
             text("""
@@ -187,15 +191,18 @@ class PgvectorRetrievalPort(RetrievalPort):
                     sc.content,
                     sc.source_id,
                     sc.metadata,
-                    ts_rank_cd(sc.fts_vector, :fts_query) as rank
+                    ts_rank_cd(
+                        to_tsvector('english', sc.content),
+                        websearch_to_tsquery('english', :fts_query)
+                    ) AS rank
                 FROM source_chunks sc
                 WHERE sc.user_id = :user_id
-                  AND sc.fts_vector @@ :fts_query
+                  AND to_tsvector('english', sc.content) @@ websearch_to_tsquery('english', :fts_query)
                 ORDER BY rank DESC
                 LIMIT :k
             """),
             {
-                "fts_query": fts_query,
+                "fts_query": query,
                 "user_id": user_id,
                 "k": k,
             },

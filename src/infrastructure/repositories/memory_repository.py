@@ -28,8 +28,8 @@ class MemoryCardRepository(PaginatedRepository):
         return "memory_cards"
 
     async def get_by_id(self, card_id: UUID, user_id: UUID) -> Any | None:
-        """Get memory card by ID (RLS enforced)."""
-        stmt = select(MemoryCard).where(MemoryCard.id == card_id)
+        """Get memory card by ID scoped to user (application-level tenant filter)."""
+        stmt = select(MemoryCard).where(MemoryCard.id == card_id, MemoryCard.user_id == user_id)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -131,7 +131,7 @@ class ReviewLogRepository(PaginatedRepository):
         return "review_logs"
 
     async def get_by_id(self, review_id: UUID, user_id: UUID) -> Any | None:
-        stmt = select(ReviewLog).where(ReviewLog.id == review_id)
+        stmt = select(ReviewLog).where(ReviewLog.id == review_id, ReviewLog.user_id == user_id)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 

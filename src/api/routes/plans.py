@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi import status as http_status
 
+from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.api.schemas.plans import (
     FocusSessionCreate,
     FocusSessionListResponse,
@@ -40,10 +41,6 @@ from src.shared.database import get_db_session
 
 router = APIRouter(prefix="/plans", tags=["Study Coach"])
 logger = get_logger("plans")
-
-
-async def get_current_user_id(request: Request) -> str:
-    return getattr(request.state, "user_id", "00000000-0000-0000-0000-000000000001")
 
 
 async def get_plan_service() -> PlanService:

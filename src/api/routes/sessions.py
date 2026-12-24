@@ -17,6 +17,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict
 
+from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.shared import get_logger
 from src.shared.database import get_db_session
 
@@ -48,15 +49,6 @@ class ActiveTopicResponse(BaseModel):
     user_id: str
 
     model_config = ConfigDict(from_attributes=True)
-
-
-# ---------------------------------------------------------------------------
-# Dependency
-# ---------------------------------------------------------------------------
-
-
-async def get_current_user_id(request: Request) -> str:
-    return getattr(request.state, "user_id", "00000000-0000-0000-0000-000000000001")
 
 
 # ---------------------------------------------------------------------------
