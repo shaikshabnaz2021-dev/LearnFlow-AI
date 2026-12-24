@@ -3,7 +3,7 @@
 
 import base64
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID, uuid4
 
@@ -35,8 +35,8 @@ def _make_note(
     note.version = version
     note.parent_note_id = parent_note_id
     note.citations = citations or {}
-    note.created_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    note.updated_at = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    note.created_at = datetime(2026, 1, 1, tzinfo=UTC)
+    note.updated_at = datetime(2026, 1, 2, tzinfo=UTC)
     return note
 
 
@@ -135,7 +135,7 @@ class TestListPaginated:
         cursor_data = {"after_id": str(uuid4())}
         cursor = base64.urlsafe_b64encode(json.dumps(cursor_data).encode()).decode()
         repo = NoteRepository(session)
-        items, pagination = await repo.list_paginated(USER_ID, cursor=cursor)
+        items, _pagination = await repo.list_paginated(USER_ID, cursor=cursor)
         assert len(items) == 2
 
     @pytest.mark.asyncio
@@ -143,7 +143,7 @@ class TestListPaginated:
         notes = [_make_note(source_id=SOURCE_ID)]
         session = _make_session_scalars(notes)
         repo = NoteRepository(session)
-        items, pagination = await repo.list_paginated(USER_ID, source_id=SOURCE_ID)
+        items, _pagination = await repo.list_paginated(USER_ID, source_id=SOURCE_ID)
         assert len(items) == 1
 
 
@@ -179,7 +179,7 @@ class TestGetVersionChain:
         session = AsyncMock()
         session.execute.side_effect = execute_side
         repo = NoteRepository(session)
-        versions, pagination = await repo.get_version_chain(NOTE_ID, USER_ID, None, 20)
+        versions, _pagination = await repo.get_version_chain(NOTE_ID, USER_ID, None, 20)
         assert len(versions) == 2
         # Sorted descending by version
         assert versions[0].version == 2

@@ -1,7 +1,7 @@
 # Unit tests for concepts routes
 # Uses FastAPI TestClient with mocked ConceptRepository.
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -22,8 +22,8 @@ def _make_concept():
     c.aliases = []
     c.relationships = {}
     c.mastery_score = 0.5
-    c.created_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    c.updated_at = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    c.created_at = datetime(2026, 1, 1, tzinfo=UTC)
+    c.updated_at = datetime(2026, 1, 2, tzinfo=UTC)
     return c
 
 
@@ -129,7 +129,7 @@ class TestGetConceptMastery:
         snapshot.mastery_score = 0.75
         snapshot.total_reviews = 10
         snapshot.successful_reviews = 8
-        snapshot.snapshot_at = datetime(2026, 1, 3, tzinfo=timezone.utc)
+        snapshot.snapshot_at = datetime(2026, 1, 3, tzinfo=UTC)
 
         mock_repo_instance = AsyncMock()
         mock_repo_instance.get_by_id = AsyncMock(return_value=concept)

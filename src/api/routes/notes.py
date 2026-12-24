@@ -45,6 +45,8 @@ class NoteItem(BaseModel):
     updated_at: str
 
     class Config:
+        """Pydantic model config."""
+
         from_attributes = True
 
 
@@ -160,13 +162,13 @@ async def patch_note(
         if len(stripped) == 0 or len(stripped) > 500:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="title must be 1–500 non-whitespace characters",
+                detail="title must be 1-500 non-whitespace characters",
             )
 
     if body.content_md is not None and (len(body.content_md) == 0 or len(body.content_md) > 50000):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="content_md must be 1–50000 characters",
+            detail="content_md must be 1-50000 characters",
         )
 
     async with get_db_session() as session:

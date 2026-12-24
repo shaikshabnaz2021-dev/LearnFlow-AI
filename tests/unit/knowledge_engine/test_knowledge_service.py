@@ -91,9 +91,11 @@ class TestEnqueueNotesGeneration:
     async def test_409_when_active_job_exists(self):
         active = _make_job(job_type="generate_notes", status="queued")
         svc = _build_bare_svc(source=_make_source("ready"))
-        with patch.object(svc, "_get_active_job_for_source", return_value=active):
-            with pytest.raises(HTTPException) as exc_info:
-                await svc.enqueue_notes_generation(SOURCE_ID, USER_ID)
+        with (
+            patch.object(svc, "_get_active_job_for_source", return_value=active),
+            pytest.raises(HTTPException) as exc_info,
+        ):
+            await svc.enqueue_notes_generation(SOURCE_ID, USER_ID)
         assert exc_info.value.status_code == 409
 
     @pytest.mark.asyncio
@@ -131,9 +133,11 @@ class TestRetrySourceImport:
         svc.session.execute = AsyncMock(return_value=_r(ingest_job))
 
         # Patch select so it doesn't try to build a real SQLAlchemy query
-        with patch("src.application.services.knowledge_service.select"):
-            with pytest.raises(HTTPException) as exc_info:
-                await svc.retry_source_import(SOURCE_ID, USER_ID, force=False)
+        with (
+            patch("src.application.services.knowledge_service.select"),
+            pytest.raises(HTTPException) as exc_info,
+        ):
+            await svc.retry_source_import(SOURCE_ID, USER_ID, force=False)
         assert exc_info.value.status_code == 409
         detail = exc_info.value.detail
         assert "force" in str(detail).lower()
@@ -150,9 +154,11 @@ class TestRetrySourceImport:
 
         svc.session.execute = AsyncMock(return_value=_r(ingest_job))
 
-        with patch("src.application.services.knowledge_service.select"):
-            with patch("src.application.services.knowledge_service.update"):
-                result = await svc.retry_source_import(SOURCE_ID, USER_ID, force=False)
+        with (
+            patch("src.application.services.knowledge_service.select"),
+            patch("src.application.services.knowledge_service.update"),
+        ):
+            result = await svc.retry_source_import(SOURCE_ID, USER_ID, force=False)
         assert result["status"] == "queued"
 
 

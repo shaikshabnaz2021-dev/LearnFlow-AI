@@ -1,7 +1,7 @@
 # Unit tests for ConceptRepository
 # DB-backed tests are marked as TODO (require live learnflow_test DB).
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID, uuid4
 
@@ -31,8 +31,8 @@ def _make_concept(
     c.aliases = []
     c.relationships = {}
     c.mastery_score = mastery_score
-    c.created_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    c.updated_at = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    c.created_at = datetime(2026, 1, 1, tzinfo=UTC)
+    c.updated_at = datetime(2026, 1, 2, tzinfo=UTC)
     return c
 
 
@@ -44,7 +44,7 @@ def _make_snapshot(concept_id: UUID | None = None) -> MagicMock:
     s.mastery_score = 0.75
     s.total_reviews = 10
     s.successful_reviews = 8
-    s.snapshot_at = datetime(2026, 1, 3, tzinfo=timezone.utc)
+    s.snapshot_at = datetime(2026, 1, 3, tzinfo=UTC)
     return s
 
 
@@ -120,7 +120,7 @@ class TestListPaginated:
         concepts = [_make_concept(source_id=SOURCE_ID)]
         session = _make_session_scalars(concepts)
         repo = ConceptRepository(session)
-        items, pagination = await repo.list_paginated(USER_ID, source_id=SOURCE_ID)
+        items, _pagination = await repo.list_paginated(USER_ID, source_id=SOURCE_ID)
         assert len(items) == 1
 
 

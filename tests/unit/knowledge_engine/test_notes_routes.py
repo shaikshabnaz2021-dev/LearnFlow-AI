@@ -1,7 +1,7 @@
 # Unit tests for notes routes
 # Uses FastAPI TestClient with mocked NoteRepository.
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -14,15 +14,15 @@ NOTE_ID = str(uuid4())
 
 def _make_note(id_str=None, version=1, parent_note_id=None):
     n = MagicMock()
-    n.id = uuid4() if id_str is None else uuid4()
+    n.id = uuid4()
     n.source_id = uuid4()
     n.title = "Test Note"
     n.content_md = "# Test"
     n.version = version
     n.parent_note_id = parent_note_id
     n.citations = {}
-    n.created_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    n.updated_at = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    n.created_at = datetime(2026, 1, 1, tzinfo=UTC)
+    n.updated_at = datetime(2026, 1, 2, tzinfo=UTC)
     return n
 
 
