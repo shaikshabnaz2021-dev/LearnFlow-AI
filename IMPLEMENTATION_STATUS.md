@@ -92,7 +92,7 @@
 | `auth.py` | `/auth` | 15 endpoints | ✅ **Partial** — login, refresh, revoke, signup, magic-link, password-reset/confirm, email/verify, `GET /me` (real DB lookup), usage, limits, delete-account functional; `PATCH /me` and subscription/portal endpoints still 501 |
 | `sessions.py` | `/sessions` | 2 endpoints | ✅ **Functional** — `POST /sessions/start-topic`, `GET /sessions/active-topic` (in-process store + most-recent-source fallback) |
 | `recommendations.py` | `/recommendations` | 1 endpoint | ✅ **Functional** — `GET /recommendations` deterministic ranking from FSRS due count + mastery average |
-| `webhooks.py` | `/webhooks` | 4 endpoints | 🟡 **Skeleton** — All return 501 |
+| `webhooks.py` | `/webhooks` | 2 endpoints | ✅ **Partial** — `POST /webhooks/razorpay` (signature verification, processes Razorpay events); `GET /webhooks/razorpay/health` (health check). Neither raises 501. Other webhook providers not yet implemented. |
 
 **Dashboard integration endpoints (target list):**
 
@@ -356,27 +356,27 @@ All 10 dashboard components are implemented:
 | `GET /memory/reviews/stats` | Smart Revision | `reviews_today` and `streak` always 0 |
 | `GET /sources` | Today's Learning | Used as proxy for active topic |
 
-#### Not Implemented (501 or missing) ΓÇö shown as labelled DEV PLACEHOLDERs
-| Endpoint | Component | Reason |
+#### Previously Not Implemented — Now Implemented (closed by commits 1194807..f2e4265)
+| Endpoint | Component | Status |
 |----------|-----------|--------|
-| `GET /plans` | Learning Plan timeline | Returns HTTP 501 |
-| `GET /plans/sessions` | Session Preview detail | Returns HTTP 501 |
-| `POST /plans/sessions` | Session start button | Returns HTTP 501 |
-| `POST /sessions/start-topic` | Switch Topic / Any Topic Any Day | Missing ΓÇö no active-topic concept in backend |
-| `GET /recommendations` | Recommended Methods | Missing ΓÇö no recommendation engine |
+| `GET /plans` | Learning Plan timeline | ✅ Implemented — paginated list (`plans.py`, zero 501 occurrences) |
+| `GET /plans/sessions` | Session Preview detail | ✅ Implemented — focus session list (`plans.py`) |
+| `POST /plans/sessions` | Session start button | ✅ Implemented — focus session start (`plans.py`) |
+| `POST /sessions/start-topic` | Switch Topic / Any Topic Any Day | ✅ Implemented — validates source ownership; in-process active-topic store (`sessions.py:67`) |
+| `GET /recommendations` | Recommended Methods | ✅ Implemented — deterministic ranking from FSRS due count + mastery average (`recommendations.py:109`) |
 
 ### Missing Backend Dependencies
 
 | Capability | What's Needed | Impact |
 |------------|---------------|--------|
-| Active topic selection | `POST /sessions/start-topic` or similar endpoint | Today's Learning shows most-recent source as proxy |
-| Topic switching | Store user's current topic selection per day | Switch Topic button non-functional |
+| Active topic selection | `POST /sessions/start-topic` ✅ Implemented (in-process store) | Topic switching works; state is lost on restart |
+| Topic switching | Store user's current topic selection per day | In-process only; durable persistence pending |
 | Learning objectives | Structured objective field on Source model | Static placeholder shown |
-| Recommended methods | `/recommendations` endpoint with topic context | Static tiles only |
-| Multi-day plan timeline | `GET /plans` (currently 501) | Timeline not shown |
-| Focus session creation | `POST /plans/sessions` (currently 501) | Start Session button disabled |
-| Learning streak | Backend calculation in analytics service | Shows "ΓÇö" with help text |
-| Real user profile | `GET /auth/me` DB lookup (currently hardcoded mock) | Shows mock name |
+| Recommended methods | `GET /recommendations` ✅ Implemented (deterministic ranking) | Static tiles replaced with real data |
+| Multi-day plan timeline | `GET /plans` ✅ Implemented | Timeline now functional |
+| Focus session creation | `POST /plans/sessions` ✅ Implemented | Start Session button functional |
+| Learning streak | Backend calculation in analytics service | Shows "—" with help text (TODO in analytics.py) |
+| Real user profile | `GET /auth/me` ✅ Implemented (real DB lookup, mock removed) | Real user name and profile shown |
 
 ### Tests Executed
 
@@ -420,11 +420,11 @@ Memory Vault and Smart Revision are intentionally **independent** of Today's Lea
 
 ### Remaining Work
 
-1. Backend: `POST /sessions/start-topic` ΓÇö active topic selection per user per day
-2. Backend: `GET /plans` ΓÇö multi-day plan list (currently 501)
-3. Backend: `POST /plans/sessions` ΓÇö focus session creation (currently 501)
+1. Backend: `POST /sessions/start-topic` — ✅ Implemented (in-process store; durable persistence still pending)
+2. Backend: `GET /plans` — ✅ Implemented (paginated list)
+3. Backend: `POST /plans/sessions` — ✅ Implemented (focus session creation)
 4. Backend: streak calculation in analytics service
-5. Backend: real user profile from database in `/auth/me`
+5. Backend: real user profile from database in `/auth/me` — ✅ Implemented (real DB lookup; mock removed)
 6. Frontend: responsive sidebar for mobile (Streamlit sidebar is not fully customisable)
 7. Frontend: smooth transition animations (not possible without custom JS components)
 8. Frontend: global search in top header bar (Streamlit widget placement constraint)
@@ -628,14 +628,14 @@ Exit code: 0. The `unused section(s)` note is informational ΓÇö `[[tool.mypy.
 | `test_chunking_empty_text` catches `ChunkingError` not `ValueError` | Low ΓÇö test needs updating | `tests/unit/skills/test_skills.py:72` |
 | `test_mindmap_hierarchy_building` hangs waiting for AI backend | Medium ΓÇö needs mock | `tests/unit/skills/test_visual_skills.py`, `test_p1_skills.py` |
 | Cross-tenant tests require live PostgreSQL | Medium ΓÇö CI/DB needed | `tests/cross_tenant/` |
-| `tests/e2e/test_journeys.py` requires Playwright | Low ΓÇö dev dep gap | `tests/e2e/` |
-| `tests/integration/test_sprint2_features.py` Phase 2 scaffold incomplete | Low ΓÇö known | `tests/integration/` |
-| No frontend auth redirect gate | Medium ΓÇö product gap | `streamlit_app/main.py` |
-| `main.py` import in bare mode fails `page._title` | Info ΓÇö expected Streamlit behaviour | `streamlit_app/main.py:91` |
-| `GET /auth/me` returns hardcoded mock user | Medium ΓÇö backend gap | `src/api/routes/auth.py` |
-| Streak always 0 in analytics | Low ΓÇö backend gap | `src/api/routes/analytics.py` |
-| `GET /plans` returns 501 | Medium ΓÇö backend gap | `src/api/routes/plans.py` |
-| `POST /sessions/start-topic` missing | Medium ΓÇö backend gap | No endpoint exists |
+| `tests/e2e/test_journeys.py` requires Playwright | Low — dev dep gap | `tests/e2e/` |
+| `tests/integration/test_sprint2_features.py` Phase 2 scaffold incomplete | Low — known | `tests/integration/` |
+| No frontend auth redirect gate | Medium — product gap | `streamlit_app/main.py` |
+| `main.py` import in bare mode fails `page._title` | Info — expected Streamlit behaviour | `streamlit_app/main.py:91` |
+| `GET /auth/me` returns hardcoded mock user | ✅ Closed — real DB lookup implemented (`auth.py:257-293`) | `src/api/routes/auth.py` |
+| Streak always 0 in analytics | Low — backend gap | `src/api/routes/analytics.py` |
+| `GET /plans` returns 501 | ✅ Closed — implemented, 18 routes, zero 501 occurrences | `src/api/routes/plans.py` |
+| `POST /sessions/start-topic` missing | ✅ Closed — implemented, in-process active-topic store (`sessions.py:67`) | `src/api/routes/sessions.py` |
 
 ---
 
@@ -870,11 +870,11 @@ Code-level comparison against `docs/ui-reference/stitch-dashboard/learnflow_ai_m
 
 ### Remaining Issues (top 5)
 
-1. Backend requires PostgreSQL ΓÇö cannot start without Docker Compose
-2. Screenshots not captured ΓÇö no browser automation available
-3. `TestCrossTenantIsolation` test method bodies are stubs ΓÇö documented merge blocker
+1. Backend requires PostgreSQL — cannot start without Docker Compose
+2. Screenshots not captured — no browser automation available
+3. `TestCrossTenantIsolation` test method bodies are stubs — documented merge blocker
 4. Commit `6373fb3` backend changes (`database/models.py`, `generate_mindmap/extractor.py`) need independent review before merge
-5. `POST /sessions/start-topic`, `GET /plans`, `POST /plans/sessions`, `GET /recommendations` endpoints missing or 501
+5. ✅ Closed — `POST /sessions/start-topic`, `GET /plans`, `POST /plans/sessions`, `GET /recommendations` are implemented (commits 1194807..f2e4265 per §C-8 of m1-implementation-reconciliation report)
 
 ### Readiness Recommendation
 
@@ -921,3 +921,7 @@ The unstaged modifications present at workflow start contained working implement
 - Live endpoint behaviour (PostgreSQL stack not started in this step; Docker Compose path: `docker-compose.yml`).
 - Browser screenshots (Playwright not installed).
 - Cross-tenant and integration suites (require live PostgreSQL).
+
+---
+
+> Route table corrected per governance-reconciliation item 4; source: .agents/tasks/m1-implementation-reconciliation/report.md §C-7, §C-8.
