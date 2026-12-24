@@ -31,17 +31,12 @@ from src.infrastructure.queue.sqs_client import SQSClient
 from src.infrastructure.repositories.job_repository import JobRepository
 from src.infrastructure.repositories.source_repository import SourceRepository
 from src.infrastructure.storage.s3_client import S3Client
+from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.shared import get_logger
 from src.shared.database import get_db_session
 
 router = APIRouter(prefix="/sources", tags=["Sources"])
 logger = get_logger("sources")
-
-
-# Auth dependency - uses JWT validation
-async def get_current_user_id(request: Request) -> str:
-    """Get current user ID from request state (set by auth middleware)."""
-    return getattr(request.state, "user_id", "00000000-0000-0000-0000-000000000001")
 
 
 async def get_source_service() -> SourceService:

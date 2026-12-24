@@ -24,6 +24,7 @@ from src.api.schemas.memory import (
 )
 from src.application.services.memory_service import MemoryService
 from src.domain.fsrs.service import get_fsrs_service
+from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.infrastructure.database.models import MemoryCard, ReviewLog
 from src.infrastructure.repositories.memory_repository import (
     MemoryCardRepository,
@@ -34,11 +35,6 @@ from src.shared.database import get_db_session
 
 router = APIRouter(prefix="/memory", tags=["Memory Coach"])
 logger = get_logger("memory")
-
-
-# Mock dependency - replace with actual auth
-async def get_current_user_id(request: Request) -> str:
-    return getattr(request.state, "user_id", "00000000-0000-0000-0000-000000000001")
 
 
 async def get_memory_service():

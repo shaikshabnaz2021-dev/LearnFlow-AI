@@ -2,6 +2,7 @@
 # Application Coach API endpoints behind feature flags
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
+from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.api.schemas.exercises import (
     ExerciseAttemptCreate,
     ExerciseAttemptListResponse,
@@ -17,11 +18,6 @@ from src.shared import get_logger
 
 router = APIRouter(prefix="/exercises", tags=["Application Coach (P1+P2)"])
 logger = get_logger("exercises")
-
-
-# Mock dependency - replace with actual auth
-async def get_current_user_id(request: Request) -> str:
-    return getattr(request.state, "user_id", "00000000-0000-0000-0000-000000000001")
 
 
 async def check_visual_studio_feature(request: Request) -> bool:

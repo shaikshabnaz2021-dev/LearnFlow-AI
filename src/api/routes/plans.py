@@ -28,6 +28,7 @@ from src.api.schemas.plans import (
 )
 from src.application.services.plan_service import FocusSessionService, PlanService
 from src.domain.scheduling.service import get_scheduler
+from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.infrastructure.database.models import PlanItem, StudyPlan
 from src.infrastructure.repositories.memory_repository import MemoryCardRepository
 from src.infrastructure.repositories.plan_repository import (
@@ -40,10 +41,6 @@ from src.shared.database import get_db_session
 
 router = APIRouter(prefix="/plans", tags=["Study Coach"])
 logger = get_logger("plans")
-
-
-async def get_current_user_id(request: Request) -> str:
-    return getattr(request.state, "user_id", "00000000-0000-0000-0000-000000000001")
 
 
 async def get_plan_service() -> PlanService:

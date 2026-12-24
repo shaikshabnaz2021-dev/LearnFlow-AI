@@ -21,16 +21,12 @@ from src.infrastructure.repositories.memory_repository import (
     ReviewLogRepository,
 )
 from src.infrastructure.repositories.source_repository import SourceRepository
+from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.shared import get_logger
 from src.shared.database import get_db_session
 
 router = APIRouter(prefix="/analytics", tags=["Learning Analytics"])
 logger = get_logger("analytics")
-
-
-# Mock dependency - replace with actual auth
-async def get_current_user_id(request: Request) -> str:
-    return getattr(request.state, "user_id", "00000000-0000-0000-0000-000000000001")
 
 
 @router.get(
