@@ -57,7 +57,7 @@ Approval state by artifact:
 | 0.9 | "Wave 0.9 deliverable set Approved (user, 2026-12-18)" (`docs/reports/wave-0.10-completion-report.md`) | `docs/reviews/wave-0.9/approval-record.md`: **Pending**, placeholders — **discrepancy** |
 | 0.10 | Completion report header says "Complete (Pending Approval)" | `docs/reviews/wave-0.10/approval-record.md`: **Approved**, dated 2026-12-18 — **discrepancy** (stale header) |
 
-Additional Phase 0 facts to carry into review: D-001…D-008 remain **Proposed** by design (decision log Wave 0.1 section; exit-review §1.2 "47 Approved, 2 Proposed" — note that section counts 49 decisions while the log now holds 56, another stale-count discrepancy). Deterministic review scripts exist (`tools/review/`, results committed in `docs/reviews/setup-validation/validation-results.md`, all PASS as of that run); they were **not run** in this documentation task.
+Additional Phase 0 facts to carry into review: D-001…D-008 remain **Proposed** by design (decision log Wave 0.1 section; exit-review §1.2 — now corrected to 57 decisions, 54 Approved, 3 Proposed per governance-reconciliation item 3). Deterministic review scripts exist (`tools/review/`, results committed in `docs/reviews/setup-validation/validation-results.md`, all PASS as of that run); they were **not run** in this documentation task.
 
 ### Phase 1 — MVP Build: **In Progress (majority functional, several MVP gaps remain)**
 
@@ -134,7 +134,7 @@ Recorded validation runs (committed artifacts; **not re-run** in this documentat
 | D-3 | `IMPLEMENTATION_STATUS.md` phase table: "Plans partial"; earlier dashboard section says `GET /plans` and `POST /plans/sessions` return 501 | `src/api/routes/plans.py` contains 18 routes with zero 501 occurrences (grep) — the backend-integration commits (`1194807`…`f2e4265`) appear to have closed this gap; the status doc's later section ("Dashboard Backend Integration") already records these endpoints as completed, so the earlier sections are stale |
 | D-4 | `docs/reviews/wave-0.8/approval-record.md` and `wave-0.9/approval-record.md`: Status **Pending** | `docs/spec/decisions/DECISION-LOG.md` marks D-050…D-056 Approved (user, 2026-12-18); exit review §1.1 lists waves 0.8/0.9 as Approved 2026-12-18 |
 | D-5 | `docs/reports/wave-0.10-completion-report.md` header: "Complete (Pending Approval)" | `docs/reviews/wave-0.10/approval-record.md`: Approved, dated 2026-12-18 |
-| D-6 | Exit review §1.2 counts "49 decisions (47 Approved, 2 Proposed)" | Decision log now contains D-001…D-056 (56 entries); the count is stale |
+| D-6 | Exit review §1.2 counts "49 decisions (47 Approved, 2 Proposed)" | Corrected to 57 decisions (54 Approved, 3 Proposed) per governance-reconciliation item 3; Decision log now contains D-001…D-057 (57 entries). |
 | D-7 | Traceability matrix lists `GET /concepts`, `GET /notes`, `POST /sources/{id}/notes` under FR-KE (`docs/planning/traceability-matrix.md`, FR-KE row) | No such routes exist in `src/api/routes/` — required trace cell points at unimplemented endpoints |
 
 ## 9. Suggested next steps (options for the external reviewer — not decisions)
