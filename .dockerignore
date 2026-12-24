@@ -1,0 +1,11 @@
+.venv
+.venv-test
+__pycache__
+*.pyc
+tests/
+*.md
+*.txt
+zip/
+.git
+.agents
+.kiro
