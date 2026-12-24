@@ -143,22 +143,25 @@ class FeatureFlagService:
         if flag.status == FeatureFlagStatus.ENABLED:
             return True
 
+        # Normalise user_id to str for membership tests (sets store str values)
+        uid_str: str | None = str(user_id) if user_id is not None else None
+
         if flag.status == FeatureFlagStatus.USER_OPT_IN:
-            return user_id in flag.allowed_users and user_id not in flag.excluded_users
+            return uid_str in flag.allowed_users and uid_str not in flag.excluded_users
 
         if flag.status == FeatureFlagStatus.GRADUAL_ROLLOUT:
             # Check explicit exclusions first
-            if user_id and user_id in flag.excluded_users:
+            if uid_str and uid_str in flag.excluded_users:
                 return False
 
             # Check explicit inclusions
-            if user_id and user_id in flag.allowed_users:
+            if uid_str and uid_str in flag.allowed_users:
                 return True
 
             # Check rollout percentage using consistent hashing
-            if flag.rollout_percentage > 0 and user_id:
+            if flag.rollout_percentage > 0 and uid_str:
                 # Use consistent hashing for stable rollout
-                hash_value = hash(f"{flag.name}:{user_id}") % 100
+                hash_value = hash(f"{flag.name}:{uid_str}") % 100
                 return hash_value < flag.rollout_percentage
 
             # If no user_id provided, check global rollout
@@ -199,8 +202,8 @@ class FeatureFlagService:
         if not flag:
             return False
 
-        flag.allowed_users.add(user_id)
-        flag.excluded_users.discard(user_id)
+        flag.allowed_users.add(str(user_id))
+        flag.excluded_users.discard(str(user_id))
         flag.updated_at = datetime.utcnow()
 
         await self._save_to_redis(flag)
@@ -213,7 +216,7 @@ class FeatureFlagService:
         if not flag:
             return False
 
-        flag.allowed_users.discard(user_id)
+        flag.allowed_users.discard(str(user_id))
         flag.updated_at = datetime.utcnow()
 
         await self._save_to_redis(flag)
@@ -226,8 +229,8 @@ class FeatureFlagService:
         if not flag:
             return False
 
-        flag.excluded_users.add(user_id)
-        flag.allowed_users.discard(user_id)
+        flag.excluded_users.add(str(user_id))
+        flag.allowed_users.discard(str(user_id))
         flag.updated_at = datetime.utcnow()
 
         await self._save_to_redis(flag)
