@@ -8,7 +8,7 @@ import streamlit as st
 
 from streamlit_app.api import api_base_url, get_endpoint, unreachable_alert
 from streamlit_app.components.api_state import render_error, render_empty
-from streamlit_app.api_fixture_layer import is_fixture_response, render_fixture_banner
+from streamlit_app.api_fixture_layer import get_or_fixture, is_fixture_response, render_fixture_banner
 from streamlit_app.components.notes_viewer import render_notes_list
 from streamlit_app.components.concept_viewer import render_concepts_list
 from streamlit_app.components.source_retry import render_retry_button
@@ -115,7 +115,7 @@ for source in items:
 
         with tab_notes:
             # Notes count badge — load lazily via the notes endpoint
-            notes_result = get_endpoint(api_base_url(), f"/sources/{source_id}/notes")
+            notes_result = get_or_fixture(api_base_url(), f"/sources/{source_id}/notes", get_endpoint_fn=get_endpoint)
             if is_fixture_response(notes_result):
                 render_fixture_banner()
             if notes_result["ok"]:
@@ -148,7 +148,7 @@ for source in items:
                 render_error(notes_result.get("error", "Unknown error"), label="Notes unavailable")
 
         with tab_concepts:
-            concepts_result = get_endpoint(api_base_url(), f"/sources/{source_id}/concepts")
+            concepts_result = get_or_fixture(api_base_url(), f"/sources/{source_id}/concepts", get_endpoint_fn=get_endpoint)
             if is_fixture_response(concepts_result):
                 render_fixture_banner()
             if concepts_result["ok"]:
