@@ -36,14 +36,14 @@ def _http_client() -> httpx.Client:
     return httpx.Client(timeout=REQUEST_TIMEOUT_SECONDS, http2=False)
 
 
-def _fetch(url: str) -> dict[str, Any]:
+def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]:
     try:
-        response = _http_client().get(url)
+        response = _http_client().get(url, headers=headers)
     except httpx.RemoteProtocolError:
         # Stale keep-alive connection — clear the cached client and retry once.
         st.cache_resource.clear()
         try:
-            response = _http_client().get(url)
+            response = _http_client().get(url, headers=headers)
         except httpx.HTTPError as error:
             return {"ok": False, "status_code": None, "data": None, "error": str(error)}
     except httpx.HTTPError as error:
@@ -91,15 +91,29 @@ def api_auth_headers() -> dict[str, str]:
     return {}
 
 
+def get_learner_endpoint(base_url: str, path: str) -> dict[str, Any]:
+    """Read private, mutable learner state without the shared URL-only cache."""
+    return _fetch(base_url.rstrip("/") + path, headers=api_auth_headers())
+
+
 def post_endpoint(base_url: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:
     """POST ``payload`` as JSON to ``base_url + path``.
 
     Not cached — mutations must not be served from cache.  Returns the same
     ``{"ok", "status_code", "data", "error"}`` envelope as ``get_endpoint``.
     """
+    return _mutate("POST", base_url, path, payload)
+
+
+def patch_endpoint(base_url: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Update an existing learner resource with the session's bearer token."""
+    return _mutate("PATCH", base_url, path, payload)
+
+
+def _mutate(method: str, base_url: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:
     url = base_url.rstrip("/") + path
     try:
-        response = _http_client().post(url, json=payload, headers=api_auth_headers())
+        response = _http_client().request(method, url, json=payload, headers=api_auth_headers())
     except httpx.HTTPError as error:
         return {"ok": False, "status_code": None, "data": None, "error": str(error)}
     if response.status_code not in (200, 201):

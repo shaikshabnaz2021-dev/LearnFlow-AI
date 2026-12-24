@@ -18,7 +18,7 @@ st.set_page_config(
     page_title="LearnFlow AI",
     page_icon=":material/school:",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 # Inject design system CSS once, before any page renders.
@@ -36,6 +36,13 @@ page = st.navigation(
             url_path="dashboard",
             default=True,
             help="Main learning dashboard: today's topic, progress, and revision queue.",
+        ),
+        st.Page(
+            "app_pages/todays_learning.py",
+            title="Today's Learning",
+            icon=":material/auto_stories:",
+            url_path="todays_learning",
+            help="Switch topics, start a learning session and check reviews across all topics.",
         ),
         st.Page(
             "app_pages/home.py",
@@ -105,7 +112,7 @@ page = st.navigation(
 
 # Sidebar brand header, FSRS due-card badge, and Any Topic Any Day CTA block.
 # Navigation links are auto-rendered by st.navigation(position="sidebar") above.
-render_sidebar()
+render_sidebar(show_due=page.url_path != "todays_learning")
 
 # Dashboard renders its own header via render_header(); other pages keep their title.
 if page.url_path != "dashboard":

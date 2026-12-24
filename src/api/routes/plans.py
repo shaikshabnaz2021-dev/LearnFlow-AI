@@ -1,11 +1,12 @@
 # LearnFlow AI - Plans Routes
 # Study Coach API endpoints
 
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi import status as http_status
+from sqlalchemy import select
 
 from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.api.schemas.plans import (
@@ -147,26 +148,15 @@ async def get_today_plan(
 
         due_cards = await card_repo.list_due_cards(UUID(current_user_id), limit=50)
 
-        plan_items = []
-        for card in due_cards:
-            plan_items.append(
-                {
-                    "id": str(card.id),
-                    "title": f"Review: {card.front_md[:50]}..."
-                    if len(card.front_md) > 50
-                    else f"Review: {card.front_md}",
-                    "concept_id": str(card.concept_id) if card.concept_id else None,
-                    "source_id": str(card.source_id) if card.source_id else None,
-                    "scheduled_start": datetime.utcnow().isoformat(),
-                    "scheduled_end": datetime.utcnow().isoformat(),
-                    "priority": 1,
-                    "status": "planned",
-                }
-            )
+        # Due card IDs are not plan item IDs and cannot be used to start a focus session.
+        scheduled = await PlanItemRepository(session).list_due_today(UUID(current_user_id))
+        plan_items = [PlanItemResponse.model_validate(item) for item in scheduled]
+        total_minutes = sum(
+            int((item.scheduled_end - item.scheduled_start).total_seconds() / 60)
+            for item in plan_items
+        )
 
-        total_minutes = len(plan_items) * 30
-
-    today = datetime.utcnow().date()
+    today = datetime.now(UTC).date()
     return TodayPlanResponse(
         date=today.isoformat(),
         plan_items=plan_items,
@@ -337,9 +327,17 @@ async def update_plan_item(
             raise HTTPException(status_code=404, detail="Plan item not found")
 
         update_dict = update_data.model_dump(exclude_unset=True)
+        if update_data.status == "completed" and item.actual_session_id:
+            focus = await FocusSessionRepository(session).get_by_id(
+                item.actual_session_id, UUID(current_user_id)
+            )
+            if focus and focus.plan_item_id == item.id and focus.ended_at is None:
+                focus.ended_at = datetime.now(UTC)
+                elapsed = focus.ended_at - focus.started_at
+                focus.actual_duration_minutes = max(0, int(elapsed.total_seconds() / 60))
         for key, value in update_dict.items():
             setattr(item, key, value)
-        item.updated_at = datetime.utcnow()
+        item.updated_at = datetime.now(UTC)
         await session.commit()
         await session.refresh(item)
 
@@ -584,13 +582,35 @@ async def start_focus_session(
 
     async with get_db_session() as session:
         focus_repo = FocusSessionRepository(session)
+        item = None
+        if session_data.plan_item_id:
+            item = await session.scalar(
+                select(PlanItem)
+                .where(
+                    PlanItem.id == session_data.plan_item_id,
+                    PlanItem.user_id == UUID(current_user_id),
+                )
+                .with_for_update()
+            )
+            if item is None:
+                raise HTTPException(status_code=404, detail="Plan item not found")
+            if item.status == "in_progress" and item.actual_session_id:
+                active = await focus_repo.get_by_id(item.actual_session_id, UUID(current_user_id))
+                if active and active.ended_at is None:
+                    return FocusSessionResponse.model_validate(active)
+            if item.status not in ("planned", "in_progress"):
+                raise HTTPException(status_code=409, detail="Plan item is no longer available")
+
         focus_session = await focus_repo.create_session(
             user_id=UUID(current_user_id),
-            plan_item_id=UUID(session_data.plan_item_id) if session_data.plan_item_id else None,
-            concept_id=UUID(session_data.concept_id) if session_data.concept_id else None,
+            plan_item_id=session_data.plan_item_id,
+            concept_id=session_data.concept_id,
             planned_duration_minutes=session_data.planned_duration_minutes,
             session_type=session_data.session_type,
         )
+        if item:
+            item.status = "in_progress"
+            item.actual_session_id = focus_session.id
         await session.commit()
 
     return FocusSessionResponse.model_validate(focus_session)
