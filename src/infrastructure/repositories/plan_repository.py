@@ -210,14 +210,26 @@ class FocusSessionRepository(PaginatedRepository):
     ) -> Any | None:
         from sqlalchemy import update
 
+        # Fetch the session first so we can compute actual duration
+        fetch_stmt = select(FocusSession).where(
+            FocusSession.id == session_id, FocusSession.user_id == user_id
+        )
+        fetch_result = await self.session.execute(fetch_stmt)
+        fs = fetch_result.scalar_one_or_none()
+        if fs is None:
+            return None
+
+        ended = datetime.utcnow()
+        actual_minutes = round((ended - fs.started_at).total_seconds() / 60)
+
         stmt = (
             update(FocusSession)
             .where(FocusSession.id == session_id, FocusSession.user_id == user_id)
             .values(
-                ended_at=datetime.utcnow(),
-                actual_duration_minutes=FocusSession.actual_duration_minutes + 1,
+                ended_at=ended,
+                actual_duration_minutes=actual_minutes,
                 metrics=metrics or {},
-                updated_at=datetime.utcnow(),
+                updated_at=ended,
             )
             .returning(FocusSession)
         )
@@ -236,6 +248,43 @@ class FocusSessionRepository(PaginatedRepository):
             limit=limit,
             sort="-started_at",
         )
+
+    async def get_today_stats(self, user_id: UUID) -> dict:
+        """Return session and minute counts for today and this ISO week.
+
+        All integer fields return 0 (not None) when empty.
+        """
+        from sqlalchemy import text
+
+        stmt = text(
+            """
+            SELECT
+                COUNT(*) FILTER (
+                    WHERE started_at >= DATE_TRUNC('day', now() AT TIME ZONE 'UTC')
+                ) AS sessions_today,
+                COALESCE(SUM(actual_duration_minutes) FILTER (
+                    WHERE started_at >= DATE_TRUNC('day', now() AT TIME ZONE 'UTC')
+                ), 0) AS minutes_today,
+                COUNT(*) FILTER (
+                    WHERE started_at >= DATE_TRUNC('week', now() AT TIME ZONE 'UTC')
+                ) AS sessions_this_week,
+                COALESCE(SUM(actual_duration_minutes) FILTER (
+                    WHERE started_at >= DATE_TRUNC('week', now() AT TIME ZONE 'UTC')
+                ), 0) AS minutes_this_week,
+                MAX(started_at) AS last_session_at
+            FROM focus_sessions
+            WHERE user_id = :uid
+            """
+        )
+        result = await self.session.execute(stmt, {"uid": user_id})
+        row = result.one()
+        return {
+            "sessions_today": int(row[0] or 0),
+            "minutes_today": int(row[1] or 0),
+            "sessions_this_week": int(row[2] or 0),
+            "minutes_this_week": int(row[3] or 0),
+            "last_session_at": row[4],  # datetime | None
+        }
 
     async def get_session_stats(self, user_id: UUID, days: int = 30) -> dict:
         from datetime import timedelta

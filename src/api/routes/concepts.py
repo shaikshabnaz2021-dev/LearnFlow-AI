@@ -53,7 +53,7 @@ def _concept_to_dict(concept) -> dict:
         "description": concept.description,
         "aliases": concept.aliases or [],
         "relationships": concept.relationships or {},
-        "mastery_score": float(concept.mastery_score) if concept.mastery_score is not None else 0.0,
+        "mastery_score": None,  # OD-2: mastery is derived from snapshots, not the column default
         "created_at": concept.created_at.isoformat() if concept.created_at else None,
         "updated_at": concept.updated_at.isoformat() if concept.updated_at else None,
     }
@@ -191,3 +191,74 @@ async def get_concept_sources(
         ],
         "pagination": pagination,
     }
+
+
+@router.post(
+    "/{concept_id}/memory-cards",
+    status_code=201,
+    summary="Generate a memory card from a concept",
+)
+async def create_memory_card_from_concept(
+    concept_id: UUID,
+    card_type: str = "basic",
+    current_user_id: str = Depends(get_current_user_id_dependency),
+) -> dict:
+    """Create a memory card from an existing concept.
+
+    card_type: 'basic' (default), 'cloze', or 'reversed'.
+    Returns 404 when concept does not belong to the authenticated user.
+    """
+    if card_type not in ("basic", "cloze", "reversed"):
+        raise ValidationError(
+            message="card_type must be 'basic', 'cloze', or 'reversed'",
+            validation_errors=[
+                {
+                    "field": "card_type",
+                    "message": "card_type must be 'basic', 'cloze', or 'reversed'",
+                    "code": "INVALID_ENUM",
+                }
+            ],
+        )
+
+    async with get_db_session() as session:
+        repo = ConceptRepository(session)
+        concept = await repo.get_by_id(concept_id, UUID(current_user_id))
+        if concept is None:
+            raise NotFoundError(resource_type="Concept", resource_id=str(concept_id))
+
+        # Build front/back content
+        front_text = concept.name + "?"
+        back_text = concept.definition or concept.description or concept.name
+
+        if card_type == "reversed":
+            front_text, back_text = back_text, front_text
+
+        from datetime import datetime
+
+        from src.infrastructure.database.models import MemoryCard
+        from src.infrastructure.repositories.memory_repository import MemoryCardRepository
+
+        card_repo = MemoryCardRepository(session)
+        card = await card_repo.create(
+            MemoryCard(
+                user_id=UUID(current_user_id),
+                concept_id=concept_id,
+                source_id=concept.source_id,
+                card_type=card_type,
+                front_md=front_text,
+                back_md=back_text,
+                extra_data={},
+                status="new",
+                fsrs_stability=0,
+                fsrs_difficulty=0,
+                fsrs_due=datetime.utcnow(),
+                fsrs_reps=0,
+                fsrs_lapses=0,
+            )
+        )
+        await session.commit()
+        await session.refresh(card)
+
+    from src.api.schemas.memory import MemoryCardResponse
+
+    return MemoryCardResponse.model_validate(card).model_dump(mode="json")

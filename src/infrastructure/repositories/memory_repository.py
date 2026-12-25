@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from src.infrastructure.database.models import ConceptMasterySnapshot, MemoryCard, ReviewLog
 from src.infrastructure.repositories.base import PaginatedRepository
@@ -82,6 +82,42 @@ class MemoryCardRepository(PaginatedRepository):
         )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
+
+    async def list_due_cards_by_source(
+        self,
+        user_id: UUID,
+        limit: int = 200,
+    ) -> list[tuple[UUID, int]]:
+        """Return [(source_id, count)] for all due cards grouped by source_id."""
+        stmt = text(
+            """
+            SELECT source_id, COUNT(*) AS cnt
+            FROM memory_cards
+            WHERE user_id = :uid
+              AND status IN ('review', 'learning')
+              AND fsrs_due <= now()
+              AND source_id IS NOT NULL
+            GROUP BY source_id
+            LIMIT :lim
+            """
+        )
+        result = await self.session.execute(stmt, {"uid": user_id, "lim": limit})
+        return [(row[0], int(row[1])) for row in result.fetchall()]
+
+    async def get_earliest_overdue(self, user_id: UUID) -> datetime | None:
+        """Return MIN(fsrs_due) for overdue cards, or None when there are none."""
+        stmt = text(
+            """
+            SELECT MIN(fsrs_due)
+            FROM memory_cards
+            WHERE user_id = :uid
+              AND status IN ('review', 'learning')
+              AND fsrs_due < now()
+            """
+        )
+        result = await self.session.execute(stmt, {"uid": user_id})
+        val = result.scalar_one_or_none()
+        return val  # datetime or None
 
     async def update_card_after_review(
         self,
@@ -194,6 +230,24 @@ class ReviewLogRepository(PaginatedRepository):
         )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
+
+    async def count_reviews_for_concept(
+        self, user_id: UUID, concept_id: UUID
+    ) -> tuple[int, int]:
+        """Return (total, successful) reviews for all cards linked to concept_id."""
+        stmt = text(
+            """
+            SELECT COUNT(*) AS total,
+                   COUNT(*) FILTER (WHERE rl.rating >= 3) AS successful
+            FROM review_logs rl
+            JOIN memory_cards mc ON rl.card_id = mc.id
+            WHERE rl.user_id = :uid
+              AND mc.concept_id = :cid
+            """
+        )
+        result = await self.session.execute(stmt, {"uid": user_id, "cid": concept_id})
+        row = result.one()
+        return (int(row[0] or 0), int(row[1] or 0))
 
     async def get_review_stats(self, user_id: UUID) -> dict:
         """Get review statistics for user."""
