@@ -1,6 +1,6 @@
 # LearnFlow AI - AI Worker
-# Job-dispatch loop for AI generation jobs: generate_notes, generate_cards,
-# generate_mindmap, generate_infographic, generate_exercise, generate_plan.
+# Job-dispatch loop for AI generation jobs: generate_notes, generate_concepts,
+# generate_cards, generate_mindmap, generate_infographic, generate_exercise, generate_plan.
 #
 # Architecture:
 #   - Polls SQS ai-queue for jobs (long-poll, 20 s visibility timeout extension).
@@ -14,11 +14,21 @@
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import os
 import signal
+from uuid import UUID
 
+from sqlalchemy import select, update
+
+from src.infrastructure.database.models import ConceptSourceLink, Job
+from src.infrastructure.repositories.concept_repository import ConceptRepository
+from src.infrastructure.repositories.note_repository import NoteRepository
+from src.infrastructure.repositories.source_repository import SourceRepository
 from src.shared import get_db_session, get_logger
 from src.shared.config import get_settings
+from src.skills.generate_concepts.extractor import ConceptExtractor
+from src.skills.generate_notes.extractor import NotesGenerator
 
 logger = get_logger("ai_worker")
 settings = get_settings()
@@ -40,41 +50,225 @@ def _handle_signal(signum, _frame) -> None:  # type: ignore[type-arg]
 
 
 async def _process_generate_notes(job) -> dict:
-    """Dispatch a generate_notes job to the KnowledgeService skill pipeline.
+    """Dispatch a generate_notes job: load chunks, check idempotency, call skill, persist Note."""
+    source_id_str = job.payload.get("source_id")
+    user_id_str = job.payload.get("user_id")
+    force_regenerate = job.payload.get("force_regenerate", False)
 
-    The KnowledgeService lives in the ke-backend worktree and is re-used here.
-    In production the ke-backend skills are merged into the main src tree;
-    for the stabilisation branch we import them conditionally so the worker
-    can still start and idle when the ke-backend path is absent.
-    """
-    source_id = job.payload.get("source_id")
-    user_id = job.payload.get("user_id")
-
-    if not source_id or not user_id:
+    if not source_id_str or not user_id_str:
         raise ValueError(f"generate_notes job {job.id} missing source_id or user_id in payload")
 
-    logger.info("Processing generate_notes job", job_id=str(job.id), source_id=source_id)
+    source_id = UUID(source_id_str)
+    user_id = UUID(user_id_str)
 
-    try:
-        from src.skills.generate_notes.extractor import NotesGenerator  # type: ignore[import]
+    logger.info("Processing generate_notes job", job_id=str(job.id), source_id=source_id_str)
 
-        generator = NotesGenerator()
-        result = await generator.generate(
-            {
-                "source_id": source_id,
-                "user_id": user_id,
-                "job_id": str(job.id),
-            }
-        )
-        return {"status": "success", "notes_generated": result.get("count", 0)}
-    except ImportError:
-        logger.warning(
-            "NotesGenerator skill not yet available; job will be retried when skill is merged",
+    # Load source and chunks
+    async with get_db_session() as session:
+        source_repo = SourceRepository(session)
+        source = await source_repo.get_by_id(source_id, user_id)
+        if source is None:
+            raise ValueError(f"Source {source_id_str} not found for user {user_id_str}")
+        chunks, _ = await source_repo.list_chunks_paginated(source_id, limit=10000)
+
+    if not chunks:
+        raise ValueError(f"No chunks found for source {source_id_str}")
+
+    # Contract 5.1.6 idempotency: skip if note already exists and force_regenerate is false
+    async with get_db_session() as session:
+        note_repo = NoteRepository(session)
+        existing = await note_repo.get_current_for_source(source_id, user_id)
+
+    if existing is not None and not force_regenerate:
+        logger.info(
+            "Note already exists; skipping generation",
             job_id=str(job.id),
+            note_id=str(existing.id),
         )
-        # Return a non-fatal result so the job is marked completed (not failed).
-        # When the skill is merged this branch is unreachable.
-        return {"status": "skill_unavailable", "message": "NotesGenerator not yet merged"}
+        return {
+            "status": "completed",
+            "note_id": str(existing.id),
+            "skipped": "note_exists",
+        }
+
+    # Build chunk dicts for the skill
+    chunk_dicts = [
+        {
+            "chunk_index": c.chunk_index,
+            "content": c.content,
+            "token_count": c.token_count,
+        }
+        for c in chunks
+    ]
+
+    # Invoke the NotesGenerator skill
+    generator = NotesGenerator()
+    output = await generator.generate(
+        {
+            "chunks": chunk_dicts,
+            "source_title": source.title,
+            "source_type": source.type,
+            "style": "standard",
+            "model_id": settings.OPENAI_DEFAULT_MODEL,
+        }
+    )
+
+    # Persist the Note row
+    note_data = {
+        "source_id": source_id,
+        "title": output["title"],
+        "content_md": output["content_md"],
+        "version": (existing.version + 1) if existing else 1,
+        "parent_note_id": existing.id if existing else None,
+        "citations": output.get("citations", {}),
+    }
+
+    async with get_db_session() as session:
+        note_repo = NoteRepository(session)
+        note = await note_repo.create(note_data, user_id)
+        await session.commit()
+
+    key_concepts = output.get("key_concepts", [])
+    logger.info(
+        "generate_notes job completed",
+        job_id=str(job.id),
+        note_id=str(note.id),
+        concepts=len(key_concepts),
+    )
+
+    return {
+        "note_id": str(note.id),
+        "version": note.version,
+        "concepts_count": len(key_concepts),
+        "model_id": output.get("model_id", settings.OPENAI_DEFAULT_MODEL),
+    }
+
+
+async def _process_generate_concepts(job) -> dict:
+    """Dispatch a generate_concepts job: load chunks, call skill, upsert Concepts + links."""
+    source_id_str = job.payload.get("source_id")
+    user_id_str = job.payload.get("user_id")
+    force_regenerate = job.payload.get("force_regenerate", False)
+
+    if not source_id_str or not user_id_str:
+        raise ValueError(f"generate_concepts job {job.id} missing source_id or user_id in payload")
+
+    source_id = UUID(source_id_str)
+    user_id = UUID(user_id_str)
+
+    logger.info("Processing generate_concepts job", job_id=str(job.id), source_id=source_id_str)
+
+    # Load source and chunks
+    async with get_db_session() as session:
+        source_repo = SourceRepository(session)
+        source = await source_repo.get_by_id(source_id, user_id)
+        if source is None:
+            raise ValueError(f"Source {source_id_str} not found for user {user_id_str}")
+        chunks, _ = await source_repo.list_chunks_paginated(source_id, limit=10000)
+
+    if not chunks:
+        raise ValueError(f"No chunks found for source {source_id_str}")
+
+    # Build chunk dicts and an index-to-chunk-id map for linking
+    chunk_dicts = [
+        {
+            "chunk_index": c.chunk_index,
+            "content": c.content,
+            "token_count": c.token_count,
+        }
+        for c in chunks
+    ]
+    # Map chunk_index -> chunk.id (chunks are ordered by chunk_index from list_chunks_paginated)
+    chunk_index_to_id: dict[int, UUID] = {c.chunk_index: c.id for c in chunks}
+
+    # Invoke the ConceptExtractor skill
+    extractor = ConceptExtractor()
+    output = await extractor.extract(
+        {
+            "chunks": chunk_dicts,
+            "source_title": source.title,
+            "source_type": source.type,
+        }
+    )
+
+    concepts_list = output.get("concepts", [])
+    model_id = output.get("model_id", "gpt-4o-mini")
+
+    concepts_created = 0
+    concepts_skipped = 0
+
+    async with get_db_session() as session:
+        concept_repo = ConceptRepository(session)
+
+        for c in concepts_list:
+            # Upsert concept; repository deduplicates on (user_id, name)
+            concept = await concept_repo.upsert_concept(
+                {
+                    "name": c["name"],
+                    "definition": c["definition"],
+                    "description": c.get("description"),
+                    "aliases": c.get("aliases", []),
+                    "relationships": c.get("relationships", {}),
+                    "source_id": source_id,
+                    "force_regenerate": force_regenerate,
+                },
+                user_id,
+            )
+
+            # Determine whether this was a new insert or an existing row
+            # (upsert_concept returns the same object for existing; version not tracked,
+            # so we approximate: if force_regenerate is off and existing was returned, skip)
+            if concept.source_id == source_id:
+                concepts_created += 1
+            else:
+                concepts_skipped += 1
+
+            # Insert ConceptSourceLink rows for each referenced chunk index
+            chunk_indices = c.get("chunk_indices", [])
+            relevance = float(min(max(c.get("confidence", 1.0), 0.0), 1.0))
+
+            for idx in chunk_indices:
+                chunk_id = chunk_index_to_id.get(idx)
+                if chunk_id is None:
+                    logger.warning(
+                        "Chunk index not found in loaded chunks",
+                        chunk_index=idx,
+                        source_id=source_id_str,
+                    )
+                    continue
+
+                # Guard against existing (concept_id, chunk_id) composite PK
+                existing_link = (
+                    await session.execute(
+                        select(ConceptSourceLink).where(
+                            ConceptSourceLink.concept_id == concept.id,
+                            ConceptSourceLink.chunk_id == chunk_id,
+                        )
+                    )
+                ).scalar_one_or_none()
+
+                if existing_link is None:
+                    link = ConceptSourceLink(
+                        concept_id=concept.id,
+                        chunk_id=chunk_id,
+                        relevance=relevance,
+                    )
+                    session.add(link)
+
+        await session.commit()
+
+    logger.info(
+        "generate_concepts job completed",
+        job_id=str(job.id),
+        concepts_created=concepts_created,
+        concepts_skipped=concepts_skipped,
+    )
+
+    return {
+        "concepts_created": concepts_created,
+        "concepts_updated_or_skipped": concepts_skipped,
+        "model_id": model_id,
+    }
 
 
 async def _process_generate_cards(job) -> dict:
@@ -109,16 +303,13 @@ async def _process_generate_cards(job) -> dict:
 
 _JOB_HANDLERS = {
     "generate_notes": _process_generate_notes,
+    "generate_concepts": _process_generate_concepts,
     "generate_cards": _process_generate_cards,
 }
 
 
 async def _process_job(job) -> None:
     """Route a single job to its handler and update its status in the DB."""
-    from sqlalchemy import update
-
-    from src.infrastructure.database.models import Job
-
     job_type = job.job_type
     handler = _JOB_HANDLERS.get(job_type)
 
@@ -149,8 +340,6 @@ async def _process_job(job) -> None:
         logger.error("Job handler raised exception", job_id=str(job.id), error=str(exc))
         async with get_db_session() as session:
             # Reload attempt count
-            from sqlalchemy import select
-
             row = (await session.execute(select(Job).where(Job.id == job.id))).scalar_one_or_none()
             if row is None:
                 return
@@ -173,28 +362,33 @@ async def _process_job(job) -> None:
 
 async def _poll_db() -> list:
     """Claim up to _BATCH_SIZE queued AI jobs from the database."""
-    import datetime as dt
-
-    from sqlalchemy import update
-
-    from src.infrastructure.database.models import Job
-
     async with get_db_session() as session:
-        # Claim available jobs atomically via UPDATE … RETURNING
-        stmt = (
-            update(Job)
+        # Select ids of available jobs first (avoid UPDATE ... LIMIT which is non-standard)
+        select_stmt = (
+            select(Job.id)
             .where(
                 Job.status == "queued",
                 Job.job_type.in_(list(_JOB_HANDLERS.keys())),
                 Job.locked_by.is_(None),
             )
+            .limit(_BATCH_SIZE)
+        )
+        id_result = await session.execute(select_stmt)
+        job_ids = [row[0] for row in id_result.fetchall()]
+
+        if not job_ids:
+            return []
+
+        # Claim the selected jobs atomically
+        stmt = (
+            update(Job)
+            .where(Job.id.in_(job_ids))
             .values(
                 status="processing",
                 locked_by=_WORKER_ID,
                 locked_at=dt.datetime.utcnow(),
             )
             .returning(Job)
-            .limit(_BATCH_SIZE)
         )
         result = await session.execute(stmt)
         jobs = list(result.scalars().all())
