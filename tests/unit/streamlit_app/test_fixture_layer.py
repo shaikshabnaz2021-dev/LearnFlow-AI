@@ -30,6 +30,7 @@ pytestmark = pytest.mark.unit
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_error_envelope(status_code: int | None, error: str = "backend error") -> dict:
     return {"ok": False, "status_code": status_code, "data": None, "error": error}
 
@@ -38,9 +39,11 @@ def _make_error_envelope(status_code: int | None, error: str = "backend error") 
 # (a) Flag OFF — GET results returned unchanged
 # ---------------------------------------------------------------------------
 
+
 class TestFlagOffGetOrFixture:
     """With LEARNFLOW_DEV_FIXTURES unset, get_or_fixture returns the upstream
-    result unchanged regardless of status code."""
+    result unchanged regardless of status code.
+    """
 
     @pytest.mark.parametrize("status_code", [404, 501, 503])
     def test_http_fixture_trigger_codes_returned_unchanged(self, status_code: int, monkeypatch):
@@ -86,10 +89,12 @@ class TestFlagOffGetOrFixture:
 # (b) Flag OFF — post_or_fixture calls post_endpoint_fn even with fixture_override
 # ---------------------------------------------------------------------------
 
+
 class TestFlagOffPostOrFixture:
     """With LEARNFLOW_DEV_FIXTURES unset, post_or_fixture must always call
     post_endpoint_fn and must return its failure envelope unchanged, even when
-    fixture_override is supplied."""
+    fixture_override is supplied.
+    """
 
     def test_fixture_override_still_calls_post_fn_and_returns_failure(self, monkeypatch):
         monkeypatch.delenv("LEARNFLOW_DEV_FIXTURES", raising=False)
@@ -140,9 +145,11 @@ class TestFlagOffPostOrFixture:
 # (c) Flag ON — status 503 for /notes returns the fixture envelope
 # ---------------------------------------------------------------------------
 
+
 class TestFlagOnGetOrFixture:
     """With LEARNFLOW_DEV_FIXTURES=1, a 503 response for /notes should return
-    the fixture envelope with _fixture=True."""
+    the fixture envelope with _fixture=True.
+    """
 
     def test_503_for_notes_returns_fixture_envelope(self, monkeypatch):
         monkeypatch.setenv("LEARNFLOW_DEV_FIXTURES", "1")
@@ -202,9 +209,11 @@ class TestFlagOnGetOrFixture:
 # (d) get_fixture_direct — disabled sentinel vs real fixture data
 # ---------------------------------------------------------------------------
 
+
 class TestGetFixtureDirect:
     """get_fixture_direct returns the disabled sentinel when the flag is off
-    and real fixture data when on."""
+    and real fixture data when on.
+    """
 
     def test_returns_disabled_sentinel_when_flag_off(self, monkeypatch):
         monkeypatch.delenv("LEARNFLOW_DEV_FIXTURES", raising=False)

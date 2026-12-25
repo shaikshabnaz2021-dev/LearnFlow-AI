@@ -98,13 +98,9 @@ DELETE FROM concepts
 WHERE id IN (SELECT id FROM ranked WHERE rn > 1)
 """)
 
-_CREATE_UNIQUE_INDEX = text(
-    "CREATE UNIQUE INDEX uk_concepts_user_name ON concepts (user_id, name)"
-)
+_CREATE_UNIQUE_INDEX = text("CREATE UNIQUE INDEX uk_concepts_user_name ON concepts (user_id, name)")
 
-_DROP_UNIQUE_INDEX = text(
-    "DROP INDEX IF EXISTS uk_concepts_user_name"
-)
+_DROP_UNIQUE_INDEX = text("DROP INDEX IF EXISTS uk_concepts_user_name")
 
 
 # ---------------------------------------------------------------------------
@@ -288,8 +284,7 @@ async def test_od6_backfill_repoints_memory_cards(db_session):
     )
     new_concept_id = result.scalar_one()
     assert new_concept_id == winner_id, (
-        f"memory_cards.concept_id must be re-pointed to winner {winner_id}; "
-        f"got {new_concept_id}"
+        f"memory_cards.concept_id must be re-pointed to winner {winner_id}; got {new_concept_id}"
     )
 
     # Loser row must no longer exist
