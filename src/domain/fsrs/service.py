@@ -367,13 +367,20 @@ class FSRSService:
 
     def get_state_from_card(self, card) -> FSRSState:
         """Convert database card to FSRSState."""
+        _status_to_state: dict[str, int] = {
+            "new": self.NEW,
+            "learning": self.LEARNING,
+            "review": self.REVIEW,
+            "suspended": self.REVIEW,
+            "buried": self.REVIEW,
+        }
         return FSRSState(
             stability=card.fsrs_stability / 1000.0,  # Stored as ms * 1000
             difficulty=card.fsrs_difficulty,
             due=card.fsrs_due,
             reps=card.fsrs_reps,
             lapses=card.fsrs_lapses,
-            state=card.status,
+            state=_status_to_state.get(card.status, self.NEW),
         )
 
     def apply_review_to_card(self, card, review: FSRSReview) -> None:
