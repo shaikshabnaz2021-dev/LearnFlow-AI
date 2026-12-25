@@ -48,6 +48,25 @@ class KnowledgeService:
             raise NotFoundError(resource_type="Source", resource_id=str(source_id))
         return source
 
+    async def _get_source_locked(self, source_id: UUID, user_id: UUID) -> Source:
+        """Fetch source with a row-level lock (SELECT ... FOR UPDATE).
+
+        Serializes concurrent enqueue attempts for the same source: whichever
+        transaction acquires the lock first proceeds through the active-job check
+        and the Job INSERT; the second transaction waits, then sees the in-flight
+        job and raises 409.
+        """
+        stmt = (
+            select(Source)
+            .where(Source.id == source_id, Source.user_id == user_id)
+            .with_for_update()
+        )
+        result = await self.session.execute(stmt)
+        source = result.scalar_one_or_none()
+        if source is None:
+            raise NotFoundError(resource_type="Source", resource_id=str(source_id))
+        return source
+
     async def _check_ai_generation_quota(self, user_id: UUID, resource: str) -> None:
         """Check whether the user has remaining AI generation quota.
 
@@ -78,48 +97,55 @@ class KnowledgeService:
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def enqueue_notes_generation(
-        self, source_id: UUID, user_id: UUID, force: bool = False
+    async def _enqueue_generation_job(
+        self,
+        source: Source,
+        job_type: str,
+        user_id: UUID,
+        force: bool,
+        quota_resource: str,
+        not_ready_message: str,
+        conflict_message: str,
+        success_message: str,
     ) -> dict:
-        """Enqueue a generate_notes job.
+        """Shared enqueue body for notes and concepts generation jobs.
 
-        Returns a dict with job_id, source_id, status, message.
-        Raises 404 if source not found, 403 if quota exhausted, 422 if not ready,
-        409 if already in-flight.
+        Called after the caller has acquired the source-row lock (via
+        _get_source_locked), so the active-job SELECT and Job INSERT run
+        inside the same serialized transaction.
+
+        Raises:
+          403 QuotaExhaustedError — quota exceeded (placeholder until M4).
+          422 ValidationError     — source not in 'ready' status.
+          409 ConflictError       — an in-flight job of this type already exists.
+
         """
-        source = await self._get_source_or_404(source_id, user_id)
-
         # 403: quota check (placeholder; raises QuotaExhaustedError when limit reached)
-        await self._check_ai_generation_quota(user_id, "notes")
+        await self._check_ai_generation_quota(user_id, quota_resource)
 
         # 422: source must be ready
         if source.status != "ready":
             raise ValidationError(
-                message=(
-                    f"Source must be in 'ready' status before generating notes. "
-                    f"Current status: {source.status}."
-                ),
+                message=not_ready_message.format(status=source.status),
                 validation_errors=[
                     {
                         "field": "source.status",
-                        "message": (
-                            f"Source must be in 'ready' status before generating notes. "
-                            f"Current status: {source.status}."
-                        ),
+                        "message": not_ready_message.format(status=source.status),
                         "code": "STATE_CONFLICT",
                     }
                 ],
             )
 
-        # 409: already queued or processing
-        active = await self._get_active_job_for_source(source_id, "generate_notes")
+        # 409: already queued or processing — check runs inside the lock
+        active = await self._get_active_job_for_source(source.id, job_type)
         if active is not None:
             raise ConflictError(
-                message="Note generation already in progress for this source.",
+                message=conflict_message,
                 error_code="STATE_CONFLICT",
             )
 
-        idempotency_key = f"generate_notes:{source_id}:{int(time.time())}"
+        source_id = source.id
+        idempotency_key = f"{job_type}:{source_id}:{int(time.time())}"
         payload = {
             "source_id": str(source_id),
             "user_id": str(user_id),
@@ -128,7 +154,7 @@ class KnowledgeService:
 
         job = Job(
             user_id=user_id,
-            job_type="generate_notes",
+            job_type=job_type,
             status="queued",
             payload=payload,
             idempotency_key=idempotency_key,
@@ -138,19 +164,43 @@ class KnowledgeService:
         await self.session.refresh(job)
         await self.session.commit()
 
-        # Dispatch to SQS ai-queue
+        # Dispatch to SQS ai-queue (tolerant — outbox relay recovers on failure)
         try:
-            await self.sqs_client.send_job("generate_notes", {**payload, "job_id": str(job.id)})
+            await self.sqs_client.send_job(job_type, {**payload, "job_id": str(job.id)})
         except Exception as exc:
             logger.warning("SQS dispatch failed; outbox relay will re-enqueue", error=str(exc))
 
-        logger.info("generate_notes job enqueued", job_id=str(job.id), source_id=str(source_id))
+        logger.info(f"{job_type} job enqueued", job_id=str(job.id), source_id=str(source_id))
         return {
             "job_id": str(job.id),
             "source_id": str(source_id),
             "status": "queued",
-            "message": "Note generation job enqueued",
+            "message": success_message,
         }
+
+    async def enqueue_notes_generation(
+        self, source_id: UUID, user_id: UUID, force: bool = False
+    ) -> dict:
+        """Enqueue a generate_notes job.
+
+        Returns a dict with job_id, source_id, status, message.
+        Raises 404 if source not found, 403 if quota exhausted, 422 if not ready,
+        409 if already in-flight.
+        """
+        source = await self._get_source_locked(source_id, user_id)
+        return await self._enqueue_generation_job(
+            source=source,
+            job_type="generate_notes",
+            user_id=user_id,
+            force=force,
+            quota_resource="notes",
+            not_ready_message=(
+                "Source must be in 'ready' status before generating notes. "
+                "Current status: {status}."
+            ),
+            conflict_message="Note generation already in progress for this source.",
+            success_message="Note generation job enqueued",
+        )
 
     async def enqueue_concepts_generation(
         self, source_id: UUID, user_id: UUID, force: bool = False
@@ -161,67 +211,20 @@ class KnowledgeService:
         Raises 404 if source not found, 403 if quota exhausted, 422 if not ready,
         409 if already in-flight.
         """
-        source = await self._get_source_or_404(source_id, user_id)
-
-        # 403: quota check (placeholder; raises QuotaExhaustedError when limit reached)
-        await self._check_ai_generation_quota(user_id, "concepts")
-
-        if source.status != "ready":
-            raise ValidationError(
-                message=(
-                    f"Source must be in 'ready' status before generating concepts. "
-                    f"Current status: {source.status}."
-                ),
-                validation_errors=[
-                    {
-                        "field": "source.status",
-                        "message": (
-                            f"Source must be in 'ready' status before generating concepts. "
-                            f"Current status: {source.status}."
-                        ),
-                        "code": "STATE_CONFLICT",
-                    }
-                ],
-            )
-
-        active = await self._get_active_job_for_source(source_id, "generate_concepts")
-        if active is not None:
-            raise ConflictError(
-                message="Concept generation already in progress for this source.",
-                error_code="STATE_CONFLICT",
-            )
-
-        idempotency_key = f"generate_concepts:{source_id}:{int(time.time())}"
-        payload = {
-            "source_id": str(source_id),
-            "user_id": str(user_id),
-            "force_regenerate": force,
-        }
-
-        job = Job(
-            user_id=user_id,
+        source = await self._get_source_locked(source_id, user_id)
+        return await self._enqueue_generation_job(
+            source=source,
             job_type="generate_concepts",
-            status="queued",
-            payload=payload,
-            idempotency_key=idempotency_key,
+            user_id=user_id,
+            force=force,
+            quota_resource="concepts",
+            not_ready_message=(
+                "Source must be in 'ready' status before generating concepts. "
+                "Current status: {status}."
+            ),
+            conflict_message="Concept generation already in progress for this source.",
+            success_message="Concept generation job enqueued",
         )
-        self.session.add(job)
-        await self.session.flush()
-        await self.session.refresh(job)
-        await self.session.commit()
-
-        try:
-            await self.sqs_client.send_job("generate_concepts", {**payload, "job_id": str(job.id)})
-        except Exception as exc:
-            logger.warning("SQS dispatch failed; outbox relay will re-enqueue", error=str(exc))
-
-        logger.info("generate_concepts job enqueued", job_id=str(job.id), source_id=str(source_id))
-        return {
-            "job_id": str(job.id),
-            "source_id": str(source_id),
-            "status": "queued",
-            "message": "Concept generation job enqueued",
-        }
 
     async def retry_source_import(
         self, source_id: UUID, user_id: UUID, force: bool = False
@@ -235,7 +238,7 @@ class KnowledgeService:
           queued/processing/completed/dead_letter + !force → 409
           dead_letter + force                      → queued, attempt reset to 0
         """
-        source = await self._get_source_or_404(source_id, user_id)
+        source = await self._get_source_locked(source_id, user_id)
 
         if source.status != "failed":
             raise ConflictError(
