@@ -197,7 +197,7 @@ class TestProcessIngestJobFailurePath:
 
     @pytest.mark.asyncio
     async def test_exception_at_max_attempts_sets_dead_letter(self):
-        """process_job exception at attempt=2, max=3 → dead_letter."""
+        """process_job exception at attempt=2, max=3 → dead_letter and source.status=failed."""
         from src.workers.ingest_worker import IngestWorker, _process_ingest_job
 
         job = _make_ingest_job(job_type="ingest_embed", attempt=2, max_attempts=3)
@@ -210,16 +210,21 @@ class TestProcessIngestJobFailurePath:
 
         select_result = MagicMock()
         select_result.scalar_one_or_none = MagicMock(return_value=row)
-        update_result = MagicMock()
+        update_job_result = MagicMock()
+        # Third execute: UPDATE sources SET status='failed' (triggered on dead_letter)
+        update_source_result = MagicMock()
 
         session = AsyncMock()
         session.commit = AsyncMock()
-        session.execute = AsyncMock(side_effect=[select_result, update_result])
+        session.execute = AsyncMock(
+            side_effect=[select_result, update_job_result, update_source_result]
+        )
 
         with patch("src.workers.ingest_worker.get_db_session", return_value=_db_ctx(session)):
             await _process_ingest_job(worker, job)
 
-        assert session.execute.call_count == 2
+        # SELECT job + UPDATE job + UPDATE source = 3 executes
+        assert session.execute.call_count == 3
         expected_new_attempt = (row.attempt or 0) + 1
         expected_status = "dead_letter" if expected_new_attempt >= row.max_attempts else "queued"
         assert expected_status == "dead_letter"

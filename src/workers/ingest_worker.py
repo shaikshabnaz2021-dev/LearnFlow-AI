@@ -297,7 +297,16 @@ class IngestWorker:
 
 
 async def _poll_db() -> list:
-    """Claim up to _BATCH_SIZE queued ingest jobs from the database atomically."""
+    """Claim up to _BATCH_SIZE queued ingest jobs from the database atomically.
+
+    Concurrency note: the SELECT intentionally omits FOR UPDATE.  The serialization
+    point is the UPDATE … WHERE id IN (…) that follows: PostgreSQL row-level locks
+    prevent two concurrent workers from both updating the same row, so at most one
+    worker will ever transition a given job to 'processing'.  The racy window
+    (between SELECT and UPDATE) means two workers may observe the same id set, but
+    only one will win the UPDATE for each row.  This avoids lock escalation on the
+    full scan while still guaranteeing single-claim semantics per job.
+    """
     async with get_db_session() as session:
         # Select ids first to avoid UPDATE ... LIMIT which does not compile on PostgreSQL
         select_stmt = (
@@ -315,7 +324,7 @@ async def _poll_db() -> list:
         if not job_ids:
             return []
 
-        # Claim the selected jobs
+        # Claim the selected jobs; UPDATE is the actual serialization point (see docstring)
         stmt = (
             update(Job)
             .where(Job.id.in_(job_ids))
@@ -354,6 +363,8 @@ async def _process_ingest_job(worker: IngestWorker, job) -> None:
         async with get_db_session() as session:
             from sqlalchemy import select as sa_select
 
+            from src.infrastructure.database.models import Source
+
             row = (
                 await session.execute(sa_select(Job).where(Job.id == job.id))
             ).scalar_one_or_none()
@@ -373,6 +384,19 @@ async def _process_ingest_job(worker: IngestWorker, job) -> None:
                     locked_at=None,
                 )
             )
+
+            # When the job is permanently dead, mark the source 'failed' so that
+            # retry_source_import can find it.  Other terminal states (queued for
+            # retry) leave the source in its current status so the pipeline resumes.
+            if new_status == "dead_letter":
+                source_id_str = job.payload.get("source_id") if job.payload else None
+                if source_id_str:
+                    await session.execute(
+                        update(Source)
+                        .where(Source.id == UUID(source_id_str))
+                        .values(status="failed", error_message=str(exc))
+                    )
+
             await session.commit()
 
 

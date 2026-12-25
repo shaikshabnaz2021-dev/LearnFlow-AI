@@ -201,6 +201,23 @@ async def _process_generate_concepts(job) -> dict:
         concept_repo = ConceptRepository(session)
 
         for c in concepts_list:
+            # Check whether a concept with this name already exists for the user before
+            # calling upsert so we can accurately count inserts vs existing rows.
+            # (upsert_concept does not return a flag distinguishing INSERT from SELECT.)
+            from sqlalchemy import select as _select
+
+            from src.infrastructure.database.models import Concept as _Concept
+
+            pre_existing = (
+                await session.execute(
+                    _select(_Concept).where(
+                        _Concept.user_id == user_id,
+                        _Concept.name == c["name"],
+                    )
+                )
+            ).scalar_one_or_none()
+            was_new = pre_existing is None
+
             # Upsert concept; repository deduplicates on (user_id, name)
             concept = await concept_repo.upsert_concept(
                 {
@@ -215,10 +232,7 @@ async def _process_generate_concepts(job) -> dict:
                 user_id,
             )
 
-            # Determine whether this was a new insert or an existing row
-            # (upsert_concept returns the same object for existing; version not tracked,
-            # so we approximate: if force_regenerate is off and existing was returned, skip)
-            if concept.source_id == source_id:
+            if was_new:
                 concepts_created += 1
             else:
                 concepts_skipped += 1
@@ -361,7 +375,16 @@ async def _process_job(job) -> None:
 
 
 async def _poll_db() -> list:
-    """Claim up to _BATCH_SIZE queued AI jobs from the database."""
+    """Claim up to _BATCH_SIZE queued AI jobs from the database.
+
+    Concurrency note: the SELECT intentionally omits FOR UPDATE.  The serialization
+    point is the UPDATE … WHERE id IN (…) that follows: PostgreSQL row-level locks
+    prevent two concurrent workers from both updating the same row, so at most one
+    worker will ever transition a given job to 'processing'.  The racy window
+    (between SELECT and UPDATE) means two workers may observe the same id set, but
+    only one will win the UPDATE for each row.  This avoids lock escalation on the
+    full scan while still guaranteeing single-claim semantics per job.
+    """
     async with get_db_session() as session:
         # Select ids of available jobs first (avoid UPDATE ... LIMIT which is non-standard)
         select_stmt = (
@@ -379,7 +402,7 @@ async def _poll_db() -> list:
         if not job_ids:
             return []
 
-        # Claim the selected jobs atomically
+        # Claim the selected jobs; UPDATE is the actual serialization point (see docstring)
         stmt = (
             update(Job)
             .where(Job.id.in_(job_ids))

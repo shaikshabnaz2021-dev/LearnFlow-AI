@@ -240,10 +240,10 @@ class KnowledgeService:
         """
         source = await self._get_source_locked(source_id, user_id)
 
-        if source.status != "failed":
+        if source.status not in ("failed", "dead_letter"):
             raise ConflictError(
                 message=(
-                    f"Source import can only be retried when status is 'failed'. "
+                    f"Source import can only be retried when status is 'failed' or 'dead_letter'. "
                     f"Current status: {source.status}."
                 ),
                 error_code="STATE_CONFLICT",
@@ -275,10 +275,7 @@ class KnowledgeService:
 
         if job_status not in ("failed", "dead_letter"):
             raise ConflictError(
-                message=(
-                    f"Source import can only be retried when status is 'failed'. "
-                    f"Current status: {source.status}."
-                ),
+                message=f"Job is not in a retryable state. Current job status: {job_status}.",
                 error_code="STATE_CONFLICT",
             )
 
