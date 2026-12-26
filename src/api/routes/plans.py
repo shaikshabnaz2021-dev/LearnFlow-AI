@@ -165,6 +165,171 @@ async def get_today_plan(
     )
 
 
+# ---------------------------------------------------------------------------
+# Focus Sessions — these MUST be registered before /{plan_id} routes so that
+# GET /plans/sessions is not swallowed by GET /plans/{plan_id}.
+# ---------------------------------------------------------------------------
+
+
+@router.post(
+    "/sessions",
+    response_model=FocusSessionResponse,
+    status_code=http_status.HTTP_201_CREATED,
+    summary="Start focus session",
+)
+async def start_focus_session(
+    request: Request,
+    session_data: FocusSessionCreate,
+    current_user_id: str = Depends(get_current_user_id),
+) -> FocusSessionResponse:
+    logger.info("Focus session start requested", user_id=current_user_id)
+
+    async with get_db_session() as session:
+        focus_repo = FocusSessionRepository(session)
+        item = None
+        if session_data.plan_item_id:
+            item = await session.scalar(
+                select(PlanItem)
+                .where(
+                    PlanItem.id == session_data.plan_item_id,
+                    PlanItem.user_id == UUID(current_user_id),
+                )
+                .with_for_update()
+            )
+            if item is None:
+                raise HTTPException(status_code=404, detail="Plan item not found")
+            if item.status == "in_progress" and item.actual_session_id:
+                active = await focus_repo.get_by_id(item.actual_session_id, UUID(current_user_id))
+                if active and active.ended_at is None:
+                    return FocusSessionResponse.model_validate(active)
+            if item.status not in ("planned", "in_progress"):
+                raise HTTPException(status_code=409, detail="Plan item is no longer available")
+
+        focus_session = await focus_repo.create_session(
+            user_id=UUID(current_user_id),
+            plan_item_id=session_data.plan_item_id,
+            concept_id=session_data.concept_id,
+            planned_duration_minutes=session_data.planned_duration_minutes,
+            session_type=session_data.session_type,
+        )
+        if item:
+            item.status = "in_progress"
+            item.actual_session_id = focus_session.id
+        await session.commit()
+
+    return FocusSessionResponse.model_validate(focus_session)
+
+
+@router.get(
+    "/sessions",
+    response_model=FocusSessionListResponse,
+    summary="List focus sessions",
+)
+async def list_focus_sessions(
+    request: Request,
+    cursor: str | None = Query(None),
+    limit: int = Query(20, ge=1, le=100),
+    current_user_id: str = Depends(get_current_user_id),
+) -> FocusSessionListResponse:
+    logger.debug("Focus sessions list requested", user_id=current_user_id)
+
+    async with get_db_session() as session:
+        focus_repo = FocusSessionRepository(session)
+        sessions, pagination = await focus_repo.list_by_user(
+            user_id=UUID(current_user_id),
+            limit=limit,
+            cursor=cursor,
+        )
+
+    return FocusSessionListResponse(
+        items=[FocusSessionResponse.model_validate(s) for s in sessions],
+        pagination=pagination,
+    )
+
+
+@router.get(
+    "/sessions/stats",
+    response_model=SessionStatsResponse,
+    summary="Get session statistics",
+)
+async def get_session_stats(
+    request: Request,
+    current_user_id: str = Depends(get_current_user_id),
+) -> SessionStatsResponse:
+    logger.debug("Session stats requested", user_id=current_user_id)
+
+    async with get_db_session() as session:
+        focus_repo = FocusSessionRepository(session)
+        stats = await focus_repo.get_session_stats(UUID(current_user_id))
+
+    return SessionStatsResponse(
+        total_sessions=stats["total_sessions"],
+        total_minutes=stats["total_minutes"],
+        avg_session_minutes=stats["avg_minutes"],
+        sessions_this_week=stats.get("sessions_this_week", 0),
+        minutes_this_week=stats.get("minutes_this_week", 0),
+    )
+
+
+@router.get(
+    "/sessions/{session_id}",
+    response_model=FocusSessionResponse,
+    summary="Get focus session",
+)
+async def get_focus_session(
+    request: Request,
+    session_id: str,
+    current_user_id: str = Depends(get_current_user_id),
+) -> FocusSessionResponse:
+    logger.debug("Focus session requested", session_id=session_id)
+
+    async with get_db_session() as session:
+        focus_repo = FocusSessionRepository(session)
+        focus_session = await focus_repo.get_by_id(UUID(session_id), UUID(current_user_id))
+        if not focus_session:
+            raise HTTPException(status_code=404, detail="Focus session not found")
+
+    return FocusSessionResponse.model_validate(focus_session)
+
+
+@router.patch(
+    "/sessions/{session_id}",
+    response_model=FocusSessionResponse,
+    summary="End focus session",
+)
+async def end_focus_session(
+    request: Request,
+    session_id: str,
+    update_data: FocusSessionUpdate,
+    current_user_id: str = Depends(get_current_user_id),
+) -> FocusSessionResponse:
+    logger.info("Focus session end requested", session_id=session_id)
+
+    async with get_db_session() as session:
+        focus_repo = FocusSessionRepository(session)
+        metrics = update_data.metrics or {}
+        actual_duration = update_data.actual_duration_minutes
+
+        focus_session = await focus_repo.end_session(
+            session_id=UUID(session_id),
+            user_id=UUID(current_user_id),
+            metrics=metrics,
+        )
+        if not focus_session:
+            raise HTTPException(status_code=404, detail="Focus session not found")
+
+        if actual_duration is not None:
+            focus_session.actual_duration_minutes = actual_duration
+            await session.commit()
+
+    return FocusSessionResponse.model_validate(focus_session)
+
+
+# ---------------------------------------------------------------------------
+# Study Plans — /{plan_id} wildcard routes come AFTER all fixed-path routes
+# ---------------------------------------------------------------------------
+
+
 @router.get(
     "/{plan_id}",
     response_model=StudyPlanResponse,
@@ -566,156 +731,4 @@ def _generate_ics(plan) -> str:
     return "\r\n".join(lines)
 
 
-# Focus Sessions
-@router.post(
-    "/sessions",
-    response_model=FocusSessionResponse,
-    status_code=http_status.HTTP_201_CREATED,
-    summary="Start focus session",
-)
-async def start_focus_session(
-    request: Request,
-    session_data: FocusSessionCreate,
-    current_user_id: str = Depends(get_current_user_id),
-) -> FocusSessionResponse:
-    logger.info("Focus session start requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
-        focus_repo = FocusSessionRepository(session)
-        item = None
-        if session_data.plan_item_id:
-            item = await session.scalar(
-                select(PlanItem)
-                .where(
-                    PlanItem.id == session_data.plan_item_id,
-                    PlanItem.user_id == UUID(current_user_id),
-                )
-                .with_for_update()
-            )
-            if item is None:
-                raise HTTPException(status_code=404, detail="Plan item not found")
-            if item.status == "in_progress" and item.actual_session_id:
-                active = await focus_repo.get_by_id(item.actual_session_id, UUID(current_user_id))
-                if active and active.ended_at is None:
-                    return FocusSessionResponse.model_validate(active)
-            if item.status not in ("planned", "in_progress"):
-                raise HTTPException(status_code=409, detail="Plan item is no longer available")
-
-        focus_session = await focus_repo.create_session(
-            user_id=UUID(current_user_id),
-            plan_item_id=session_data.plan_item_id,
-            concept_id=session_data.concept_id,
-            planned_duration_minutes=session_data.planned_duration_minutes,
-            session_type=session_data.session_type,
-        )
-        if item:
-            item.status = "in_progress"
-            item.actual_session_id = focus_session.id
-        await session.commit()
-
-    return FocusSessionResponse.model_validate(focus_session)
-
-
-@router.get(
-    "/sessions",
-    response_model=FocusSessionListResponse,
-    summary="List focus sessions",
-)
-async def list_focus_sessions(
-    request: Request,
-    cursor: str | None = Query(None),
-    limit: int = Query(20, ge=1, le=100),
-    current_user_id: str = Depends(get_current_user_id),
-) -> FocusSessionListResponse:
-    logger.debug("Focus sessions list requested", user_id=current_user_id)
-
-    async with get_db_session() as session:
-        focus_repo = FocusSessionRepository(session)
-        sessions, pagination = await focus_repo.list_by_user(
-            user_id=UUID(current_user_id),
-            limit=limit,
-            cursor=cursor,
-        )
-
-    return FocusSessionListResponse(
-        items=[FocusSessionResponse.model_validate(s) for s in sessions],
-        pagination=pagination,
-    )
-
-
-@router.get(
-    "/sessions/{session_id}",
-    response_model=FocusSessionResponse,
-    summary="Get focus session",
-)
-async def get_focus_session(
-    request: Request,
-    session_id: str,
-    current_user_id: str = Depends(get_current_user_id),
-) -> FocusSessionResponse:
-    logger.debug("Focus session requested", session_id=session_id)
-
-    async with get_db_session() as session:
-        focus_repo = FocusSessionRepository(session)
-        focus_session = await focus_repo.get_by_id(UUID(session_id), UUID(current_user_id))
-        if not focus_session:
-            raise HTTPException(status_code=404, detail="Focus session not found")
-
-    return FocusSessionResponse.model_validate(focus_session)
-
-
-@router.patch(
-    "/sessions/{session_id}",
-    response_model=FocusSessionResponse,
-    summary="End focus session",
-)
-async def end_focus_session(
-    request: Request,
-    session_id: str,
-    update_data: FocusSessionUpdate,
-    current_user_id: str = Depends(get_current_user_id),
-) -> FocusSessionResponse:
-    logger.info("Focus session end requested", session_id=session_id)
-
-    async with get_db_session() as session:
-        focus_repo = FocusSessionRepository(session)
-        metrics = update_data.metrics or {}
-        actual_duration = update_data.actual_duration_minutes
-
-        focus_session = await focus_repo.end_session(
-            session_id=UUID(session_id),
-            user_id=UUID(current_user_id),
-            metrics=metrics,
-        )
-        if not focus_session:
-            raise HTTPException(status_code=404, detail="Focus session not found")
-
-        if actual_duration:
-            focus_session.actual_duration_minutes = actual_duration
-            await session.commit()
-
-    return FocusSessionResponse.model_validate(focus_session)
-
-
-@router.get(
-    "/sessions/stats",
-    response_model=SessionStatsResponse,
-    summary="Get session statistics",
-)
-async def get_session_stats(
-    request: Request,
-    current_user_id: str = Depends(get_current_user_id),
-) -> SessionStatsResponse:
-    logger.debug("Session stats requested", user_id=current_user_id)
-
-    async with get_db_session() as session:
-        focus_repo = FocusSessionRepository(session)
-        stats = await focus_repo.get_session_stats(UUID(current_user_id))
-
-    return SessionStatsResponse(
-        total_sessions=stats["total_sessions"],
-        total_minutes=stats["total_minutes"],
-        avg_session_minutes=stats["avg_minutes"],
-        sessions_this_week=stats.get("sessions_this_week", 0),
-        minutes_this_week=stats.get("minutes_this_week", 0),
-    )

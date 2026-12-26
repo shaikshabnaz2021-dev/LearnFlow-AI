@@ -125,7 +125,7 @@ class MasteryResponse(BaseModel):
 
     concept_id: UUID
     concept_name: str
-    mastery_score: float
+    mastery_score: float | None  # None when no reviews exist (OD-2)
     total_reviews: int
     successful_reviews: int
     last_reviewed: datetime | None = None
