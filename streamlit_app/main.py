@@ -76,6 +76,13 @@ page = st.navigation(
             help="Ask questions grounded in your imported sources with inline citations.",
         ),
         st.Page(
+            "app_pages/memory_vault.py",
+            title="Memory Vault",
+            icon=":material/style:",
+            url_path="memory_vault",
+            help="Search cards across topics and explore each concept's mastery and review history.",
+        ),
+        st.Page(
             "app_pages/memory_coach.py",
             title="Memory coach",
             icon=":material/psychology:",
@@ -105,7 +112,7 @@ page = st.navigation(
 
 # Sidebar brand header, FSRS due-card badge, and Any Topic Any Day CTA block.
 # Navigation links are auto-rendered by st.navigation(position="sidebar") above.
-render_sidebar()
+render_sidebar(show_due=page.url_path != "memory_vault")
 
 # Dashboard renders its own header via render_header(); other pages keep their title.
 if page.url_path != "dashboard":

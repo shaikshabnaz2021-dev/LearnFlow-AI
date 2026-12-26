@@ -36,20 +36,31 @@ def _http_client() -> httpx.Client:
     return httpx.Client(timeout=REQUEST_TIMEOUT_SECONDS, http2=False)
 
 
-def _fetch(url: str) -> dict[str, Any]:
+def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]:
     try:
-        response = _http_client().get(url)
+        response = _http_client().get(url, headers=headers)
     except httpx.RemoteProtocolError:
         # Stale keep-alive connection — clear the cached client and retry once.
         st.cache_resource.clear()
         try:
-            response = _http_client().get(url)
+            response = _http_client().get(url, headers=headers)
         except httpx.HTTPError as error:
             return {"ok": False, "status_code": None, "data": None, "error": str(error)}
     except httpx.HTTPError as error:
         return {"ok": False, "status_code": None, "data": None, "error": str(error)}
     if response.status_code != 200:
+        # Retain the API's problem detail for private reads that distinguish
+        # a missing resource from a missing endpoint (e.g. OD-2).
+        problem = {}
+        if headers is not None and response.status_code == 404:
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            if isinstance(body, dict):
+                problem = {"problem": body}
         return {
+            **problem,
             "ok": False,
             "status_code": response.status_code,
             "data": None,
@@ -89,6 +100,11 @@ def api_auth_headers() -> dict[str, str]:
     if token:
         return {"Authorization": f"Bearer {token}"}
     return {}
+
+
+def get_learner_endpoint(base_url: str, path: str) -> dict[str, Any]:
+    """Read private, mutable learner state without the shared URL-only cache."""
+    return _fetch(base_url.rstrip("/") + path, headers=api_auth_headers())
 
 
 def post_endpoint(base_url: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:

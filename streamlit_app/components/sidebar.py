@@ -52,7 +52,7 @@ _SIDEBAR_CSS = """
 """
 
 
-def render_sidebar() -> None:
+def render_sidebar(*, show_due: bool = True) -> None:
     """Render sidebar brand header, due-card badge, active-indicator CSS,
     and Any Topic Any Day block.
 
@@ -83,7 +83,7 @@ def render_sidebar() -> None:
 
         # FSRS due-card count — shown as a contextual nudge below the brand.
         # Badge uses design token vars instead of hardcoded hex.
-        due = _due_count()
+        due = _due_count() if show_due else 0
         if due > 0:
             st.markdown(
                 f'<div style="font-size:12px; color:rgba(255,255,255,0.8); '
@@ -118,7 +118,7 @@ def render_sidebar() -> None:
             """,
             unsafe_allow_html=True,
         )
-        if st.button("Study New Topic", use_container_width=True, type="primary"):
+        if st.button("Study New Topic", width="stretch", type="primary"):
             st.session_state["show_topic_modal"] = True
 
         # The active-topic-selection endpoint does not exist yet.
