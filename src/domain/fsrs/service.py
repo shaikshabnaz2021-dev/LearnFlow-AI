@@ -14,27 +14,38 @@ logger = get_logger("fsrs")
 class FSRSParameters:
     """FSRS algorithm parameters (from reference implementation)."""
 
-    # Default parameters from fsrs4anki
+    # Default parameters from fsrs4anki (30 parameters, w[0]..w[29])
     w: tuple[float, ...] = (
-        0.40255,  # w[0] - initial stability
-        1.18385,  # w[1] - initial difficulty
-        3.173,  # w[2] - learning stability multiplier
-        15.69105,  # w[3] - learning difficulty multiplier
-        7.1949,  # w[4] - review stability multiplier
-        0.5345,  # w[5] - review difficulty multiplier
-        1.4835,  # w[6] - lapse stability multiplier
-        0.0234,  # w[7] - lapse difficulty multiplier
-        1.549,  # w[8] - review stability exponent
-        0.1192,  # w[9] - review difficulty exponent
-        1.0194,  # w[10] - initial stability multiplier
-        1.8491,  # w[11] - initial difficulty multiplier
-        0.11,  # w[12] - learning stability exponent
-        0.29605,  # w[13] - learning difficulty exponent
-        2.3695,  # w[14] - review stability exponent
-        0.2315,  # w[15] - review difficulty exponent
-        2.5898,  # w[16] - lapse stability exponent
-        0.5594,  # w[17] - lapse difficulty exponent
-        0.6621,  # w[18] - short-term stability multiplier
+        0.40255,  # w[0]  - new card: initial stability for Again
+        1.18385,  # w[1]  - new card: initial stability for Hard
+        3.173,    # w[2]  - new card: initial stability for Good
+        15.69105, # w[3]  - new card: initial stability for Easy
+        7.1949,   # w[4]  - new card: initial difficulty for Again
+        0.5345,   # w[5]  - new card: initial difficulty for Hard
+        1.4835,   # w[6]  - new card: initial difficulty for Good
+        0.0234,   # w[7]  - new card: initial difficulty for Easy
+        1.549,    # w[8]  - learning Again stability
+        0.1192,   # w[9]  - learning Hard stability
+        1.0194,   # w[10] - learning Good stability
+        1.8491,   # w[11] - learning Easy stability
+        0.11,     # w[12] - learning Again difficulty delta
+        0.29605,  # w[13] - learning Hard difficulty delta
+        2.3695,   # w[14] - learning Good difficulty delta
+        0.2315,   # w[15] - learning Easy difficulty delta
+        2.5898,   # w[16] - review lapse: stability multiplier base
+        0.5594,   # w[17] - review lapse: stability exponent
+        0.6621,   # w[18] - review lapse: difficulty exponent
+        0.11,     # w[19] - review lapse: retrievability exponent
+        0.1,      # w[20] - review Hard: stability growth multiplier
+        0.9,      # w[21] - review Good: stability growth multiplier
+        2.9,      # w[22] - review Easy: stability growth multiplier
+        0.29,     # w[23] - review Again: difficulty increase
+        0.0,      # w[24] - review Hard: difficulty increase
+        -0.29,    # w[25] - review Good: difficulty decrease
+        -0.72,    # w[26] - review Easy: difficulty decrease
+        0.21,     # w[27] - relearning: stability base multiplier
+        0.1,      # w[28] - relearning: difficulty exponent
+        0.11,     # w[29] - relearning: difficulty increase
     )
 
 
