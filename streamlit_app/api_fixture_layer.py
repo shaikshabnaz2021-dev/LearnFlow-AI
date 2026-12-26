@@ -1,13 +1,16 @@
 """Fixture layer for the Knowledge Engine frontend.
 
-When the backend returns 404, 501, or is unreachable, this module serves
-pre-built fixture JSON so pages render with realistic data during development.
+Fixtures are an **explicit development-mode opt-in** that defaults to OFF.
 
-The switch is transparent at the call site: callers receive the same
-``{"ok", "status_code", "data", "error"}`` envelope as ``api.get_endpoint``.
+Set the environment variable ``LEARNFLOW_DEV_FIXTURES=1`` (or ``true`` / ``yes`` /
+``on``) to enable fixture fallbacks during local development against unimplemented
+backend endpoints.  When the flag is off — including in production — no code path
+in this module can return fixture data or set the fixture-used session flag;
+every failing API call returns the genuine error envelope so callers fall through
+to their error-state rendering (``api_state.render_error`` / ``render_empty``).
 
-A DEV FIXTURE banner is exposed for pages to render when fixture data is in
-use; callers check ``is_fixture_response(result)`` and call
+A DEV FIXTURE banner is exposed for pages to render when fixture data is in use
+(enabled dev runs only); callers check ``is_fixture_response(result)`` and call
 ``render_fixture_banner()`` accordingly.
 """
 
@@ -24,13 +27,12 @@ import streamlit as st
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Fixture data root
+# Fixture data root — repo-relative path; streamlit_app/ is one level below
+# the repository root so parents[1] resolves to the repo root.
 # ---------------------------------------------------------------------------
 
 _FIXTURE_ROOT = (
-    pathlib.Path(__file__).resolve().parents[3]  # repo root
-    / ".worktrees"
-    / "spec-ke-contracts"
+    pathlib.Path(__file__).resolve().parents[1]
     / "docs"
     / "spec"
     / "contracts"
@@ -63,12 +65,40 @@ _FIXTURE_MAP: dict[tuple[str, str], str] = {
     ("POST", "/ask"): "POST-ask-success.json",
 }
 
-# Status codes that trigger a fixture fallback
+# Status codes that trigger a fixture fallback (when fixtures are enabled)
 _FIXTURE_TRIGGER_CODES = {404, 501, 503}
 
 # Session-state key set when any fixture was used in a page render cycle
 _FIXTURE_USED_KEY = "_ke_fixture_used"
 
+# Sentinel returned by get_fixture_direct when fixtures are disabled
+_FIXTURES_DISABLED_SENTINEL: dict[str, Any] = {
+    "ok": False,
+    "status_code": None,
+    "data": None,
+    "error": "Fixtures disabled: set LEARNFLOW_DEV_FIXTURES=1",
+}
+
+
+# ---------------------------------------------------------------------------
+# Opt-in gate
+# ---------------------------------------------------------------------------
+
+def _fixtures_enabled() -> bool:
+    """Return True only when an explicit dev-fixture opt-in env var is set.
+
+    Reads ``LEARNFLOW_DEV_FIXTURES`` (canonical) or ``DEV_FIXTURES_ENABLED``
+    (alias).  Truthy values are ``1``, ``true``, ``yes``, ``on`` (case-
+    insensitive).  Any other value — including unset — means disabled.
+    """
+    _truthy = {"1", "true", "yes", "on"}
+    raw = os.environ.get("LEARNFLOW_DEV_FIXTURES") or os.environ.get("DEV_FIXTURES_ENABLED", "")
+    return raw.strip().lower() in _truthy
+
+
+# ---------------------------------------------------------------------------
+# Internal fixture helpers
+# ---------------------------------------------------------------------------
 
 def _load_fixture(filename: str) -> Any:
     """Load and parse a fixture JSON file."""
@@ -113,12 +143,19 @@ def get_or_fixture(
     *,
     get_endpoint_fn: Any,
 ) -> dict[str, Any]:
-    """Call ``get_endpoint_fn`` and fall back to a fixture on 404/501.
+    """Call ``get_endpoint_fn`` and fall back to a fixture on fixture-trigger status codes.
+
+    When fixtures are disabled (default), the upstream result is always returned
+    unchanged — including 404/501/503 and None-status transport failures — so
+    callers fall through to their error-state rendering.
+
+    When fixtures are enabled and the upstream status is a fixture-trigger code
+    and a fixture file exists for the path, the fixture envelope is returned.
 
     Parameters
     ----------
     base_url:
-        The versioned API base URL (e.g. ``http://127.0.0.1:8080/api/v1``).
+        The versioned API base URL (e.g. ``http://127.0.0.1:8000/api/v1``).
     path:
         The endpoint path relative to *base_url* (e.g. ``/notes``).
     get_endpoint_fn:
@@ -129,16 +166,19 @@ def get_or_fixture(
     if result["ok"]:
         return result
 
+    # When fixtures are disabled, return the genuine error envelope unchanged.
+    if not _fixtures_enabled():
+        return result
+
     # Only fall back when the status code is one of the fixture-trigger codes.
-    # Network errors (None status_code) are returned as-is.
+    # Network errors (None status_code) are returned as-is even when fixtures are enabled.
     status = result.get("status_code")
     if status not in _FIXTURE_TRIGGER_CODES:
         return result
 
-    # Resolve fixture filename
     fixture_filename = _resolve_fixture("GET", path)
     if fixture_filename is None:
-        return result  # no fixture for this path
+        return result
 
     if not (_FIXTURE_ROOT / fixture_filename).exists():
         logger.warning("Fixture file missing: %s", fixture_filename)
@@ -156,21 +196,35 @@ def post_or_fixture(
     post_endpoint_fn: Any,
     fixture_override: str | None = None,
 ) -> dict[str, Any]:
-    """POST to the API and fall back to a fixture on 404/501.
+    """POST to the API and fall back to a fixture on fixture-trigger status codes.
+
+    ``post_endpoint_fn`` is **always** called first.  When fixtures are
+    disabled (default), the upstream result is returned unchanged regardless
+    of status code, so ``fixture_override`` has no effect.  When fixtures are
+    enabled and the real API call failed with a fixture-trigger status,
+    ``fixture_override`` (if provided) or the path-based fixture map is used.
 
     Parameters
     ----------
+    base_url:
+        The versioned API base URL.
+    path:
+        The endpoint path (e.g. ``/ask``).
+    payload:
+        The JSON body to POST.
+    post_endpoint_fn:
+        The ``api.post_endpoint`` callable.
     fixture_override:
-        When provided, always serve this fixture filename regardless of the
-        API response (useful when the entire endpoint is not implemented yet).
+        When fixtures are enabled and the API fails with a trigger status,
+        serve this specific fixture filename instead of the path-mapped one.
     """
-    if fixture_override and not _api_online():
-        _mark_fixture_used()
-        return _ok_fixture(fixture_override)
-
     result = post_endpoint_fn(base_url, path, payload)
 
     if result["ok"]:
+        return result
+
+    # When fixtures are disabled, return the genuine error envelope unchanged.
+    if not _fixtures_enabled():
         return result
 
     status = result.get("status_code")
@@ -192,9 +246,14 @@ def post_or_fixture(
 def get_fixture_direct(pattern: str, method: str = "GET") -> dict[str, Any]:
     """Return fixture data directly for a path pattern without hitting the API.
 
+    When fixtures are disabled, returns a sentinel error envelope.
+
     ``pattern`` is a key from ``_FIXTURE_MAP`` such as ``"/notes"`` or
     ``"/concepts/{id}"``.
     """
+    if not _fixtures_enabled():
+        return dict(_FIXTURES_DISABLED_SENTINEL)
+
     filename = _FIXTURE_MAP.get((method, pattern))
     if filename is None:
         return {"ok": False, "status_code": None, "data": None, "error": f"No fixture for {method} {pattern}"}
@@ -207,13 +266,6 @@ def get_fixture_direct(pattern: str, method: str = "GET") -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
-
-_UUID_SEGMENT_PATTERNS = (
-    "/notes/",
-    "/concepts/",
-    "/sources/",
-)
-
 
 def _resolve_fixture(method: str, path: str) -> str | None:
     """Map a concrete path to a fixture filename.
@@ -228,15 +280,5 @@ def _resolve_fixture(method: str, path: str) -> str | None:
         path,
         flags=re.IGNORECASE,
     )
-    # Strip query string
     normalised = normalised.split("?")[0]
     return _FIXTURE_MAP.get((method, normalised))
-
-
-def _api_online() -> bool:
-    """Best-effort check: return True when the API base URL env var is set and
-    looks like a real host (not localhost/127.0.0.1)."""
-    base = os.environ.get("API_BASE_URL", "")
-    if not base:
-        return False
-    return "127.0.0.1" not in base and "localhost" not in base
