@@ -296,7 +296,7 @@ async def end_focus_session(
         if not focus_session:
             raise HTTPException(status_code=404, detail="Focus session not found")
 
-        if actual_duration:
+        if actual_duration is not None:
             focus_session.actual_duration_minutes = actual_duration
             await session.commit()
 

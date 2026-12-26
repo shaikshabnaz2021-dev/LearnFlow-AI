@@ -90,6 +90,8 @@ async def _resolve_active_topic(current_user_id: str) -> dict[str, Any] | None:
                 "started_at": source.created_at.isoformat(),
                 "user_id": current_user_id,
             }
+            # Populate cache so subsequent requests on the fallback path avoid a DB query
+            _active_topics[current_user_id] = entry
             return entry
 
     return None
@@ -313,6 +315,9 @@ async def get_today_learning(
         )
 
         # 4. Stage progression from review stats
+        # MVP deviation: get_review_stats aggregates all topics for this user, not just
+        # active_source_id. A multi-topic learner gets a blended stage rather than a
+        # per-topic stage. Scoping requires a source filter on review_logs (not yet added).
         review_stats = await review_repo.get_review_stats(uid)
         total_reviews = review_stats["total_reviews"]
         successful = review_stats["successful_reviews"]

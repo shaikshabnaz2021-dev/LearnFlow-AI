@@ -102,7 +102,7 @@ class MemoryCardRepository(PaginatedRepository):
             """
         )
         result = await self.session.execute(stmt, {"uid": user_id, "lim": limit})
-        return [(row[0], int(row[1])) for row in result.fetchall()]
+        return [(UUID(str(row[0])), int(row[1])) for row in result.fetchall()]
 
     async def get_earliest_overdue(self, user_id: UUID) -> datetime | None:
         """Return MIN(fsrs_due) for overdue cards, or None when there are none."""

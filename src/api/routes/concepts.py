@@ -53,7 +53,9 @@ def _concept_to_dict(concept) -> dict:
         "description": concept.description,
         "aliases": concept.aliases or [],
         "relationships": concept.relationships or {},
-        "mastery_score": None,  # OD-2: mastery is derived from snapshots, not the column default
+        # OD-2: mastery is derived from snapshots (GET /concepts/{id}/mastery), not the column.
+        # Pass through any non-null stored value; return None when the column is null/unset.
+        "mastery_score": float(concept.mastery_score) if concept.mastery_score is not None else None,
         "created_at": concept.created_at.isoformat() if concept.created_at else None,
         "updated_at": concept.updated_at.isoformat() if concept.updated_at else None,
     }
