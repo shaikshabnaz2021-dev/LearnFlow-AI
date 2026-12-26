@@ -186,13 +186,35 @@ async def start_focus_session(
 
     async with get_db_session() as session:
         focus_repo = FocusSessionRepository(session)
+        item = None
+        if session_data.plan_item_id:
+            item = await session.scalar(
+                select(PlanItem)
+                .where(
+                    PlanItem.id == session_data.plan_item_id,
+                    PlanItem.user_id == UUID(current_user_id),
+                )
+                .with_for_update()
+            )
+            if item is None:
+                raise HTTPException(status_code=404, detail="Plan item not found")
+            if item.status == "in_progress" and item.actual_session_id:
+                active = await focus_repo.get_by_id(item.actual_session_id, UUID(current_user_id))
+                if active and active.ended_at is None:
+                    return FocusSessionResponse.model_validate(active)
+            if item.status not in ("planned", "in_progress"):
+                raise HTTPException(status_code=409, detail="Plan item is no longer available")
+
         focus_session = await focus_repo.create_session(
             user_id=UUID(current_user_id),
-            plan_item_id=UUID(session_data.plan_item_id) if session_data.plan_item_id else None,
-            concept_id=UUID(session_data.concept_id) if session_data.concept_id else None,
+            plan_item_id=session_data.plan_item_id,
+            concept_id=session_data.concept_id,
             planned_duration_minutes=session_data.planned_duration_minutes,
             session_type=session_data.session_type,
         )
+        if item:
+            item.status = "in_progress"
+            item.actual_session_id = focus_session.id
         await session.commit()
 
     return FocusSessionResponse.model_validate(focus_session)

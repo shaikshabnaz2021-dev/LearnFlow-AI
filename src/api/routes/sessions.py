@@ -97,6 +97,23 @@ async def _resolve_active_topic(current_user_id: str) -> dict[str, Any] | None:
     return None
 
 
+async def resolve_topic(session: Any, user_id: str) -> ActiveTopicResponse | None:
+    """Public compatibility wrapper used by recommendations.py.
+
+    Delegates to _resolve_active_topic; the ``session`` parameter is accepted
+    but not used (the new implementation manages its own session context).
+    """
+    entry = await _resolve_active_topic(user_id)
+    if not entry:
+        return None
+    return ActiveTopicResponse(
+        source_id=entry["source_id"],
+        topic_name=entry.get("topic_name"),
+        started_at=entry.get("started_at", ""),
+        user_id=entry.get("user_id", user_id),
+    )
+
+
 def _compute_stage_progression(total_reviews: int, avg_mastery: float) -> StageProgressionResponse:
     """Return stage progression based on review count and average mastery."""
     if total_reviews == 0:
