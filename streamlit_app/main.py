@@ -83,6 +83,13 @@ page = st.navigation(
             help="Ask questions grounded in your imported sources with inline citations.",
         ),
         st.Page(
+            "app_pages/memory_vault.py",
+            title="Memory Vault",
+            icon=":material/style:",
+            url_path="memory_vault",
+            help="Search cards across topics and explore each concept's mastery and review history.",
+        ),
+        st.Page(
             "app_pages/memory_coach.py",
             title="Memory coach",
             icon=":material/psychology:",
