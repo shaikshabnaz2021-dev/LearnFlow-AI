@@ -1,0 +1,40 @@
+Chromium 133.0.6943.16
+2026-12-25 00:19:09.275 Uvicorn server started on 127.0.0.1:61614
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:61614
+
+PASS sample-desktop 1440 1000 capture height 1342
+PASS sample-mobile 390 844 capture height 2188
+PASS sample-tablet 820 1024 capture height 2087
+PASS complete-desktop 1440 1000 capture height 1276
+2026-12-25 00:19:25.882 Uvicorn server started on 127.0.0.1:61414
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:61414
+
+PASS empty-tablet 820 1024 capture height 1556
+PASS empty-desktop 1440 1000 capture height 1117
+PASS empty-mobile 390 844 capture height 1705
+2026-12-25 00:19:38.094 Uvicorn server started on 127.0.0.1:57096
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:57096
+
+PASS error-tablet 820 1024 capture height 1477
+PASS error-mobile 390 844 capture height 1602
+PASS error-desktop 1440 1000 capture height 1104
+locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+[2m  - waiting for locator('[data-testid="stSkeleton"]').first() to be visible[22m
+
+    at verifyHttp (J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui\tests\e2e\todays_learning.cjs:137:62)
+    at async run (J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui\tests\e2e\todays_learning.cjs:200:29) {
+  log: [
+    `  - waiting for locator('[data-testid="stSkeleton"]').first() to be visible`
+  ],
+  name: 'TimeoutError'
+}

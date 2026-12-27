@@ -1,0 +1,6 @@
+{
+  "job_id": "22222222-2222-2222-2222-222222222222",
+  "source_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  "status": "queued",
+  "message": "Note generation job enqueued"
+}

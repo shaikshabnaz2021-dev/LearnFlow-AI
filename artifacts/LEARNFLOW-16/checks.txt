@@ -1,0 +1,43 @@
+$ python -B -m pytest --noconftest -o addopts= -q tests/unit/streamlit_app tests/unit/test_today_routes.py
+.........................                                                [100%]
+============================== warnings summary ===============================
+..\..\.venv\Lib\site-packages\pythonjsonlogger\jsonlogger.py:11
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.venv\Lib\site-packages\pythonjsonlogger\jsonlogger.py:11: DeprecationWarning: pythonjsonlogger.jsonlogger has been moved to pythonjsonlogger.json
+    warnings.warn(
+
+src\infrastructure\database\models.py:130
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui\src\infrastructure\database\models.py:130: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+    class Subscription(Base):
+
+src\infrastructure\database\models.py:217
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui\src\infrastructure\database\models.py:217: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+    class Source(Base):
+
+src\infrastructure\database\models.py:280
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui\src\infrastructure\database\models.py:280: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+    class SourceChunk(Base):
+
+src\infrastructure\database\models.py:1110
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui\src\infrastructure\database\models.py:1110: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+    class ConsentRecord(Base):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+25 passed, 5 warnings in 15.49s
+Exit 0
+
+$ python -B -m mypy --follow-imports=silent streamlit_app/app_pages/todays_learning.py streamlit_app/learning.py streamlit_app/learning_fixtures.py streamlit_app/api.py streamlit_app/main.py streamlit_app/components/learning_plan.py streamlit_app/components/sidebar.py streamlit_app/components/today_learning.py
+pyproject.toml: note: unused section(s): module = ['src.*']
+Success: no issues found in 8 source files
+Exit 0
+
+$ python -B -m ruff check streamlit_app/app_pages/todays_learning.py streamlit_app/learning.py streamlit_app/learning_fixtures.py streamlit_app/api.py streamlit_app/main.py streamlit_app/components/learning_plan.py streamlit_app/components/sidebar.py streamlit_app/components/today_learning.py tests/unit/streamlit_app/test_todays_learning.py
+All checks passed!
+Exit 0
+
+$ python -B -m ruff format --check streamlit_app/app_pages/todays_learning.py streamlit_app/learning.py streamlit_app/learning_fixtures.py streamlit_app/api.py streamlit_app/main.py streamlit_app/components/learning_plan.py streamlit_app/components/sidebar.py streamlit_app/components/today_learning.py tests/unit/streamlit_app/test_todays_learning.py
+9 files already formatted
+Exit 0
+
+$ git diff --check
+
+Exit 0

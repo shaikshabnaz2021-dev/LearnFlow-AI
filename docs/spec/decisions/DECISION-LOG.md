@@ -111,10 +111,29 @@ X1 LLM model IDs · X2 embedding model/dims · X3 extraction library · X4 trans
 |---|----------|--------|------|
 | D-057 | Wave 0.8/0.9 approval-record vs exit-review discrepancy: approval records show Pending while `docs/spec/10-PHASE0-EXIT-REVIEW.md` §1.1 and decision log claim Approved (user, 2026-12-18); no approval evidence found in the repository; requires explicit user resolution before either record can be corrected | Proposed | governance-reconciliation |
 
+## M3 open decisions (OD series — recommendations pending required user approval)
+
+| # | Recommendation | Status | Context |
+|---|---|---|---|
+| OD-1 | Retain the existing note version chain as-is for M3 (no rework of note versioning) | Pending user approval | M3 Memory Experience scoping |
+| OD-2 | Distinguish unassessed mastery from zero mastery in APIs/UI (null vs 0 semantics) | Pending user approval | Memory Vault / analytics semantics |
+| OD-3 | Synchronous JSON responses for MVP memory endpoints; streaming deferred | Pending user approval | Grounded Q&A / coach responses |
+| OD-4 | Mastery trends computed from genuine review data only; null when insufficient data (never fabricated, never zero-filled) | Pending user approval | Required-memory analytics |
+| OD-5 | Minimal Q&A telemetry (question asked, answer served, latency; no content payloads) | Pending user approval | Telemetry scope |
+| OD-6 | Database-enforced concept deduplication (uniqueness constraint + backfill); proposal, duplicate-data analysis and migration tests to be produced under LEARNFLOW-18 — no schema change applied until user approval — Proposal at docs/spec/contracts/ke-dedup-proposal.md, Alembic revision 013 committed unmerged, migration tests at tests/integration/test_od6_migration.py — Pending user approval | Pending user approval | KE closure |
+| OD-7 | Persist active_topic_source_id + active_topic_set_at in users table for durable cross-session topic state; workaround: store in users.learning_goals JSONB until schema change is approved | Pending user approval | M3 active-topic persistence |
+| OD-8 | Add source_id to focus_sessions for cross-topic session filtering; not needed for this implementation: cross-topic due count is derived from memory_cards.source_id without join to focus_sessions | Pending user approval | M3 cross-topic due queue |
+| OD-9 | Formal learning_stages table for explicit stage progression tracking; workaround: stages computed on-the-fly from review_logs and concept_mastery_snapshots — no additional table until user approval | Pending user approval | M3 learning stage progression |
+
+Notes:
+- OD-7 and OD-8 runtime verification is delegated to the M3 post-merge verification run (LEARNFLOW-14); their status will be recorded only from verified runtime evidence.
+- Wave 0.8/0.9 approval fabrication risk remains governed by D-057; no approval records are created or implied here. Wave 0.10 report inconsistency corrections will be applied only after the LEARNFLOW-14 verification report lands, using its recorded evidence.
+
 ## Change log
 
 | Date | Change |
 |---|---|
+| M3 kickoff | OD-1..OD-6 added as Pending recommendations for user approval; OD-7/OD-8 runtime verification and Wave 0.10 report corrections tied to LEARNFLOW-14 verified evidence. |
 | governance-reconciliation | D-057 added: wave 0.8/0.9 approval-record vs exit-review discrepancy recorded as Proposed, requires explicit user resolution. |
 | Wave 0.2 correction pass | Six review findings resolved: F1 multi-user B2C + RLS tenant isolation (D-019 clarified); F2 payment interfaces made provider-neutral (X6); F3 ADR statuses normalized to Proposed — Pending User Approval; F4 OAuth token storage moved to encrypted token store (D-029); F5 transactional outbox adopted (D-022); F6 roadmap wave references corrected and DPDP added to privacy planning. No D-ID numbering changed. |
 | Wave 0.2 approval (user) | D-017..D-030 **Approved** by explicit user approval (2026-12-04); ADR-001..ADR-014 → **Accepted**. Wave 0.1 entries D-001..D-008 remain Proposed (Wave 0.1 approval not separately recorded); they are architecturally subsumed by the approved Wave 0.2 decisions and require no separate action unless the user requests it. |
@@ -133,3 +152,4 @@ X1 LLM model IDs · X2 embedding model/dims · X3 extraction library · X4 trans
 | 2026-12-23 doc correction | **Documentation error corrected (Proposed, D-057):** `IMPLEMENTATION_STATUS.md` attributed `src/infrastructure/database/models.py` and `src/skills/generate_mindmap/extractor.py` to commit `6373fb3` and attributed `pyproject.toml` and `.github/workflows/ci.yml` to commit `8a781d2`. Verified via `git show --stat` that the attribution was inverted. Corrected to match actual git history: backend/test changes (`models.py`, `extractor.py`, `conftest.py`, `test_sprint2_features.py`) belong to `8a781d2`; CI/deps/design changes (`ci.yml`, `pyproject.toml`, Stitch dashboard) belong to `6373fb3`. All cross-references in IMPLEMENTATION_STATUS.md updated to point independent review note to the correct commit `8a781d2`. No git history modified. |
 | 2026-12-23 deps lockfile | **Lockfile regenerated (Proposed, D-058):** `uv.lock` regenerated to match `pyproject.toml` dependency floor bumps committed in `6373fb3`. Floors raised: fastapi `>=0.109.0`→`>=0.115.0`, pydantic `>=2.6.0`→`>=2.9.0`, sqlalchemy `>=2.0.25`→`>=2.0.30`, alembic `>=1.13.0`→`>=1.13.1`, boto3/botocore `>=1.34`→`>=1.35`, httpx `>=0.26`→`>=0.27`, pytest `>=7.4`→`>=8.0`, pytest-cov `>=4.1`→`>=5.0`, pytest-mock `>=3.12`→`>=3.14`, plus security-motivated `python-multipart >=0.0.9`. Lock confirmed current by `uv lock --directory <worktree>` (no changes needed; lock was already regenerated before this correction pass). |
 | 2026-12-23 Stitch reference | **Stitch dashboard reference governed (Proposed, D-059):** `docs/ui-reference/stitch-dashboard/` added in commit `6373fb3` as a non-canonical design exploration artifact per D-027/ADR-011. This directory is exploration-only; canonical design tokens remain the Figma Dev Mode export (R40 drift-check source). No code may be built directly from this artifact until it is linked to a reviewed Figma screen. The `@components/*.html` sticker-sheet references in `learnflow_ai_design_system.md` are documentation placeholders; those files do not exist in this repository. CDN-executable content in `code.html` neutralized (script/link tags replaced with comments) to prevent remote code execution when opening the file locally. `Application Practice` nav item annotated as P1-excluded in both files. |
+| LEARNFLOW-18 KE closure | OD-6 dedup proposal appended per task item 6; migration revision 013 committed pending user approval; quota gaps recorded for LEARNFLOW-13 (M4). |

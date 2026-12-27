@@ -1,0 +1,11 @@
+{
+  "concept_id": "33333333-3333-3333-3333-333333333333",
+  "concept_name": "Supervised Learning",
+  "source_citations": [],
+  "pagination": {
+    "next_cursor": null,
+    "prev_cursor": null,
+    "limit": 20,
+    "has_more": false
+  }
+}

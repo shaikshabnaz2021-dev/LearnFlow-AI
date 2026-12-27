@@ -1,0 +1,35 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui
+configfile: pyproject.toml
+plugins: anyio-4.16.0, Faker-40.83.0, platformdirs-4.16.0, asyncio-1.5.0, cov-7.1.0, mock-3.17.0, timeout-2.4.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=function
+timeout: 60.0s
+timeout method: thread
+timeout func_only: False
+collecting ... collected 21 items
+
+tests/unit/streamlit_app/test_api_state.py::TestIsNetworkError::test_connect_error_is_network_error PASSED [  4%]
+tests/unit/streamlit_app/test_api_state.py::TestIsNetworkError::test_connect_timeout_is_network_error PASSED [  9%]
+tests/unit/streamlit_app/test_api_state.py::TestIsNetworkError::test_httpx_prefix_is_network_error PASSED [ 14%]
+tests/unit/streamlit_app/test_api_state.py::TestIsNetworkError::test_http_403_is_not_network_error PASSED [ 19%]
+tests/unit/streamlit_app/test_api_state.py::TestIsNetworkError::test_http_500_is_not_network_error PASSED [ 23%]
+tests/unit/streamlit_app/test_api_state.py::TestIsNetworkError::test_empty_string_is_not_network_error PASSED [ 28%]
+tests/unit/streamlit_app/test_api_state.py::TestIsNetworkError::test_unknown_error_is_not_network_error PASSED [ 33%]
+tests/unit/streamlit_app/test_todays_learning.py::test_no_fallback_on_failure[401] PASSED [ 38%]
+tests/unit/streamlit_app/test_todays_learning.py::test_no_fallback_on_failure[403] PASSED [ 42%]
+tests/unit/streamlit_app/test_todays_learning.py::test_no_fallback_on_failure[404] PASSED [ 47%]
+tests/unit/streamlit_app/test_todays_learning.py::test_no_fallback_on_failure[501] PASSED [ 52%]
+tests/unit/streamlit_app/test_todays_learning.py::test_no_fallback_on_failure[503] PASSED [ 57%]
+tests/unit/streamlit_app/test_todays_learning.py::test_no_fallback_on_failure[None] PASSED [ 61%]
+tests/unit/streamlit_app/test_todays_learning.py::test_opt_in_only_and_history PASSED [ 66%]
+tests/unit/streamlit_app/test_todays_learning.py::test_private_reads_pagination_filter_and_mutations PASSED [ 71%]
+tests/unit/streamlit_app/test_todays_learning.py::test_invalid_due_payload_is_not_zero PASSED [ 76%]
+tests/unit/streamlit_app/test_todays_learning.py::test_plan_and_mutation_failures_do_not_enable_demo[404] PASSED [ 80%]
+tests/unit/streamlit_app/test_todays_learning.py::test_plan_and_mutation_failures_do_not_enable_demo[501] PASSED [ 85%]
+tests/unit/streamlit_app/test_todays_learning.py::test_plan_and_mutation_failures_do_not_enable_demo[503] PASSED [ 90%]
+tests/unit/streamlit_app/test_todays_learning.py::test_plan_and_mutation_failures_do_not_enable_demo[None] PASSED [ 95%]
+tests/unit/streamlit_app/test_todays_learning.py::test_mismatched_session_is_not_a_success PASSED [100%]
+
+============================= 21 passed in 7.14s ==============================

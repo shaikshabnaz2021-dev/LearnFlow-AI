@@ -1,0 +1,17 @@
+Chromium 133.0.6943.16
+2026-12-25 00:14:20.208 Uvicorn server started on 127.0.0.1:61313
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:61313
+
+AssertionError [ERR_ASSERTION]: sample
+    at J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui\tests\e2e\todays_learning.cjs:99:16
+    at async Promise.all (index 2)
+    at async run (J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-todays-learning-ui\tests\e2e\todays_learning.cjs:93:7) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '=='
+}

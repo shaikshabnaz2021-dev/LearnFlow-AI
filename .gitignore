@@ -225,3 +225,5 @@ __marimo__/
 zip/
 .agents/tasks/
 
+.worktrees/
+.agents/reviews/

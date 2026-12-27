@@ -1,0 +1,13 @@
+{
+  "id": "11111111-1111-1111-1111-111111111111",
+  "source_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  "title": "Introduction to Machine Learning — Lecture Notes",
+  "content_md": "## Summary\n\nThis lecture covers supervised learning fundamentals.\n\n## Key Concepts\n\n- **Supervised learning** [^1]: Models learn from labelled examples.\n- **Loss function** [^2]: Measures prediction error.\n",
+  "version": 1,
+  "citations": {
+    "claim-1": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+    "claim-2": "dddddddd-dddd-dddd-dddd-dddddddddddd"
+  },
+  "created_at": "2026-12-18T10:00:00Z",
+  "updated_at": "2026-12-18T10:00:00Z"
+}

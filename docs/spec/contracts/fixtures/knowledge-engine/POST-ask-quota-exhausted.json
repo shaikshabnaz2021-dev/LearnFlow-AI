@@ -1,0 +1,11 @@
+{
+  "type": "https://api.learnflow.ai/errors/quota-exhausted",
+  "title": "Quota Exhausted",
+  "status": 429,
+  "detail": "Daily AI generation quota exhausted (20/20). Resets at 2026-12-19T00:00:00Z.",
+  "instance": "/api/v1/ask",
+  "error_code": "QUOTA_EXHAUSTED",
+  "trace_id": "00000000-0000-0000-0000-000000000099",
+  "validation_errors": null,
+  "retry_after": 86400
+}
