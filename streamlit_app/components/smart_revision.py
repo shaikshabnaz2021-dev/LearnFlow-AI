@@ -1,7 +1,7 @@
 """Smart Revision component.
 
 Renders FSRS due-card count with by-status breakdown and a "Start Revision"
-link to the Memory Coach page.
+link to the Smart Revision page.
 
 API calls:
   GET /memory/cards/due       — functional ✅
@@ -91,4 +91,4 @@ def render_smart_revision() -> None:
 
         st.divider()
         if st.button("Start Revision →", type="primary", use_container_width=True):
-            st.switch_page("app_pages/memory_coach.py")
+            st.switch_page("app_pages/smart_revision.py")
