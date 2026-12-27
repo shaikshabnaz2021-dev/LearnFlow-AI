@@ -1,0 +1,39 @@
+Chromium 133.0.6943.16
+2026-12-25 00:19:58.546 Uvicorn server started on 127.0.0.1:52717
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:52717
+
+PASS sample-mobile 390 844 capture height 2188
+PASS sample-desktop 1440 1000 capture height 1342
+PASS sample-tablet 820 1024 capture height 2087
+PASS complete-desktop 1440 1000 capture height 1276
+2026-12-25 00:20:13.797 Uvicorn server started on 127.0.0.1:63373
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:63373
+
+PASS empty-desktop 1440 1000 capture height 1117
+PASS empty-tablet 820 1024 capture height 1556
+PASS empty-mobile 390 844 capture height 1705
+2026-12-25 00:20:24.237 Uvicorn server started on 127.0.0.1:52205
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:52205
+
+PASS error-tablet 820 1024 capture height 1439
+PASS error-desktop 1440 1000 capture height 1104
+PASS error-mobile 390 844 capture height 1563
+PASS loading, real client, retry, five stages, HTTP 404/501/503 and connection loss
+PASS fixture isolation, topic switch, resume, completion, HTTP 503
+Exception in callback _ProactorBasePipeTransport._call_connection_lost(None)
+handle: <Handle _ProactorBasePipeTransport._call_connection_lost(None)>
+Traceback (most recent call last):
+  File "C:\Users\admin\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\events.py", line 88, in _run
+    self._context.run(self._callback, *self._args)
+  File "C:\Users\admin\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+    self._sock.shutdown(socket.SHUT_RDWR)
+ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host

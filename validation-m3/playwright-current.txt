@@ -1,0 +1,32 @@
+Chromium 133.0.6943.16
+2026-12-25 00:21:12.632 Uvicorn server started on 127.0.0.1:54544
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:54544
+
+PASS sample-mobile 390 844 capture height 2188
+PASS sample-desktop 1440 1000 capture height 1342
+PASS sample-tablet 820 1024 capture height 2087
+PASS in-progress-desktop 1440 1000 capture height 1342
+PASS complete-desktop 1440 1000 capture height 1276
+2026-12-25 00:21:38.831 Uvicorn server started on 127.0.0.1:54838
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:54838
+
+PASS empty-desktop 1440 1000 capture height 1117
+PASS empty-mobile 390 844 capture height 1609
+PASS empty-tablet 820 1024 capture height 1508
+2026-12-25 00:21:48.629 Uvicorn server started on 127.0.0.1:53978
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:53978
+
+PASS error-tablet 820 1024 capture height 1439
+PASS error-desktop 1440 1000 capture height 1104
+PASS error-mobile 390 844 capture height 1563
+PASS loading, real client, retry, five stages, HTTP 404/501/503 and connection loss
+PASS fixture isolation, topic switch, resume, completion, HTTP 503

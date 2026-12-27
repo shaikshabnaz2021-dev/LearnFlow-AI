@@ -49,7 +49,18 @@ def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]
     except httpx.HTTPError as error:
         return {"ok": False, "status_code": None, "data": None, "error": str(error)}
     if response.status_code != 200:
+        # Retain the API's problem detail for private reads that distinguish
+        # a missing resource from a missing endpoint (e.g. OD-2).
+        problem = {}
+        if headers is not None and response.status_code == 404:
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            if isinstance(body, dict):
+                problem = {"problem": body}
         return {
+            **problem,
             "ok": False,
             "status_code": response.status_code,
             "data": None,
@@ -102,9 +113,18 @@ def post_endpoint(base_url: str, path: str, payload: dict[str, Any]) -> dict[str
     Not cached — mutations must not be served from cache.  Returns the same
     ``{"ok", "status_code", "data", "error"}`` envelope as ``get_endpoint``.
     """
+    return _mutate("POST", base_url, path, payload)
+
+
+def patch_endpoint(base_url: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Update an existing learner resource with the session's bearer token."""
+    return _mutate("PATCH", base_url, path, payload)
+
+
+def _mutate(method: str, base_url: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:
     url = base_url.rstrip("/") + path
     try:
-        response = _http_client().post(url, json=payload, headers=api_auth_headers())
+        response = _http_client().request(method, url, json=payload, headers=api_auth_headers())
     except httpx.HTTPError as error:
         return {"ok": False, "status_code": None, "data": None, "error": str(error)}
     if response.status_code not in (200, 201):

@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict
 
 from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
+from src.api.routes.sessions import resolve_topic
 from src.shared import get_logger
 from src.shared.database import get_db_session
 
@@ -116,7 +117,7 @@ async def get_recommendations(
       (feature flags ``visual_studio`` / ``application_coach`` not yet enabled).
 
     Returns the active topic name when one is resolvable from the sessions
-    router's in-process store or from the most-recent Source.
+    router's saved selection or from the most-recent Source.
     """
     logger.debug("Recommendations requested", user_id=current_user_id)
 
@@ -130,7 +131,6 @@ async def get_recommendations(
         from src.infrastructure.database.models import (
             ConceptMasterySnapshot,
             MemoryCard,
-            Source,
         )
 
         # FSRS due count
@@ -140,7 +140,7 @@ async def get_recommendations(
             .where(
                 MemoryCard.user_id == UUID(current_user_id),
                 MemoryCard.fsrs_due <= func.now(),
-                MemoryCard.status == "active",
+                MemoryCard.status.in_(["review", "learning"]),
             )
         )
         due_result = await session.execute(due_stmt)
@@ -153,26 +153,8 @@ async def get_recommendations(
         mastery_result = await session.execute(mastery_stmt)
         avg_mastery = float(mastery_result.scalar_one() or 0.0)
 
-        # Active topic fallback: most-recent source title
-        source_stmt = (
-            select(Source)
-            .where(Source.user_id == UUID(current_user_id))
-            .order_by(Source.created_at.desc())
-            .limit(1)
-        )
-        source_result = await session.execute(source_stmt)
-        latest_source = source_result.scalar_one_or_none()
-        if latest_source:
-            active_topic = latest_source.title
-
-    # Try in-process active-topic store (from sessions router)
-    try:
-        from src.api.routes.sessions import _active_topics
-
-        if current_user_id in _active_topics:
-            active_topic = _active_topics[current_user_id].get("topic_name", active_topic)
-    except ImportError:
-        pass
+        topic = await resolve_topic(session, current_user_id)
+        active_topic = topic.topic_name if topic else None
 
     # Build ranked recommendations
     items: list[RecommendationItem] = []

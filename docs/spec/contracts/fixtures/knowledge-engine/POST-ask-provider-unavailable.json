@@ -1,0 +1,11 @@
+{
+  "type": "https://api.learnflow.ai/errors/provider-unavailable",
+  "title": "Provider Unavailable",
+  "status": 503,
+  "detail": "External service temporarily unavailable: openai. Please try again later.",
+  "instance": "/api/v1/ask",
+  "error_code": "PROVIDER_UNAVAILABLE",
+  "trace_id": "00000000-0000-0000-0000-000000000099",
+  "validation_errors": null,
+  "retry_after": 30
+}

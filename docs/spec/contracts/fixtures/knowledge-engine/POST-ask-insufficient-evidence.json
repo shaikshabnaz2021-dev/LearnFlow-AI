@@ -1,0 +1,8 @@
+{
+  "answer": "I couldn't find enough information in your sources to answer this question.",
+  "citations": [],
+  "retrieved_chunk_count": 0,
+  "model_profile": "text-gen/standard",
+  "insufficient_evidence": true,
+  "question": "What is the capital of France?"
+}

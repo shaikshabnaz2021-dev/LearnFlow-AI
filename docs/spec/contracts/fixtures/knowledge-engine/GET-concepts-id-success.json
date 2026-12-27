@@ -1,0 +1,14 @@
+{
+  "id": "33333333-3333-3333-3333-333333333333",
+  "source_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  "name": "Supervised Learning",
+  "definition": "A machine learning paradigm where models learn from labelled training examples.",
+  "description": "Models adjust parameters to minimise prediction error on labelled data.",
+  "aliases": ["supervised ML", "labelled learning"],
+  "relationships": {
+    "44444444-4444-4444-4444-444444444444": "contrasts_with"
+  },
+  "mastery_score": 0.62,
+  "created_at": "2026-12-18T10:05:00Z",
+  "updated_at": "2026-12-18T10:05:00Z"
+}

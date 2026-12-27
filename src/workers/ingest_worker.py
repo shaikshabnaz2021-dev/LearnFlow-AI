@@ -1,15 +1,22 @@
 # LearnFlow AI - Ingest Worker
 # Processes source import jobs: extract → chunk → embed
+# After embed completes (source ready), enqueues AI generation jobs.
 
 import asyncio
-from datetime import datetime
+import datetime as dt
+import os
+import signal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
+from src.application.services.knowledge_service import KnowledgeService
 from src.infrastructure.database.models import Embedding, Job, SourceChunk
+from src.infrastructure.queue.sqs_client import SQSClient
+from src.infrastructure.repositories.job_repository import JobRepository
 from src.infrastructure.repositories.source_repository import SourceRepository
 from src.shared import get_db_session, get_logger
+from src.shared.exceptions import ConflictError, ValidationError
 from src.skills.chunk_text.extractor import TextChunker
 from src.skills.embed_text.extractor import TextEmbedder
 from src.skills.extract_pdf.extractor import PDFExtractor
@@ -17,6 +24,24 @@ from src.skills.extract_text.extractor import TextExtractor
 from src.skills.extract_youtube.extractor import YouTubeExtractor
 
 logger = get_logger("ingest_worker")
+
+# Ingest job types handled by this worker
+_INGEST_JOB_TYPES = ("ingest_extract", "ingest_chunk", "ingest_embed")
+
+# How long to sleep between polling cycles when no jobs are found
+_IDLE_SLEEP_S = 5
+# Maximum jobs to claim per polling cycle
+_BATCH_SIZE = 10
+# Worker ID for job locking
+_WORKER_ID = f"ingest-worker-{os.getpid()}"
+
+_shutdown = False
+
+
+def _handle_signal(signum, _frame) -> None:  # type: ignore[type-arg]
+    global _shutdown
+    logger.info("Shutdown signal received", signal=signum)
+    _shutdown = True
 
 
 class IngestWorker:
@@ -56,10 +81,8 @@ class IngestWorker:
 
         # Get source from database
         async with get_db_session() as session:
-            from src.infrastructure.repositories.source_repository import SourceRepository
-
             source_repo = SourceRepository(session)
-            source = await source_repo.get_by_id(source_id, job.user_id)
+            source = await source_repo.get_by_id(UUID(source_id), job.user_id)
 
         if not source:
             raise ValueError(f"Source {source_id} not found")
@@ -118,8 +141,6 @@ class IngestWorker:
             raise ValueError("No content extracted from source")
 
         # Update source status
-        from src.infrastructure.repositories.source_repository import SourceRepository
-
         async with get_db_session() as session:
             source_repo = SourceRepository(session)
             await source_repo.update_status(
@@ -147,15 +168,11 @@ class IngestWorker:
 
         # Update source with chunk count
         async with get_db_session() as session:
-            from src.infrastructure.repositories.source_repository import SourceRepository
-
             source_repo = SourceRepository(session)
             await source_repo.update_chunk_count(source_id, len(all_chunks))
             await source_repo.update_status(UUID(source_id), "embedding")
             await session.commit()
 
-        # Enqueue chunking jobs (or proceed to embedding)
-        # For now, proceed directly to embedding
         logger.info("Extraction phase complete", source_id=source_id, chunks=len(all_chunks))
 
         return {
@@ -180,7 +197,7 @@ class IngestWorker:
         # Get chunks for source
         async with get_db_session() as session:
             source_repo = SourceRepository(session)
-            chunks, _ = await source_repo.list_chunks_paginated(source_id, limit=10000)
+            chunks, _ = await source_repo.list_chunks_paginated(UUID(source_id), limit=10000)
 
         if not chunks:
             raise ValueError(f"No chunks found for source {source_id}")
@@ -210,11 +227,11 @@ class IngestWorker:
         # Store embeddings
         await self._store_embeddings(source_id, job.user_id, embeddings, embed_result["model_id"])
 
-        # Update source status
+        # Update source status to ready
         async with get_db_session() as session:
             source_repo = SourceRepository(session)
             await source_repo.update_status(
-                UUID(source_id), "ready", completed_at=datetime.utcnow()
+                UUID(source_id), "ready", completed_at=dt.datetime.utcnow()
             )
             await session.commit()
 
@@ -279,23 +296,198 @@ class IngestWorker:
             await session.commit()
 
 
-# Job handler for Celery/asyncio
-async def process_ingest_job(job_data: dict) -> dict:
-    """Entry point for job processing."""
-    job = Job(**job_data)
+async def _poll_db() -> list:
+    """Claim up to _BATCH_SIZE queued ingest jobs from the database atomically.
 
-    async with get_db_session():
-        worker = IngestWorker()
-        return await worker.process_job(job)
+    Concurrency note: the SELECT intentionally omits FOR UPDATE.  The serialization
+    point is the UPDATE … WHERE id IN (…) that follows: PostgreSQL row-level locks
+    prevent two concurrent workers from both updating the same row, so at most one
+    worker will ever transition a given job to 'processing'.  The racy window
+    (between SELECT and UPDATE) means two workers may observe the same id set, but
+    only one will win the UPDATE for each row.  This avoids lock escalation on the
+    full scan while still guaranteeing single-claim semantics per job.
+    """
+    async with get_db_session() as session:
+        # Select ids first to avoid UPDATE ... LIMIT which does not compile on PostgreSQL
+        select_stmt = (
+            select(Job.id)
+            .where(
+                Job.status == "queued",
+                Job.job_type.in_(list(_INGEST_JOB_TYPES)),
+                Job.locked_by.is_(None),
+            )
+            .limit(_BATCH_SIZE)
+        )
+        id_result = await session.execute(select_stmt)
+        job_ids = [row[0] for row in id_result.fetchall()]
+
+        if not job_ids:
+            return []
+
+        # Claim the selected jobs; UPDATE is the actual serialization point (see docstring)
+        stmt = (
+            update(Job)
+            .where(Job.id.in_(job_ids))
+            .values(
+                status="processing",
+                locked_by=_WORKER_ID,
+                locked_at=dt.datetime.utcnow(),
+            )
+            .returning(Job)
+        )
+        result = await session.execute(stmt)
+        jobs = list(result.scalars().all())
+        await session.commit()
+    return jobs
 
 
-# For testing
+async def _process_ingest_job(worker: IngestWorker, job) -> None:
+    """Route a single ingest job, update status, and trigger AI enqueue on embed success."""
+    try:
+        result = await worker.process_job(job)
+
+        async with get_db_session() as session:
+            await session.execute(
+                update(Job).where(Job.id == job.id).values(status="completed", result=result)
+            )
+            await session.commit()
+
+        logger.info("Ingest job completed", job_id=str(job.id), job_type=job.job_type)
+
+        # After a successful ingest_embed, enqueue the AI generation follow-on jobs
+        if job.job_type == "ingest_embed":
+            await _enqueue_ai_generation(job)
+
+    except Exception as exc:
+        logger.error("Ingest job handler raised exception", job_id=str(job.id), error=str(exc))
+        async with get_db_session() as session:
+            from sqlalchemy import select as sa_select
+
+            from src.infrastructure.database.models import Source
+
+            row = (
+                await session.execute(sa_select(Job).where(Job.id == job.id))
+            ).scalar_one_or_none()
+            if row is None:
+                return
+
+            new_attempt = (row.attempt or 0) + 1
+            new_status = "dead_letter" if new_attempt >= (row.max_attempts or 3) else "queued"
+            await session.execute(
+                update(Job)
+                .where(Job.id == job.id)
+                .values(
+                    status=new_status,
+                    attempt=new_attempt,
+                    error_message=str(exc),
+                    locked_by=None,
+                    locked_at=None,
+                )
+            )
+
+            # When the job is permanently dead, mark the source 'failed' so that
+            # retry_source_import can find it.  Other terminal states (queued for
+            # retry) leave the source in its current status so the pipeline resumes.
+            if new_status == "dead_letter":
+                source_id_str = job.payload.get("source_id") if job.payload else None
+                if source_id_str:
+                    await session.execute(
+                        update(Source)
+                        .where(Source.id == UUID(source_id_str))
+                        .values(status="failed", error_message=str(exc))
+                    )
+
+            await session.commit()
+
+
+async def _enqueue_ai_generation(embed_job) -> None:
+    """Enqueue generate_notes and generate_concepts after a source becomes ready."""
+    source_id_str = embed_job.payload.get("source_id")
+    user_id = embed_job.user_id
+
+    if not source_id_str:
+        logger.warning(
+            "ingest_embed job missing source_id; cannot enqueue AI jobs",
+            job_id=str(embed_job.id),
+        )
+        return
+
+    source_id = UUID(source_id_str)
+
+    for job_type_label, enqueue_fn_name in (
+        ("generate_notes", "enqueue_notes_generation"),
+        ("generate_concepts", "enqueue_concepts_generation"),
+    ):
+        try:
+            async with get_db_session() as session:
+                source_repo = SourceRepository(session)
+                job_repo = JobRepository(session)
+                sqs_client = SQSClient()
+                svc = KnowledgeService(
+                    session=session,
+                    source_repo=source_repo,
+                    job_repo=job_repo,
+                    sqs_client=sqs_client,
+                )
+                enqueue_fn = getattr(svc, enqueue_fn_name)
+                await enqueue_fn(source_id, user_id)
+                logger.info(
+                    "AI generation job enqueued after ingest",
+                    job_type=job_type_label,
+                    source_id=source_id_str,
+                )
+        except (ConflictError, ValidationError) as exc:
+            # Duplicate in-flight job or source not ready — not a failure
+            logger.info(
+                "AI generation enqueue skipped (duplicate or state conflict)",
+                job_type=job_type_label,
+                source_id=source_id_str,
+                reason=str(exc),
+            )
+        except Exception as exc:
+            logger.warning(
+                "AI generation enqueue failed; outbox relay will retry",
+                job_type=job_type_label,
+                source_id=source_id_str,
+                error=str(exc),
+            )
+
+
+async def run() -> None:
+    """Main event loop: poll for ingest jobs and dispatch them."""
+    global _shutdown  # noqa: PLW0602
+
+    signal.signal(signal.SIGTERM, _handle_signal)
+    signal.signal(signal.SIGINT, _handle_signal)
+
+    logger.info(
+        "Ingest worker started",
+        worker_id=_WORKER_ID,
+        job_types=list(_INGEST_JOB_TYPES),
+    )
+
+    worker = IngestWorker()
+
+    while not _shutdown:
+        jobs = await _poll_db()
+
+        if not jobs:
+            logger.debug("No ingest jobs found; idling", sleep_s=_IDLE_SLEEP_S)
+            await asyncio.sleep(_IDLE_SLEEP_S)
+            continue
+
+        logger.info("Claimed ingest jobs", count=len(jobs))
+        for job in jobs:
+            if _shutdown:
+                break
+            await _process_ingest_job(worker, job)
+
+    logger.info("Ingest worker shut down cleanly")
+
+
+def main() -> None:
+    asyncio.run(run())
+
+
 if __name__ == "__main__":
-    import asyncio
-
-    async def test():
-        # Test extraction
-        # Test would require actual PDF file
-        pass
-
-    asyncio.run(test())
+    main()

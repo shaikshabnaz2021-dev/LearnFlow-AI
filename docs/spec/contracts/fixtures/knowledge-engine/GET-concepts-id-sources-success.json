@@ -1,0 +1,26 @@
+{
+  "concept_id": "33333333-3333-3333-3333-333333333333",
+  "concept_name": "Supervised Learning",
+  "source_citations": [
+    {
+      "chunk_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+      "source_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "source_title": "Introduction to Machine Learning — Lecture",
+      "relevance": 0.95,
+      "content_preview": "Supervised learning is a type of machine learning in which models are trained using labelled data. Each training example consists of an input paired with the correct output..."
+    },
+    {
+      "chunk_id": "dddddddd-dddd-dddd-dddd-dddddddddddd",
+      "source_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "source_title": "Introduction to Machine Learning — Lecture",
+      "relevance": 0.78,
+      "content_preview": "In practice, supervised learning algorithms include linear regression, logistic regression, decision trees, and neural networks. The choice of algorithm depends on the data type..."
+    }
+  ],
+  "pagination": {
+    "next_cursor": null,
+    "prev_cursor": null,
+    "limit": 20,
+    "has_more": false
+  }
+}

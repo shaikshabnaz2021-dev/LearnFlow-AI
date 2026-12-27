@@ -19,11 +19,7 @@ st.set_page_config(
     page_title="LearnFlow AI",
     page_icon=":material/school:",
     layout="wide",
-    initial_sidebar_state=(
-        "auto"
-        if urlsplit(st.context.url or "").path.rstrip("/").endswith("/smart_revision")
-        else "expanded"
-    ),
+    initial_sidebar_state="auto",
 )
 
 # Inject design system CSS once, before any page renders.
@@ -41,6 +37,13 @@ page = st.navigation(
             url_path="dashboard",
             default=True,
             help="Main learning dashboard: today's topic, progress, and revision queue.",
+        ),
+        st.Page(
+            "app_pages/todays_learning.py",
+            title="Today's Learning",
+            icon=":material/auto_stories:",
+            url_path="todays_learning",
+            help="Switch topics, start a learning session and check reviews across all topics.",
         ),
         st.Page(
             "app_pages/home.py",
@@ -81,11 +84,11 @@ page = st.navigation(
             help="Ask questions grounded in your imported sources with inline citations.",
         ),
         st.Page(
-            "app_pages/smart_revision.py",
-            title="Smart Revision",
+            "app_pages/memory_vault.py",
+            title="Memory Vault",
             icon=":material/style:",
-            url_path="smart_revision",
-            help="Review due flashcards across topics and rate how well you remembered each one.",
+            url_path="memory_vault",
+            help="Search cards across topics and explore each concept's mastery and review history.",
         ),
         st.Page(
             "app_pages/memory_coach.py",
@@ -117,7 +120,7 @@ page = st.navigation(
 
 # Sidebar brand header, FSRS due-card badge, and Any Topic Any Day CTA block.
 # Navigation links are auto-rendered by st.navigation(position="sidebar") above.
-render_sidebar(show_due=page.url_path != "smart_revision")
+render_sidebar(show_due=page.url_path != "todays_learning")
 
 # Dashboard renders its own header via render_header(); other pages keep their title.
 if page.url_path != "dashboard":

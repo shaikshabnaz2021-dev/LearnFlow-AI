@@ -1,0 +1,13 @@
+{
+  "id": "11111111-1111-1111-1111-111111111111",
+  "source_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  "title": "Introduction to Machine Learning — Lecture Notes",
+  "content_md": "## Summary\n\nThis lecture covers the fundamentals of supervised learning.\n\n## Key Concepts\n\n- **Supervised learning** [^1]: A category of ML where models learn from labelled examples.\n- **Loss function** [^2]: A measure of prediction error used to train the model.\n\n## Q&A Prompts\n\n1. What is the difference between supervised and unsupervised learning?\n2. Why is cross-validation important?\n\n[^1]: Source chunk abc-chunk-1\n[^2]: Source chunk abc-chunk-2",
+  "version": 1,
+  "citations": {
+    "claim-1": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+    "claim-2": "dddddddd-dddd-dddd-dddd-dddddddddddd"
+  },
+  "created_at": "2026-12-18T10:00:00Z",
+  "updated_at": "2026-12-18T10:00:00Z"
+}

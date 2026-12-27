@@ -3,7 +3,7 @@
 Renders the hero card showing the current learning topic, description,
 learning objective, and action buttons.
 
-There is no "active topic" endpoint yet.  GET /sources?limit=5 (the default
+GET /sources?limit=5 (the default
 server sort is -created_at, i.e. newest-first) is used as a proxy.  Items
 are also sorted client-side by created_at desc so the most-recently-imported
 source is reliably shown even if the server's default sort changes.  The
@@ -15,7 +15,7 @@ from __future__ import annotations
 import streamlit as st
 
 from streamlit_app.api import api_base_url, get_endpoint
-from streamlit_app.components.api_state import render_empty, render_error, render_placeholder
+from streamlit_app.components.api_state import render_empty, render_error
 
 
 def render_today_learning() -> None:
@@ -65,16 +65,9 @@ def render_today_learning() -> None:
         description = description[:197] + "…"
 
     # Visible inline notice: the proxy must be apparent without opening any expander.
-    st.caption(
-        "⚠️ Showing most recent import — topic selection coming soon (no active-topic endpoint yet)."
-    )
+    st.caption("Showing your most recent import. Open Today's Learning to see your active topic.")
     with st.expander("About this component"):
-        render_placeholder(
-            "Active topic selection",
-            "GET /sources is used as a proxy for the active topic. "
-            "A dedicated active-topic endpoint (POST /sessions/start-topic) is missing. "
-            "The most-recently-imported source is shown until that endpoint is implemented.",
-        )
+        st.caption("This dashboard preview is based on your latest import.")
 
     with st.container(border=True):
         # Chips row
@@ -112,8 +105,7 @@ def render_today_learning() -> None:
                 st.switch_page("app_pages/study_coach.py")
         with btn_col2:
             if st.button("⇄ Switch Topic", use_container_width=True):
-                st.session_state["show_topic_modal"] = True
-                st.rerun()
+                st.switch_page("app_pages/todays_learning.py")
 
     # Show all sources as "previous topics" if more than one was returned
     if len(items) > 1:
