@@ -2,6 +2,7 @@
 
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import streamlit as st
 
@@ -18,7 +19,11 @@ st.set_page_config(
     page_title="LearnFlow AI",
     page_icon=":material/school:",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state=(
+        "auto"
+        if urlsplit(st.context.url or "").path.rstrip("/").endswith("/smart_revision")
+        else "expanded"
+    ),
 )
 
 # Inject design system CSS once, before any page renders.
@@ -76,6 +81,13 @@ page = st.navigation(
             help="Ask questions grounded in your imported sources with inline citations.",
         ),
         st.Page(
+            "app_pages/smart_revision.py",
+            title="Smart Revision",
+            icon=":material/style:",
+            url_path="smart_revision",
+            help="Review due flashcards across topics and rate how well you remembered each one.",
+        ),
+        st.Page(
             "app_pages/memory_coach.py",
             title="Memory coach",
             icon=":material/psychology:",
@@ -105,7 +117,7 @@ page = st.navigation(
 
 # Sidebar brand header, FSRS due-card badge, and Any Topic Any Day CTA block.
 # Navigation links are auto-rendered by st.navigation(position="sidebar") above.
-render_sidebar()
+render_sidebar(show_due=page.url_path != "smart_revision")
 
 # Dashboard renders its own header via render_header(); other pages keep their title.
 if page.url_path != "dashboard":
