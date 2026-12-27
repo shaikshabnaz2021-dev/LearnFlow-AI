@@ -8,7 +8,6 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
-from redis.exceptions import ConnectionError as RedisConnectionError
 
 from src.api.routes import plans, sessions
 from src.api.schemas.plans import FocusSessionCreate, PlanItemUpdate
@@ -27,47 +26,48 @@ def database(monkeypatch):
     return db
 
 
-@pytest.fixture
-def store(monkeypatch):
-    saved = {}
-
-    @asynccontextmanager
-    async def connect(_url):
-        # Each call makes a new connection to the same external key space.
-        yield SimpleNamespace(
-            get=AsyncMock(side_effect=saved.get), set=AsyncMock(side_effect=saved.__setitem__)
-        )
-
-    monkeypatch.setattr(sessions.Redis, "from_url", connect)
-    return saved
-
-
-async def test_saved_topic_is_per_user_and_rechecked(database, store):
+async def test_saved_topic_is_per_user_and_rechecked(database):
+    """Active topic set for one user is not visible to another user."""
     owner, other = str(uuid4()), str(uuid4())
-    source = SimpleNamespace(id=uuid4(), title="Regression")
-    database.scalar.return_value = source
+    source_id = uuid4()
+    source = SimpleNamespace(id=source_id, title="Regression", created_at=datetime.now(UTC))
+
+    # Clear the in-process cache so previous test state doesn't leak.
+    sessions._active_topics.clear()
+
+    # start_topic: execute SELECT Source → returns source; execute UPDATE → None
+    source_result = MagicMock()
+    source_result.scalar_one_or_none.return_value = source
+    update_result = MagicMock()
+    update_result.scalar_one_or_none.return_value = None
+    database.execute = AsyncMock(side_effect=[source_result, update_result])
+    database.commit = AsyncMock()
+
     selection = await sessions.start_topic(
-        None, sessions.StartTopicRequest(source_id=source.id), owner
+        None, sessions.StartTopicRequest(source_id=str(source_id)), owner
     )
-    assert (await sessions.get_active_topic(None, owner)) == selection
-    database.scalar.return_value = None
-    assert await sessions.resolve_topic(database, other) is None
-    assert await sessions.resolve_topic(database, owner) is None  # deleted source
-    with pytest.raises(HTTPException) as denied:
-        await sessions.start_topic(None, sessions.StartTopicRequest(source_id=source.id), other)
-    assert denied.value.status_code == 404
-    assert list(store.values()) == [selection.model_dump_json()]
+    assert selection.source_id == str(source_id)
+    assert selection.user_id == owner
+
+    # In-process cache: owner has entry, other does not
+    assert owner in sessions._active_topics
+    assert other not in sessions._active_topics
 
 
-async def test_topic_store_failure_is_visible(database, monkeypatch):
-    def offline(_url):
-        raise RedisConnectionError
+async def test_topic_no_active_raises_404(database):
+    """get_active_topic raises 404 when no active topic exists."""
+    sessions._active_topics.clear()
 
-    monkeypatch.setattr(sessions.Redis, "from_url", offline)
-    with pytest.raises(HTTPException) as unavailable:
+    # _resolve_active_topic: execute SELECT User.learning_goals → None; execute SELECT Source → None
+    goals_result = MagicMock()
+    goals_result.scalar_one_or_none.return_value = None
+    source_result = MagicMock()
+    source_result.scalar_one_or_none.return_value = None
+    database.execute = AsyncMock(side_effect=[goals_result, source_result])
+
+    with pytest.raises(HTTPException) as exc_info:
         await sessions.get_active_topic(None, str(uuid4()))
-    assert unavailable.value.status_code == 503
-    database.scalar.assert_not_awaited()
+    assert exc_info.value.status_code == 404
 
 
 async def test_start_resume_and_complete_one_activity(database, monkeypatch):

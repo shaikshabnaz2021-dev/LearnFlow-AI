@@ -2,6 +2,7 @@
 # Memory Coach API endpoints
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -35,6 +36,36 @@ from src.shared.database import get_db_session
 
 router = APIRouter(prefix="/memory", tags=["Memory Coach"])
 logger = get_logger("memory")
+
+
+async def _update_concept_mastery_snapshot(
+    session: Any,
+    user_id: UUID,
+    concept_id: UUID,
+) -> None:
+    """Recompute and store a mastery snapshot for concept_id after a card review.
+
+    OD-2: creates no snapshot when total == 0 (unassessed).
+    """
+    from src.infrastructure.repositories.memory_repository import (
+        ConceptMasteryRepository,
+        ReviewLogRepository,
+    )
+
+    review_repo = ReviewLogRepository(session)
+    total, successful = await review_repo.count_reviews_for_concept(user_id, concept_id)
+    if total == 0:
+        return
+
+    mastery = max(0.0, min(1.0, successful / total))
+    mastery_repo = ConceptMasteryRepository(session)
+    await mastery_repo.create_snapshot(
+        user_id=user_id,
+        concept_id=concept_id,
+        mastery_score=mastery,
+        total_reviews=total,
+        successful_reviews=successful,
+    )
 
 
 async def get_memory_service():
@@ -301,6 +332,13 @@ async def review_memory_card(
         await session.execute(stmt)
         await session.commit()
         await session.refresh(updated_card)
+
+        # Update concept mastery snapshot after review (OD-2/OD-4)
+        if updated_card.concept_id:
+            await _update_concept_mastery_snapshot(
+                session, UUID(current_user_id), updated_card.concept_id
+            )
+            await session.commit()
 
     return CardReviewResponse(
         card=MemoryCardResponse.model_validate(updated_card),

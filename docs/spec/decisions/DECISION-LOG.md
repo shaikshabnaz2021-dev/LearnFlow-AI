@@ -121,6 +121,9 @@ X1 LLM model IDs · X2 embedding model/dims · X3 extraction library · X4 trans
 | OD-4 | Mastery trends computed from genuine review data only; null when insufficient data (never fabricated, never zero-filled) | Pending user approval | Required-memory analytics |
 | OD-5 | Minimal Q&A telemetry (question asked, answer served, latency; no content payloads) | Pending user approval | Telemetry scope |
 | OD-6 | Database-enforced concept deduplication (uniqueness constraint + backfill); proposal, duplicate-data analysis and migration tests to be produced under LEARNFLOW-18 — no schema change applied until user approval — Proposal at docs/spec/contracts/ke-dedup-proposal.md, Alembic revision 013 committed unmerged, migration tests at tests/integration/test_od6_migration.py — Pending user approval | Pending user approval | KE closure |
+| OD-7 | Persist active_topic_source_id + active_topic_set_at in users table for durable cross-session topic state; workaround: store in users.learning_goals JSONB until schema change is approved | Pending user approval | M3 active-topic persistence |
+| OD-8 | Add source_id to focus_sessions for cross-topic session filtering; not needed for this implementation: cross-topic due count is derived from memory_cards.source_id without join to focus_sessions | Pending user approval | M3 cross-topic due queue |
+| OD-9 | Formal learning_stages table for explicit stage progression tracking; workaround: stages computed on-the-fly from review_logs and concept_mastery_snapshots — no additional table until user approval | Pending user approval | M3 learning stage progression |
 
 Notes:
 - OD-7 and OD-8 runtime verification is delegated to the M3 post-merge verification run (LEARNFLOW-14); their status will be recorded only from verified runtime evidence.
