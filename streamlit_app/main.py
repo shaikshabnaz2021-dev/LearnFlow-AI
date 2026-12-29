@@ -2,7 +2,6 @@
 
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import streamlit as st
 
@@ -44,6 +43,13 @@ page = st.navigation(
             icon=":material/auto_stories:",
             url_path="todays_learning",
             help="Switch topics, start a learning session and check reviews across all topics.",
+        ),
+        st.Page(
+            "app_pages/study_coach.py",
+            title="AI Study Coach",
+            icon=":material/school:",
+            url_path="study_coach",
+            help="Get advice for your active topic, review due cards and plan your pace.",
         ),
         st.Page(
             "app_pages/home.py",
@@ -98,10 +104,17 @@ page = st.navigation(
             help="Due review cards and spaced-repetition statistics for today.",
         ),
         st.Page(
-            "app_pages/study_coach.py",
-            title="Study coach",
+            "app_pages/smart_revision.py",
+            title="Smart Revision",
+            icon=":material/replay:",
+            url_path="smart_revision",
+            help="Review due cards across your topics and rate each answer.",
+        ),
+        st.Page(
+            "app_pages/study_plan.py",
+            title="Study plan",
             icon=":material/event_note:",
-            url_path="study_coach",
+            url_path="study_plan",
             help="Today's study plan items and scheduled focus sessions.",
         ),
         st.Page(
@@ -120,7 +133,7 @@ page = st.navigation(
 
 # Sidebar brand header, FSRS due-card badge, and Any Topic Any Day CTA block.
 # Navigation links are auto-rendered by st.navigation(position="sidebar") above.
-render_sidebar(show_due=page.url_path != "todays_learning")
+render_sidebar(show_due=page.url_path not in {"todays_learning", "study_coach", "smart_revision"})
 
 # Dashboard renders its own header via render_header(); other pages keep their title.
 if page.url_path != "dashboard":
