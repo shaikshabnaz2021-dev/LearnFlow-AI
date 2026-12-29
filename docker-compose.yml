@@ -99,6 +99,8 @@ services:
       - SQS_AI_QUEUE_URL=http://localstack:4566/000000000000/ai-queue
       - COGNITO_USER_POOL_ID=local-test
       - COGNITO_CLIENT_ID=test
+      - COGNITO_CLIENT_SECRET=${COGNITO_CLIENT_SECRET:-}
+      - AUTH_LOCAL_DEV_MODE=${AUTH_LOCAL_DEV_MODE:-false}
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - LOG_LEVEL=DEBUG
     ports:

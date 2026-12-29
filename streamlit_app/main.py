@@ -2,6 +2,7 @@
 
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import streamlit as st
 
@@ -83,11 +84,11 @@ page = st.navigation(
             help="Ask questions grounded in your imported sources with inline citations.",
         ),
         st.Page(
-            "app_pages/active_recall.py",
-            title="Active Recall Coach",
-            icon=":material/psychology_alt:",
-            url_path="active_recall",
-            help="Practise your weakest concepts and compare your answers with your cards.",
+            "app_pages/memory_vault.py",
+            title="Memory Vault",
+            icon=":material/style:",
+            url_path="memory_vault",
+            help="Search cards across topics and explore each concept's mastery and review history.",
         ),
         st.Page(
             "app_pages/memory_coach.py",
@@ -95,6 +96,13 @@ page = st.navigation(
             icon=":material/psychology:",
             url_path="memory_coach",
             help="Due review cards and spaced-repetition statistics for today.",
+        ),
+        st.Page(
+            "app_pages/smart_revision.py",
+            title="Smart Revision",
+            icon=":material/replay:",
+            url_path="smart_revision",
+            help="FSRS-scheduled review session: rate recall and finish the due queue.",
         ),
         st.Page(
             "app_pages/study_coach.py",

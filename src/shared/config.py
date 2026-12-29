@@ -57,6 +57,14 @@ class Settings(BaseSettings):
     COGNITO_REGION: str = Field(default="ap-south-1")
     COGNITO_JWKS_URL: str | None = None
 
+    # Local development auth mode (LEARNFLOW-22).
+    # Opt-in only: enables an in-process signup/login provider so the dev stack
+    # works without AWS Cognito. Must never be enabled in production; startup
+    # validation fails fast if it is (see validate_auth_configuration).
+    AUTH_LOCAL_DEV_MODE: bool = Field(
+        default=False, description="Enable local-development auth provider (default OFF)"
+    )
+
     # JWT
     JWT_ALGORITHM: str = "RS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 15

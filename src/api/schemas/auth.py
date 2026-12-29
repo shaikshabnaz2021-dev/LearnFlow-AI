@@ -50,11 +50,19 @@ class UserLoginRequest(BaseModel):
 
 
 class UserSignupRequest(BaseModel):
-    """User signup request."""
+    """User signup request.
+
+    Optional profile fields mirror the ``users`` table server defaults
+    (timezone='UTC', locale='en-IN', weekly_time_budget_minutes=300) so the
+    signup route and the database schema stay in agreement (LEARNFLOW-21).
+    """
 
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=128)
     full_name: str | None = Field(None, max_length=200)
+    timezone: str = Field(default="UTC", max_length=64)
+    locale: str = Field(default="en-IN", max_length=16)
+    weekly_time_budget_minutes: int = Field(default=300, ge=0, le=10080)
 
     @field_validator("password")
     @classmethod
@@ -177,6 +185,7 @@ class PasswordResetRequest(BaseModel):
 class PasswordResetConfirmRequest(BaseModel):
     """Password reset confirmation."""
 
+    email: EmailStr
     password: str = Field(..., min_length=8, max_length=128)
     confirmation_code: str
 

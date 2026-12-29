@@ -50,14 +50,18 @@ def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]
     except httpx.HTTPError as error:
         return {"ok": False, "status_code": None, "data": None, "error": str(error)}
     if response.status_code != 200:
-        # A missing mastery snapshot and a missing concept both return HTTP 404.
-        # Preserve the problem detail for private reads without displaying it.
-        problem = None
+        # Retain the API's problem detail for private reads that distinguish
+        # a missing resource from a missing endpoint (e.g. OD-2).
+        problem = {}
         if headers is not None and response.status_code == 404:
-            with suppress(ValueError):
-                problem = response.json()
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            if isinstance(body, dict):
+                problem = {"problem": body}
         return {
-            "problem": problem,
+            **problem,
             "ok": False,
             "status_code": response.status_code,
             "data": None,
