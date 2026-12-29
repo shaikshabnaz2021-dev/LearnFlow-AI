@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import suppress
 from typing import Any
 
 import httpx
@@ -49,7 +50,14 @@ def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]
     except httpx.HTTPError as error:
         return {"ok": False, "status_code": None, "data": None, "error": str(error)}
     if response.status_code != 200:
+        # A missing mastery snapshot and a missing concept both return HTTP 404.
+        # Preserve the problem detail for private reads without displaying it.
+        problem = None
+        if headers is not None and response.status_code == 404:
+            with suppress(ValueError):
+                problem = response.json()
         return {
+            "problem": problem,
             "ok": False,
             "status_code": response.status_code,
             "data": None,
@@ -62,7 +70,7 @@ def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]
     return {"ok": True, "status_code": 200, "data": data, "error": None}
 
 
-@st.cache_data(ttl="30s")
+@st.cache_data(ttl=30)
 def _get_endpoint_cached(base_url: str, path: str) -> dict[str, Any]:
     """Cached fetch — only called when we know the endpoint is reachable."""
     return _fetch(base_url.rstrip("/") + path)
