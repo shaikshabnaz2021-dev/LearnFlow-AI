@@ -54,6 +54,16 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         "Application starting", version=settings.APP_VERSION, environment=settings.ENVIRONMENT
     )
 
+    # LEARNFLOW-22: fail fast on invalid auth configuration (e.g. missing
+    # COGNITO_CLIENT_SECRET in production, or local dev auth left enabled).
+    from src.infrastructure.auth.cognito import validate_auth_configuration
+
+    try:
+        validate_auth_configuration()
+    except Exception as e:
+        logger.error("Auth configuration validation failed", error=str(e))
+        raise
+
     try:
         await init_db()
         logger.info("Database initialized")

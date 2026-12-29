@@ -20,8 +20,21 @@ WORKDIR /app
 # Without src/ present at build time, the editable install only processes
 # metadata and skips dependency resolution — leaving pdfplumber missing at
 # runtime.  [B-9 fix]
-COPY pyproject.toml .
+#
+# LEARNFLOW-23: README.md must also be present because setuptools metadata
+# references it (readme = "README.md"); a missing readme breaks the editable
+# install mid-build and produces images with partially resolved dependencies.
+COPY pyproject.toml README.md ./
 COPY src/ src/
+
+# LEARNFLOW-23: worker entrypoints import jwt (src/infrastructure/auth/cognito.py)
+# and pdfplumber (src/skills/extract_pdf/extractor.py) at module import time.
+# Install them explicitly with floors matching pyproject.toml so both the
+# ingest and the AI worker images contain every import their entrypoints use,
+# even if the editable install degrades to metadata-only resolution.
+RUN pip install --no-cache-dir \
+    "PyJWT[crypto]>=2.8.0" \
+    "pdfplumber>=0.11.0"
 
 # Install the package and all dependencies (including [dev] extras for
 # pytest/ruff availability inside the container if needed).
