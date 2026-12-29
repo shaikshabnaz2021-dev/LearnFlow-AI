@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import suppress
 from typing import Any
 
 import httpx
@@ -73,7 +74,7 @@ def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]
     return {"ok": True, "status_code": 200, "data": data, "error": None}
 
 
-@st.cache_data(ttl="30s")
+@st.cache_data(ttl=30)
 def _get_endpoint_cached(base_url: str, path: str) -> dict[str, Any]:
     """Cached fetch — only called when we know the endpoint is reachable."""
     return _fetch(base_url.rstrip("/") + path)
