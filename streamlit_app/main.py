@@ -2,7 +2,6 @@
 
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import streamlit as st
 
@@ -91,6 +90,13 @@ page = st.navigation(
             help="Search cards across topics and explore each concept's mastery and review history.",
         ),
         st.Page(
+            "app_pages/smart_revision.py",
+            title="Smart Revision",
+            icon=":material/style:",
+            url_path="smart_revision",
+            help="Review due flashcards across topics and rate how well you remembered each one.",
+        ),
+        st.Page(
             "app_pages/memory_coach.py",
             title="Memory coach",
             icon=":material/psychology:",
@@ -120,7 +126,10 @@ page = st.navigation(
 
 # Sidebar brand header, FSRS due-card badge, and Any Topic Any Day CTA block.
 # Navigation links are auto-rendered by st.navigation(position="sidebar") above.
-render_sidebar(show_due=page.url_path != "todays_learning")
+# Each of these screens renders its own due-card counts, so the sidebar badge
+# (and its extra API read) is suppressed there.
+_SIDEBAR_DUE_EXEMPT = {"todays_learning", "memory_vault", "smart_revision"}
+render_sidebar(show_due=page.url_path not in _SIDEBAR_DUE_EXEMPT)
 
 # Dashboard renders its own header via render_header(); other pages keep their title.
 if page.url_path != "dashboard":
