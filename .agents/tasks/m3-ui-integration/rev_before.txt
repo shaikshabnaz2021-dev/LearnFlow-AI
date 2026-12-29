@@ -1,0 +1,81 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.12.16, pytest-8.4.2, pluggy-1.7.0
+rootdir: J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-ui-integration
+configfile: pyproject.toml
+plugins: anyio-4.16.0, Faker-40.83.0, asyncio-0.26.0, cov-7.1.0, mock-3.17.0, timeout-2.4.0
+asyncio: mode=Mode.AUTO, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=function
+timeout: 90.0s
+timeout method: thread
+timeout func_only: False
+collected 32 items
+
+tests\unit\streamlit_app\test_revision.py ........................FF.F.. [ 93%]
+.F                                                                       [100%]
+
+================================== FAILURES ===================================
+________________________ test_empty_and_source_change _________________________
+tests\unit\streamlit_app\test_revision.py:164: in test_empty_and_source_change
+    app = screen()
+          ^^^^^^^^
+tests\unit\streamlit_app\test_revision.py:45: in screen
+    app.switch_page("app_pages/smart_revision.py").run()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\m3-backend\.venv\Lib\site-packages\streamlit\testing\v1\app_test.py:895: in switch_page
+    self._page_hash = self._resolve_page_hash(page_path_str)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\m3-backend\.venv\Lib\site-packages\streamlit\testing\v1\app_test.py:942: in _resolve_page_hash
+    raise ValueError(
+E   ValueError: Could not find a navigation page for 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\smart_revision.py'. AppTest.switch_page() matches registered script paths. If page registration depends on Session State, call AppTest.run() after updating the state and before switching. Known pages: ['J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\dashboard.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\todays_learning.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\home.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\knowledge_bank.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\notes.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\concepts.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\qa.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\memory_vault.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\memory_coach.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\study_coach.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\system_status.py'].
+---------------------------- Captured stderr call -----------------------------
+2026-12-27 21:31:24.479 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+_____________________ test_summary_only_after_last_rating _____________________
+tests\unit\streamlit_app\test_revision.py:179: in test_summary_only_after_last_rating
+    app = screen()
+          ^^^^^^^^
+tests\unit\streamlit_app\test_revision.py:45: in screen
+    app.switch_page("app_pages/smart_revision.py").run()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\m3-backend\.venv\Lib\site-packages\streamlit\testing\v1\app_test.py:895: in switch_page
+    self._page_hash = self._resolve_page_hash(page_path_str)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\m3-backend\.venv\Lib\site-packages\streamlit\testing\v1\app_test.py:942: in _resolve_page_hash
+    raise ValueError(
+E   ValueError: Could not find a navigation page for 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\smart_revision.py'. AppTest.switch_page() matches registered script paths. If page registration depends on Session State, call AppTest.run() after updating the state and before switching. Known pages: ['J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\dashboard.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\todays_learning.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\home.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\knowledge_bank.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\notes.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\concepts.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\qa.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\memory_vault.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\memory_coach.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\study_coach.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\system_status.py'].
+---------------------------- Captured stderr call -----------------------------
+2026-12-27 21:31:25.199 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+_____________ test_count_retry_after_confirmation_never_resubmits _____________
+tests\unit\streamlit_app\test_revision.py:219: in test_count_retry_after_confirmation_never_resubmits
+    app = screen()
+          ^^^^^^^^
+tests\unit\streamlit_app\test_revision.py:45: in screen
+    app.switch_page("app_pages/smart_revision.py").run()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\m3-backend\.venv\Lib\site-packages\streamlit\testing\v1\app_test.py:895: in switch_page
+    self._page_hash = self._resolve_page_hash(page_path_str)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\m3-backend\.venv\Lib\site-packages\streamlit\testing\v1\app_test.py:942: in _resolve_page_hash
+    raise ValueError(
+E   ValueError: Could not find a navigation page for 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\smart_revision.py'. AppTest.switch_page() matches registered script paths. If page registration depends on Session State, call AppTest.run() after updating the state and before switching. Known pages: ['J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\dashboard.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\todays_learning.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\home.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\knowledge_bank.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\notes.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\concepts.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\qa.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\memory_vault.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\memory_coach.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\study_coach.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\system_status.py'].
+---------------------------- Captured stderr call -----------------------------
+2026-12-27 21:31:25.569 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+____________ test_failed_rating_shows_error_and_retains_the_answer ____________
+tests\unit\streamlit_app\test_revision.py:246: in test_failed_rating_shows_error_and_retains_the_answer
+    app = screen()
+          ^^^^^^^^
+tests\unit\streamlit_app\test_revision.py:45: in screen
+    app.switch_page("app_pages/smart_revision.py").run()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\m3-backend\.venv\Lib\site-packages\streamlit\testing\v1\app_test.py:895: in switch_page
+    self._page_hash = self._resolve_page_hash(page_path_str)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\m3-backend\.venv\Lib\site-packages\streamlit\testing\v1\app_test.py:942: in _resolve_page_hash
+    raise ValueError(
+E   ValueError: Could not find a navigation page for 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\smart_revision.py'. AppTest.switch_page() matches registered script paths. If page registration depends on Session State, call AppTest.run() after updating the state and before switching. Known pages: ['J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\dashboard.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\todays_learning.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\home.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\knowledge_bank.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\notes.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\concepts.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\qa.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\memory_vault.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\memory_coach.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\study_coach.py', 'J:\\Android\\ClaudeCode\\ShabNaaz\\LearnFlow-AI\\.worktrees\\m3-ui-integration\\streamlit_app\\app_pages\\system_status.py'].
+---------------------------- Captured stderr call -----------------------------
+2026-12-27 21:31:25.937 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+=========================== short test summary info ===========================
+FAILED tests/unit/streamlit_app/test_revision.py::test_empty_and_source_change
+FAILED tests/unit/streamlit_app/test_revision.py::test_summary_only_after_last_rating
+FAILED tests/unit/streamlit_app/test_revision.py::test_count_retry_after_confirmation_never_resubmits
+FAILED tests/unit/streamlit_app/test_revision.py::test_failed_rating_shows_error_and_retains_the_answer
+======================== 4 failed, 28 passed in 3.01s =========================

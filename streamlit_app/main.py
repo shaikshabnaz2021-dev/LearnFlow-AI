@@ -87,6 +87,14 @@ page = st.navigation(
             help="FSRS-scheduled review session: rate recall and finish the due queue.",
         ),
         st.Page(
+            "app_pages/memory_coach.py",
+            visibility="hidden",
+            title="Memory coach",
+            icon=":material/psychology:",
+            url_path="memory_coach",
+            help="Due review cards and spaced-repetition statistics for today.",
+        ),
+        st.Page(
             "app_pages/active_recall_coach.py",
             title="Active Recall Coach",
             icon=":material/psychology_alt:",
@@ -158,14 +166,6 @@ page = st.navigation(
             help="Ask questions grounded in your imported sources with inline citations.",
         ),
         st.Page(
-            "app_pages/memory_coach.py",
-            visibility="hidden",
-            title="Memory coach",
-            icon=":material/psychology:",
-            url_path="memory_coach",
-            help="Due review cards and spaced-repetition statistics for today.",
-        ),
-        st.Page(
             "app_pages/system_status.py",
             visibility="hidden",
             title="System status",
@@ -182,20 +182,13 @@ page = st.navigation(
 
 # Sidebar brand header, FSRS due-card badge, and Any Topic Any Day CTA block.
 # Navigation links are auto-rendered by st.navigation(position="sidebar") above.
-render_sidebar(
-    show_due=page.url_path
-    not in (
-        "todays_learning",
-        "active_recall_coach",
-        "learning_history",
-        "memory_analytics",
-        "profile_settings",
-        "subscription_billing",
-    )
-)
+# Each of these screens renders its own due-card counts, so the sidebar badge
+# (and its extra API read) is suppressed there.
+_SIDEBAR_DUE_EXEMPT = {"todays_learning", "memory_vault", "smart_revision"}
+render_sidebar(show_due=page.url_path not in _SIDEBAR_DUE_EXEMPT)
 
 # Dashboard renders its own header via render_header(); other pages keep their title.
-if page.url_path not in ("", "dashboard"):
+if page.url_path != "dashboard":
     st.title(page.title, icon=page.icon)
 
 page.run()
