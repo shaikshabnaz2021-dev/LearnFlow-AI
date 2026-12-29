@@ -98,6 +98,13 @@ page = st.navigation(
             help="Due review cards and spaced-repetition statistics for today.",
         ),
         st.Page(
+            "app_pages/smart_revision.py",
+            title="Smart Revision",
+            icon=":material/replay:",
+            url_path="smart_revision",
+            help="FSRS-scheduled review session: rate recall and finish the due queue.",
+        ),
+        st.Page(
             "app_pages/study_coach.py",
             title="Study coach",
             icon=":material/event_note:",
