@@ -2,7 +2,6 @@
 
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import streamlit as st
 
@@ -44,6 +43,13 @@ page = st.navigation(
             icon=":material/auto_stories:",
             url_path="todays_learning",
             help="Switch topics, start a learning session and check reviews across all topics.",
+        ),
+        st.Page(
+            "app_pages/study_coach.py",
+            title="AI Study Coach",
+            icon=":material/school:",
+            url_path="study_coach",
+            help="Get advice for your active topic, review due cards and plan your pace.",
         ),
         st.Page(
             "app_pages/home.py",
@@ -108,7 +114,7 @@ page = st.navigation(
             "app_pages/study_coach.py",
             title="Study coach",
             icon=":material/event_note:",
-            url_path="study_coach",
+            url_path="study_plan",
             help="Today's study plan items and scheduled focus sessions.",
         ),
         st.Page(
