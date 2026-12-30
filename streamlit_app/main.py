@@ -2,7 +2,6 @@
 
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import streamlit as st
 
@@ -112,6 +111,36 @@ page = st.navigation(
             help="Today's study plan items and scheduled focus sessions.",
         ),
         st.Page(
+            "app_pages/active_recall_coach.py",
+            title="Active Recall Coach",
+            icon=":material/psychology_alt:",
+            url_path="active_recall_coach",
+        ),
+        st.Page(
+            "app_pages/learning_history.py",
+            title="Learning History",
+            icon=":material/history:",
+            url_path="learning_history",
+        ),
+        st.Page(
+            "app_pages/memory_analytics.py",
+            title="Memory Analytics",
+            icon=":material/monitoring:",
+            url_path="memory_analytics",
+        ),
+        st.Page(
+            "app_pages/profile_settings.py",
+            title="Profile & Settings",
+            icon=":material/manage_accounts:",
+            url_path="profile_settings",
+        ),
+        st.Page(
+            "app_pages/active_recall.py",
+            title="Active Recall",
+            icon=":material/quiz:",
+            url_path="active_recall",
+        ),
+        st.Page(
             "app_pages/system_status.py",
             title="System status",
             icon=":material/monitor_heart:",
@@ -127,7 +156,17 @@ page = st.navigation(
 
 # Sidebar brand header, FSRS due-card badge, and Any Topic Any Day CTA block.
 # Navigation links are auto-rendered by st.navigation(position="sidebar") above.
-render_sidebar(show_due=page.url_path not in ("todays_learning", "active_recall"))
+render_sidebar(
+    show_due=page.url_path
+    not in (
+        "todays_learning",
+        "active_recall",
+        "active_recall_coach",
+        "learning_history",
+        "memory_analytics",
+        "profile_settings",
+    )
+)
 
 # Dashboard renders its own header via render_header(); other pages keep their title.
 if page.url_path != "dashboard":
