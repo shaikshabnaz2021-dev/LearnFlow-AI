@@ -283,6 +283,8 @@ async def review_memory_card(
             detail="Rating must be 1 (Again), 2 (Hard), 3 (Good), or 4 (Easy)",
         )
 
+    now = datetime.utcnow()
+
     async with get_db_session() as session:
         card_repo = MemoryCardRepository(session)
         review_repo = ReviewLogRepository(session)
@@ -293,6 +295,26 @@ async def review_memory_card(
         if not card:
             raise HTTPException(status_code=404, detail="Memory card not found")
 
+        # Get the last review date for elapsed_days calculation (M3-F01 fix)
+        _lr_raw = getattr(card, 'fsrs_last_review', None)
+        last_review_date = _lr_raw if isinstance(_lr_raw, datetime) else card.fsrs_due
+
+        # Convert card to FSRS state
+        card_state = fsrs_service.get_state_from_card(card)
+
+        # Process review with FSRS, passing last_review_date for correct elapsed_days
+        fsrs_review = fsrs_service.review_card(
+            card_state, review_data.rating, now=now, last_review_date=last_review_date
+        )
+
+        # Determine status based on FSRS output
+        # State 0 (new), 1 (learning), 3 (relearning) → status = "learning"
+        # State 2 (review) with interval >= 1 → status = "review"
+        if fsrs_review.state == fsrs_service.REVIEW and fsrs_review.interval_days >= 1:
+            new_status = "review"
+        else:
+            new_status = "learning"
+
         # Create review log entry (captures state before review)
         review = await review_repo.create_review(
             user_id=UUID(current_user_id),
@@ -301,44 +323,53 @@ async def review_memory_card(
             elapsed_ms=review_data.elapsed_ms,
         )
 
-        # Convert card to FSRS state
-        card_state = fsrs_service.get_state_from_card(card)
-
-        # Process review with FSRS
-        fsrs_review = fsrs_service.review_card(card_state, review_data.rating)
-
-        # Update card with new FSRS state
-        updated_card = await card_repo.update_card_after_review(
-            card_id=UUID(card_id),
-            user_id=UUID(current_user_id),
-            rating=review_data.rating,
-            new_stability=int(fsrs_review.stability * 1000),
-            new_difficulty=int(fsrs_review.difficulty),
-            new_due=fsrs_review.due,
-        )
-
-        # Update review log with after state
+        # Update card atomically with all FSRS outputs (M3-F02)
         from sqlalchemy import update
 
+        updated_card_stmt = (
+            update(MemoryCard)
+            .where(MemoryCard.id == UUID(card_id), MemoryCard.user_id == UUID(current_user_id))
+            .values(
+                fsrs_stability=int(fsrs_review.stability * 1000),
+                fsrs_difficulty=max(0, min(10, round(fsrs_review.difficulty))),
+                fsrs_due=fsrs_review.due,
+                fsrs_last_review=now,
+                fsrs_reps=fsrs_review.reps,
+                fsrs_lapses=fsrs_review.lapses,
+                fsrs_scheduled_days=fsrs_review.scheduled_days,
+                status=new_status,
+                updated_at=now,
+            )
+            .returning(MemoryCard)
+        )
+        result = await session.execute(updated_card_stmt)
+        updated_card = result.scalar_one_or_none()
+
+        if not updated_card:
+            raise HTTPException(status_code=404, detail="Memory card not found or concurrent update")
+
+        # Update review log with after state
+        from sqlalchemy import update as sql_update
+
         stmt = (
-            update(ReviewLog)
+            sql_update(ReviewLog)
             .where(ReviewLog.id == review.id)
             .values(
                 fsrs_stability_after=int(fsrs_review.stability * 1000),
-                fsrs_difficulty_after=int(fsrs_review.difficulty),
+                fsrs_difficulty_after=max(0, min(10, round(fsrs_review.difficulty))),
                 fsrs_due_after=fsrs_review.due,
             )
         )
         await session.execute(stmt)
-        await session.commit()
-        await session.refresh(updated_card)
 
-        # Update concept mastery snapshot after review (OD-2/OD-4)
+        # Update concept mastery snapshot (OD-2/OD-4)
         if updated_card.concept_id:
             await _update_concept_mastery_snapshot(
                 session, UUID(current_user_id), updated_card.concept_id
             )
-            await session.commit()
+
+        await session.commit()
+        await session.refresh(updated_card)
 
     return CardReviewResponse(
         card=MemoryCardResponse.model_validate(updated_card),

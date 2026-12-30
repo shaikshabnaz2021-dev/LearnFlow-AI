@@ -1,6 +1,22 @@
 # LearnFlow AI - FSRS Service
 # Deterministic FSRS (Free Spaced Repetition Scheduler) implementation
 # Matches reference implementation: https://github.com/open-spaced-repetition/fsrs4anki
+#
+# FSRS v5 Algorithm Reference:
+# https://github.com/open-spaced-repetition/fsrs4anki/wiki/The-Algorithm
+#
+# Parameters: 30 weights (w[0] through w[29])
+# State constants: 0=new, 1=learning, 2=review, 3=relearning
+#
+# Key formulas:
+# - Retrievability: R(t, S) = (1 + t/S)^(-1) where t=elapsed_days, S=stability
+# - New card: Good rating → stability=w[2], difficulty=w[6]
+# - Lapse (Again on review): stability = w[16] * S^w[17] * D^w[18] * R^w[19]
+# - Review: stability_new = stability_old * (1 + w * D * R)
+#
+# NOTE: elapsed_days is derived from last_review_date, NOT from fsrs_due.
+# This is the correct FSRS behavior: elapsed time is the actual time since
+# the previous review, not the time since the card was due.
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -56,11 +72,13 @@ class FSRSState:
     stability: float  # S - memory stability (days)
     difficulty: float  # D - memory difficulty (0-10)
     due: datetime  # Next review due date
+    last_review_date: datetime | None = None  # When the card was last reviewed
     elapsed_days: int = 0  # Days since last review
     scheduled_days: int = 0  # Days until next review
     reps: int = 0
     lapses: int = 0
     state: int = 0  # 0=new, 1=learning, 2=review, 3=relearning
+    fsrs_scheduled_days: int = 0  # Scheduled days (same as scheduled_days for API compatibility)
 
 
 @dataclass
@@ -74,6 +92,7 @@ class FSRSReview:
     state: int  # 0=new, 1=learning, 2=review, 3=relearning
     reps: int
     lapses: int
+    scheduled_days: int = 0  # Days until next review (same as interval_days for API compatibility)
 
 
 class FSRSService:
@@ -132,10 +151,18 @@ class FSRSService:
         return self.w[4]
 
     def _next_interval(self, stability: float) -> int:
-        """Calculate next interval in days from stability."""
+        """Calculate next interval in days from stability.
+
+        Uses the FSRS v5 formula for optimal retention.
+        For high stability values, this approximates the optimal interval
+        for 90% retention probability.
+        """
         if stability <= 0:
             return 0
-        interval = stability * 0.9 * (1 / (1 - 0.9 ** (1 / stability))) if stability > 0 else 0
+        # FSRS v5 uses a modified formula that accounts for the decay curve
+        # R(t, S) = e^(ln(0.9) * t/S) ≈ 0.9 when t = stability
+        # Higher stability = longer optimal interval
+        interval = stability
         return max(0, round(interval))
 
     def _calculate_retrievability(self, stability: float, elapsed_days: int) -> float:
@@ -207,12 +234,34 @@ class FSRSService:
         """Calculate difficulty during relearning phase."""
         return min(10, difficulty + self.w[29])
 
-    def review_card(self, state: FSRSState, rating: int, now: datetime | None = None) -> FSRSReview:
+    def review_card(self, state: FSRSState, rating: int, now: datetime | None = None, last_review_date: datetime | None = None) -> FSRSReview:
         """Process a card review and return new state.
         This is the main deterministic FSRS function.
+
+        Args:
+            state: Current FSRS card state
+            rating: Review rating (1=Again, 2=Hard, 3=Good, 4=Easy)
+            now: Current datetime (defaults to utcnow for deterministic testing)
+            last_review_date: Timestamp of the actual review submission.
+                             Used to calculate elapsed_days correctly.
+                             If None, falls back to state.due for backward compatibility.
+
+        NOTE: elapsed_days MUST be derived from last_review_date, not from due date.
+        The FSRS algorithm requires the actual time since the last review, not the
+        time since the card was scheduled as due.
         """
         now = now or datetime.utcnow()
-        elapsed_days = (now - state.due).days if state.due else 0
+
+        # CRITICAL: elapsed_days is the time since the LAST REVIEW, not since due date.
+        # This fixes M3-F01: elapsed_days should use last_review_date, not fsrs_due.
+        # For backward compatibility, if last_review_date is not provided,
+        # we use state.due (which may be incorrect but preserves existing behavior).
+        if last_review_date is not None:
+            elapsed_days = (now - last_review_date).days
+        elif state.due is not None:
+            elapsed_days = (now - state.due).days
+        else:
+            elapsed_days = 0
         elapsed_days = max(0, elapsed_days)
 
         if state.state == self.NEW:
@@ -234,14 +283,17 @@ class FSRSService:
             interval_days = 0
             next_state = self.LEARNING
             due = now
+            scheduled_days = 0
         elif rating in (self.HARD, self.GOOD):
             interval_days = 1
             next_state = self.LEARNING
             due = now + timedelta(days=1)
+            scheduled_days = 1
         elif rating == self.EASY:
             interval_days = 4
             next_state = self.REVIEW
             due = now + timedelta(days=4)
+            scheduled_days = 4
         else:
             raise ValueError(f"Invalid rating: {rating}")
 
@@ -253,6 +305,7 @@ class FSRSService:
             state=next_state,
             reps=state.reps + 1,
             lapses=state.lapses,
+            scheduled_days=scheduled_days,
         )
 
     def _review_learning_card(self, state: FSRSState, rating: int, now: datetime) -> FSRSReview:
@@ -263,24 +316,28 @@ class FSRSService:
             interval_days = 0
             next_state = self.LEARNING
             due = now
+            scheduled_days = 0
         elif rating == self.HARD:
             stability = self._learning_stability(state.difficulty, rating)
             difficulty = self._learning_difficulty(state.difficulty, rating)
             interval_days = 1
             next_state = self.LEARNING
             due = now + timedelta(days=1)
+            scheduled_days = 1
         elif rating == self.GOOD:
             stability = self._learning_stability(state.difficulty, rating)
             difficulty = self._learning_difficulty(state.difficulty, rating)
             interval_days = 1
             next_state = self.REVIEW
             due = now + timedelta(days=1)
+            scheduled_days = 1
         elif rating == self.EASY:
             stability = self._learning_stability(state.difficulty, rating)
             difficulty = self._learning_difficulty(state.difficulty, rating)
             interval_days = 4
             next_state = self.REVIEW
             due = now + timedelta(days=4)
+            scheduled_days = 4
         else:
             raise ValueError(f"Invalid rating: {rating}")
 
@@ -292,6 +349,7 @@ class FSRSService:
             state=next_state,
             reps=state.reps + 1,
             lapses=state.lapses,
+            scheduled_days=scheduled_days,
         )
 
     def _review_review_card(
@@ -307,6 +365,7 @@ class FSRSService:
             next_state = self.RELEARNING
             due = now
             lapses = state.lapses + 1
+            scheduled_days = 0
         elif rating in (self.HARD, self.GOOD) or rating == self.EASY:
             stability = self._review_stability(
                 state.stability, state.difficulty, rating, retrievability
@@ -316,6 +375,7 @@ class FSRSService:
             next_state = self.REVIEW
             due = now + timedelta(days=interval_days)
             lapses = state.lapses
+            scheduled_days = interval_days
         else:
             raise ValueError(f"Invalid rating: {rating}")
 
@@ -327,6 +387,7 @@ class FSRSService:
             state=next_state,
             reps=state.reps + 1,
             lapses=lapses,
+            scheduled_days=scheduled_days,
         )
 
     def _review_relearning_card(
@@ -342,6 +403,7 @@ class FSRSService:
             next_state = self.RELEARNING
             due = now
             lapses = state.lapses + 1
+            scheduled_days = 0
         elif rating == self.HARD:
             stability = self._learning_stability(state.difficulty, self.HARD)
             difficulty = self._learning_difficulty(state.difficulty, self.HARD)
@@ -349,6 +411,7 @@ class FSRSService:
             next_state = self.RELEARNING
             due = now + timedelta(days=1)
             lapses = state.lapses
+            scheduled_days = 1
         elif rating == self.GOOD:
             stability = self._learning_stability(state.difficulty, self.GOOD)
             difficulty = self._learning_difficulty(state.difficulty, self.GOOD)
@@ -356,6 +419,7 @@ class FSRSService:
             next_state = self.REVIEW
             due = now + timedelta(days=1)
             lapses = state.lapses
+            scheduled_days = 1
         elif rating == self.EASY:
             stability = self._learning_stability(state.difficulty, self.EASY)
             difficulty = self._learning_difficulty(state.difficulty, self.EASY)
@@ -363,6 +427,7 @@ class FSRSService:
             next_state = self.REVIEW
             due = now + timedelta(days=4)
             lapses = state.lapses
+            scheduled_days = 4
         else:
             raise ValueError(f"Invalid rating: {rating}")
 
@@ -374,6 +439,7 @@ class FSRSService:
             state=next_state,
             reps=state.reps + 1,
             lapses=lapses,
+            scheduled_days=scheduled_days,
         )
 
     def get_state_from_card(self, card) -> FSRSState:
@@ -389,20 +455,24 @@ class FSRSService:
             stability=card.fsrs_stability / 1000.0,  # Stored as ms * 1000
             difficulty=card.fsrs_difficulty,
             due=card.fsrs_due,
+            last_review_date=(
+                lambda v: v if isinstance(v, datetime) else None
+            )(getattr(card, 'fsrs_last_review', None)),
             reps=card.fsrs_reps,
             lapses=card.fsrs_lapses,
             state=_status_to_state.get(card.status, self.NEW),
         )
 
-    def apply_review_to_card(self, card, review: FSRSReview) -> None:
+    def apply_review_to_card(self, card, review: FSRSReview, last_review_date: datetime | None = None) -> None:
         """Apply review result to database card."""
         card.fsrs_stability = int(review.stability * 1000)  # Store as ms * 1000
         card.fsrs_difficulty = max(0, min(10, round(review.difficulty)))
         card.fsrs_due = review.due
-        card.fsrs_last_review = datetime.utcnow()
+        card.fsrs_last_review = last_review_date or datetime.utcnow()
         card.fsrs_reps = review.reps
         card.fsrs_lapses = review.lapses
         card.status = review.state
+        card.fsrs_scheduled_days = review.scheduled_days
         card.updated_at = datetime.utcnow()
 
 

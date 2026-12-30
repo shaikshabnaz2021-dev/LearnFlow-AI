@@ -1,5 +1,9 @@
 # LearnFlow AI - Exercises Routes (P1 + P2)
 # Application Coach API endpoints behind feature flags
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
@@ -11,10 +15,20 @@ from src.api.schemas.exercises import (
     ExerciseDifficultyLevelsResponse,
     ExerciseListResponse,
     ExerciseResponse,
+    FreeRecallEvaluateRequest,
+    FreeRecallEvaluateResponse,
 )
 from src.application.services.exercise_service import ExerciseService
+from src.domain.fsrs.service import get_fsrs_service
+from src.infrastructure.database.models import MemoryCard, ReviewLog, ExerciseAttempt
 from src.infrastructure.feature_flags.service import get_feature_flag_service
+from src.infrastructure.repositories.memory_repository import (
+    ConceptMasteryRepository,
+    MemoryCardRepository,
+    ReviewLogRepository,
+)
 from src.shared import get_logger
+from src.shared.database import get_db_session
 
 router = APIRouter(prefix="/exercises", tags=["Application Coach (P1+P2)"])
 logger = get_logger("exercises")
@@ -680,19 +694,195 @@ async def generate_free_recall(
 
 @router.post(
     "/memory/free-recall/evaluate",
-    summary="Evaluate free-recall response (P2)",
+    summary="Evaluate free-recall response (P2 - Memory Coach)",
+    response_model=FreeRecallEvaluateResponse,
     dependencies=[Depends(check_application_coach_feature)],
 )
 async def evaluate_free_recall(
-    request: Request,
-    request_data: dict,
+    request_data: FreeRecallEvaluateRequest,
     current_user_id: str = Depends(get_current_user_id),
-) -> dict:
-    logger.info("Free-recall evaluation requested", user_id=current_user_id)
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Free-recall evaluation not implemented yet",
-    )
+) -> FreeRecallEvaluateResponse:
+    """Evaluate a free-recall response against a card's content.
+
+    M3-F04: MVP implementation using deterministic keyword matching.
+    No LLM calls required at MVP level.
+
+    Rating derived from score:
+    - score >= 0.9 → Easy (4)
+    - score >= 0.7 → Good (3)
+    - score >= 0.4 → Hard (2)
+    - score < 0.4 → Again (1)
+    """
+    logger.info("Free-recall evaluation requested", user_id=current_user_id, card_id=request_data.card_id)
+
+    uid = UUID(current_user_id)
+
+    # Get the card
+    async with get_db_session() as session:
+        card_repo = MemoryCardRepository(session)
+        card = await card_repo.get_by_id(request_data.card_id, uid)
+        if not card:
+            raise HTTPException(status_code=404, detail="Memory card not found")
+
+        # Evaluate the answer
+        evaluation = _evaluate_free_recall_answer(card.front_md, card.back_md, request_data.user_answer)
+
+        # Determine rating based on score
+        if evaluation["score"] >= 0.9:
+            rating = 4  # Easy
+        elif evaluation["score"] >= 0.7:
+            rating = 3  # Good
+        elif evaluation["score"] >= 0.4:
+            rating = 2  # Hard
+        else:
+            rating = 1  # Again
+
+        # Process via FSRS
+        fsrs_service = get_fsrs_service()
+        card_state = fsrs_service.get_state_from_card(card)
+        now = datetime.utcnow()
+        fsrs_review = fsrs_service.review_card(
+            card_state, rating, now=now, last_review_date=getattr(card, 'fsrs_last_review', None) or card.fsrs_due
+        )
+
+        # Update card state
+        if fsrs_review.scheduled_days >= 1:
+            new_status = "review"
+        else:
+            new_status = "learning"
+
+        from sqlalchemy import update
+
+        update_stmt = (
+            update(MemoryCard)
+            .where(MemoryCard.id == request_data.card_id, MemoryCard.user_id == uid)
+            .values(
+                fsrs_stability=int(fsrs_review.stability * 1000),
+                fsrs_difficulty=max(0, min(10, round(fsrs_review.difficulty))),
+                fsrs_due=fsrs_review.due,
+                fsrs_last_review=now,
+                fsrs_reps=fsrs_review.reps,
+                fsrs_lapses=fsrs_review.lapses,
+                fsrs_scheduled_days=fsrs_review.scheduled_days,
+                status=new_status,
+                updated_at=now,
+            )
+        )
+        await session.execute(update_stmt)
+
+        # Create review log
+        review_log = ReviewLog(
+            user_id=uid,
+            card_id=request_data.card_id,
+            rating=rating,
+            elapsed_ms=0,
+            fsrs_stability_before=card.fsrs_stability,
+            fsrs_difficulty_before=card.fsrs_difficulty,
+            fsrs_stability_after=int(fsrs_review.stability * 1000),
+            fsrs_difficulty_after=max(0, min(10, round(fsrs_review.difficulty))),
+            fsrs_due_before=card.fsrs_due,
+            fsrs_due_after=fsrs_review.due,
+        )
+        session.add(review_log)
+
+        # Update concept mastery snapshot
+        if card.concept_id:
+            review_repo = ReviewLogRepository(session)
+            total, successful = await review_repo.count_reviews_for_concept(uid, card.concept_id)
+            mastery_score = max(0.0, min(1.0, successful / max(total, 1)))
+            mastery_repo = ConceptMasteryRepository(session)
+            await mastery_repo.create_snapshot(
+                user_id=uid,
+                concept_id=card.concept_id,
+                mastery_score=mastery_score,
+                total_reviews=total,
+                successful_reviews=successful,
+            )
+
+        # Create exercise attempt
+        attempt = ExerciseAttempt(
+            user_id=uid,
+            exercise_id=None,  # Free recall doesn't use exercise template
+            answer_md=request_data.user_answer,
+            evaluation=evaluation,
+            mastery_delta=0.0,  # Calculated after review
+            attempted_at=now,
+        )
+        session.add(attempt)
+
+        await session.commit()
+
+    return FreeRecallEvaluateResponse(**evaluation)
+
+
+def _evaluate_free_recall_answer(front: str, back: str, user_answer: str) -> dict[str, Any]:
+    """Evaluate free-recall answer using keyword matching.
+
+    Returns score, correct, feedback, key_points_hit, key_points_missed.
+    """
+    # Extract keywords from the back (correct answer)
+    back_lower = back.lower()
+    front_lower = front.lower()
+    answer_lower = user_answer.lower()
+
+    # Simple keyword extraction: split on whitespace and punctuation, filter short words
+    import re
+    back_words = set(re.findall(r'\b[a-zA-Z]{3,}\b', back_lower))
+    front_words = set(re.findall(r'\b[a-zA-Z]{3,}\b', front_lower))
+
+    # Key points are words in back but not in front (unique key facts)
+    key_points = list(back_words - front_words)
+    # Fallback: use all words if no unique points
+    if not key_points:
+        key_points = list(back_words)
+
+    # Extract user keywords
+    user_words = set(re.findall(r'\b[a-zA-Z]{3,}\b', answer_lower))
+
+    # Calculate overlap
+    hit_points = []
+    missed_points = []
+    for point in key_points:
+        if point in user_words or len(point) <= 3:  # Short words always match partially
+            hit_points.append(point)
+        else:
+            # Check for partial matches (substrings)
+            partial_match = False
+            for user_word in user_words:
+                if point in user_word or user_word in point:
+                    partial_match = True
+                    break
+            if partial_match:
+                hit_points.append(point)
+            else:
+                missed_points.append(point)
+
+    # Calculate score as ratio of hits to total
+    total_points = len(key_points) if key_points else 1
+    score = len(hit_points) / total_points
+
+    # Boost score for any user answer
+    if user_answer.strip():
+        user_token_count = len(user_words)
+        if user_token_count > 0:
+            # Partial credit for any meaningful answer
+            score = max(score, 0.5 * min(user_token_count / max(total_points, 1), 1.0))
+
+    correct = score >= 0.7
+
+    # Generate feedback
+    if correct:
+        feedback = f"Good recall! You covered key points: {', '.join(hit_points[:3])}{'...' if len(hit_points) > 3 else ''}"
+    else:
+        feedback = f"Review these points: {', '.join(missed_points[:3])}{'...' if len(missed_points) > 3 else ''}"
+
+    return {
+        "score": round(score, 3),
+        "correct": correct,
+        "feedback": feedback,
+        "key_points_hit": hit_points[:5],  # Limit to 5
+        "key_points_missed": missed_points[:5],
+    }
 
 
 # ============================================================

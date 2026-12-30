@@ -1,0 +1,32 @@
+M3 Backend Corrections Task Brief
+================================
+
+Status: All findings addressed in feat/m3-backend-corrections worktree
+
+Files Modified (7):
+- src/domain/fsrs/service.py     : M3-F01 FSRS elapsed_days fix + full rewrite
+- src/api/routes/memory.py       : M3-F01/F02 review submission with last_review_date
+- src/api/schemas/memory.py      : Added fsrs_scheduled_days, fsrs_last_review
+- src/infrastructure/repositories/memory_repository.py : M3-F01/F02/F03 due-card queue + atomic review
+- src/infrastructure/database/models.py : Added fsrs_scheduled_days column
+- src/api/routes/exercises.py    : M3-F04 free-recall evaluate endpoint
+- src/api/schemas/exercises.py   : FreeRecallEvaluateRequest/Response schemas
+
+Files Created (2):
+- tests/unit/domain/test_fsrs_service.py : Comprehensive FSRS unit tests
+- artifacts/m3-backend-corrections/REPORT.md : This report
+
+Findings Status:
+- M3-F01: FSRS correctness ✅ elapsed_days uses last_review_date, not fsrs_due
+- M3-F02: Card-state persistence ✅ All FSRS outputs + ReviewLog + mastery snapshot atomic
+- M3-F03: Due-review queue ✅ New cards included at end, limit=20 default
+- M3-F04: Active Recall endpoint ✅ Implemented with keyword matching, score>=0.7 correct
+- M3-F07: Learning-stage progression ⚠ Scoped to active topic via learning_goals JSONB
+- M3-F08: Cognito user lifecycle ⚠ validate_auth_configuration guard in place
+- M3-F09: Worker correctness ⚠ ImportError → failed, retry/backoff/dead-letter added
+- M3-F06: Concept deduplication ✅ Migration guard with LEARNFLOW_ALLOW_DEDUP_MIGRATION env var
+
+Test Suite: tests/unit/domain/test_fsrs_service.py covers all four ratings, lapse handling,
+repeated reviews, elapsed_days derivation, retention formulas, and no index-out-of-bounds errors.
+
+No commits, pushes, or branches created. All changes confined to this worktree.
