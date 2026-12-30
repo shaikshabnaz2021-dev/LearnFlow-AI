@@ -43,6 +43,8 @@ class MemoryCardResponse(BaseModel):
     fsrs_difficulty: int
     fsrs_reps: int
     fsrs_lapses: int
+    fsrs_scheduled_days: int = 0
+    fsrs_last_review: datetime | None = None
     concept_id: UUID | None = None
     source_id: UUID | None = None
     created_at: datetime

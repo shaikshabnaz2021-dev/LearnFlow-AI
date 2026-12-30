@@ -70,3 +70,22 @@ class ExerciseAttemptListResponse(BaseModel):
 
     items: list[ExerciseAttemptResponse]
     pagination: dict[str, Any]
+
+
+class FreeRecallEvaluateRequest(BaseModel):
+    """Request to evaluate free-recall answer."""
+
+    card_id: UUID
+    user_answer: str = Field(..., min_length=1, max_length=10000)
+
+
+class FreeRecallEvaluateResponse(BaseModel):
+    """Response from free-recall evaluation."""
+
+    score: float = Field(..., ge=0.0, le=1.0, description="Score between 0.0 and 1.0")
+    correct: bool = Field(..., description="True if score >= 0.7")
+    feedback: str = Field(..., description="Feedback on the answer")
+    key_points_hit: list[str] = Field(default_factory=list, description="Key points correctly recalled")
+    key_points_missed: list[str] = Field(default_factory=list, description="Key points not recalled")
+
+    model_config = ConfigDict(from_attributes=True)

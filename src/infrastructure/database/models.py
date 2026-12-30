@@ -563,6 +563,7 @@ class MemoryCard(Base):
     )
     fsrs_reps: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     fsrs_lapses: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    fsrs_scheduled_days: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

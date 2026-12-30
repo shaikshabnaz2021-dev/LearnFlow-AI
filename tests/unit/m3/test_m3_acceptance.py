@@ -1,4 +1,4 @@
-﻿# LearnFlow AI - M3 Backend Acceptance Tests
+# LearnFlow AI - M3 Backend Acceptance Tests
 # feat-003: 7 acceptance scenarios per plan.md item 10
 #
 # All tests are unit tests (no live DB) using FastAPI TestClient with mocked
@@ -606,7 +606,10 @@ class TestFSRSLapseHandling:
         mock_review_repo.create_review = AsyncMock(return_value=fake_review_log)
 
         mock_db_session = AsyncMock()
-        mock_db_session.execute = AsyncMock(return_value=MagicMock())
+        # Mock session.execute(..).scalar_one_or_none() to return updated_card
+        _exec_result = MagicMock()
+        _exec_result.scalar_one_or_none = MagicMock(return_value=updated_card)
+        mock_db_session.execute = AsyncMock(return_value=_exec_result)
         mock_db_session.commit = AsyncMock()
         mock_db_session.refresh = AsyncMock()
 
