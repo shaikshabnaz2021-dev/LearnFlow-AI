@@ -8,6 +8,7 @@ from hashlib import sha256
 import streamlit as st
 
 from streamlit_app import api
+from streamlit_app.components.api_state import render_error
 from streamlit_app.components.revision_session import render_session
 from streamlit_app.revision import RevisionError, RevisionSession, revision_api
 
@@ -28,9 +29,7 @@ with st.skeleton(height=360):
             st.session_state.revision_batch = RevisionSession(revision_api())
         batch: RevisionSession = st.session_state.revision_batch
     except RevisionError as error:
-        st.error(
-            f"{error}. Check your connection or try again.", title="Could not load the review queue"
-        )
+        render_error(str(error), "Review queue unavailable")
         # A native button already reruns the script, including the failed GET.
         st.button("Try again", icon=":material/refresh:")
     else:
@@ -43,6 +42,6 @@ with st.skeleton(height=360):
             try:
                 batch.total = batch.client.total_due()
             except RevisionError as error:
-                st.error(f"{error}.", title="Could not refresh the cross-topic due count")
+                render_error(str(error), "Cross-topic due count unavailable")
                 st.button("Retry count", icon=":material/refresh:")
         render_session(batch)

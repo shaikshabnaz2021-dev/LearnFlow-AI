@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from streamlit_app.api import api_base_url, get_endpoint
+from streamlit_app import api
 
 
 def _initial(name: str) -> str:
@@ -16,12 +16,15 @@ def _initial(name: str) -> str:
     return (name.strip() or "U")[0].upper()
 
 
-def render_header() -> None:
+def render_header(*, queue_synced: bool = False) -> None:
     """Render the dashboard header with user greeting and profile pill."""
     with st.skeleton(height=56):
-        result = get_endpoint(api_base_url(), "/auth/me")
+        result = api.get_endpoint(api.api_base_url(), "/auth/me")
 
     left_col, right_col = st.columns([3, 1])
+    tagline = "Study any topic at your own pace"
+    if queue_synced and result["ok"]:
+        tagline = f"Adaptive FSRS queue synced · {tagline}"
 
     with left_col:
         if result["ok"] and result["data"]:
@@ -37,7 +40,7 @@ def render_header() -> None:
                         </span>
                     </p>
                     <p class="lf-label-sm" style="margin-top:6px;">
-                        Adaptive FSRS queue synced &nbsp;·&nbsp; Study any topic at your own pace
+                        {tagline}
                     </p>
                 </div>
                 """,
@@ -45,18 +48,18 @@ def render_header() -> None:
             )
         else:
             st.markdown(
-                """
+                f"""
                 <div class="lf-header">
                     <p class="lf-welcome-text">Welcome back 👋</p>
                     <p class="lf-label-sm" style="margin-top:6px;">
-                        Adaptive FSRS queue synced
+                        {tagline}
                     </p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
             if not result["ok"]:
-                st.caption(f"Profile unavailable: {result['error']}")
+                st.caption("Profile unavailable.")
 
     with right_col:
         if result["ok"] and result["data"]:

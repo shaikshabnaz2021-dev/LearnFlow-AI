@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import streamlit as st
 
-from streamlit_app.api import api_base_url, get_endpoint, unreachable_alert
+from streamlit_app.api import get_endpoint
 from streamlit_app.components.notes_viewer import render_notes_list
-from streamlit_app.api_fixture_layer import is_fixture_response, render_fixture_banner
 
 # Optional source filter passed from the Knowledge Bank page
 source_filter = st.session_state.get("notes_source_filter")
@@ -19,6 +18,9 @@ with col_clear:
     if source_filter and st.button("Clear filter"):
         st.session_state.pop("notes_source_filter", None)
         st.rerun()
+
+if message := st.session_state.pop("note_confirmation", None):
+    st.success(message)
 
 if st.button("Refresh notes", icon=":material/refresh:"):
     get_endpoint.clear()

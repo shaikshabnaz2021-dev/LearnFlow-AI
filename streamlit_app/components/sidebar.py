@@ -16,36 +16,31 @@ from __future__ import annotations
 
 import streamlit as st
 
-from streamlit_app.api import api_base_url, get_endpoint
+from streamlit_app import api
+from streamlit_app.components.smart_revision import due_count
 
 
 def _due_count() -> int:
-    """Return the FSRS due-card count, non-blocking (returns 0 on error)."""
-    result = get_endpoint(api_base_url(), "/memory/cards/due")
-    if not result["ok"]:
-        return 0
-    payload = result["data"] or {}
-    items = payload.get("items") if isinstance(payload, dict) else payload
-    if isinstance(items, list):
-        return len(items)
-    if isinstance(payload, dict):
-        return int(payload.get("total", 0))
-    return 0
+    """Hide the badge when the queue is unavailable."""
+    return due_count(api.get_endpoint(api.api_base_url(), "/memory/cards/due")) or 0
 
 
 _SIDEBAR_CSS = """
 <style>
 /* Active page indicator: highlight the current nav link */
 [data-testid="stSidebarNav"] a[aria-current="page"] {
-    background-color: var(--lf-primary) !important;
+    background-color: var(--lf-primary-container) !important;
     color: white !important;
     border-radius: 8px;
 }
 /* Hover styling for sidebar nav links */
-[data-testid="stSidebarNav"] a:hover {
+[data-testid="stSidebarNav"] a:is(:hover, :focus-visible) {
     background-color: var(--lf-primary-soft) !important;
     color: var(--lf-primary) !important;
     border-radius: 8px;
+}
+[data-testid="stSidebarNav"] a:is([aria-current="page"], :hover, :focus-visible) * {
+    color: inherit !important;
 }
 </style>
 """

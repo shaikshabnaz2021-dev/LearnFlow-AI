@@ -18,14 +18,14 @@ from __future__ import annotations
 
 import streamlit as st
 
-from streamlit_app.api import api_base_url, get_endpoint
+from streamlit_app import api
 from streamlit_app.components.api_state import render_error
 
 
 def render_learning_progress() -> None:
     """Render the Learning Progress stats card."""
     with st.skeleton(height=120):
-        result = get_endpoint(api_base_url(), "/analytics/dashboard")
+        result = api.get_endpoint(api.api_base_url(), "/analytics/dashboard")
 
     st.markdown(
         """
@@ -50,8 +50,8 @@ def render_learning_progress() -> None:
 
     # "Last 30 days" sub-label.
     st.caption(
-        "<span style=\"font-size:12px; font-family:'Source Code Pro',monospace;"
-        ' color:var(--lf-outline);">Last 30 days</span>',
+        "<span style=\"font-size:14px; font-family:'Source Code Pro',monospace;"
+        ' color:var(--lf-on-surface-variant);">Last 30 days</span>',
         unsafe_allow_html=True,
     )
 
@@ -68,7 +68,7 @@ def render_learning_progress() -> None:
     _metric_html = """
 <div style="background:var(--lf-surface-container); border-radius:10px;
             padding:12px; display:flex; flex-direction:column; gap:4px;">
-    <span style="font-size:12px; color:var(--lf-on-surface-variant); font-weight:500;">
+    <span style="font-size:14px; color:var(--lf-on-surface-variant); font-weight:500;">
         {label}
     </span>
     <span style="font-size:24px; font-weight:400; font-family:'Alata',sans-serif;

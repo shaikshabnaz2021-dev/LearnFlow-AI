@@ -28,7 +28,7 @@ def switcher(client: LearningAPI, topic: Topic | None) -> None:
         )
         st.page_link(
             "app_pages/knowledge_bank.py",
-            label="Open Knowledge Bank",
+            label="Open Knowledge Bank" if topic else "Import your first source",
             icon=":material/library_books:",
         )
         return
@@ -65,10 +65,10 @@ def topic_card(client: LearningAPI) -> Topic | None:
             try:
                 topic = client.topic()
             except LearningError as error:
-                render_error(str(error))
-                if error.status == 404:
-                    switcher(client, None)
-                return None
+                if error.status != 404:
+                    render_error(str(error))
+                    return None
+                topic = None
         if topic:
             st.html(f'<div class="lf-display">{escape(topic.topic_name or "Untitled topic")}</div>')
             with st.popover(
@@ -205,7 +205,7 @@ def revision(client: LearningAPI) -> None:
                 f"<span>{'card' if due == 1 else 'cards'} due across all topics</span></div>"
             )
             st.page_link(
-                "app_pages/memory_coach.py",
+                "app_pages/smart_revision.py",
                 label="Open review queue",
                 icon=":material/arrow_forward:",
             )

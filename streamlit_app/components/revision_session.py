@@ -144,6 +144,8 @@ def _summary(batch: RevisionSession) -> None:
 
 
 def render_session(batch: RevisionSession) -> None:
+    if batch.total is None and not batch.queue and not batch.reviewed:
+        return
     _progress(batch)
     if batch.reviewed:
         last = batch.reviewed[-1]
@@ -163,8 +165,11 @@ def render_session(batch: RevisionSession) -> None:
 
     if batch.reviewed:
         _summary(batch)
-    else:
+    elif batch.total == 0:
         render_empty("No cards due right now. Your next reviews will appear here when due.")
+    if batch.total is None:
+        # The page offers a single count retry, preserving confirmed reviews.
+        return
     label = "Review next batch" if batch.total else "Check for due cards"
     if batch.client.development and batch.reviewed:
         label = "Restart sample session"

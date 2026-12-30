@@ -11,50 +11,23 @@ from typing import Any
 
 import streamlit as st
 
-from streamlit_app.api import api_base_url, api_auth_headers
-from streamlit_app.components.api_state import render_error, render_empty, render_placeholder
+from streamlit_app import api
 from streamlit_app.api_fixture_layer import (
     get_or_fixture,
-    get_fixture_direct,
     is_fixture_response,
     render_fixture_banner,
 )
+from streamlit_app.components.api_state import render_empty, render_request_error
 
 
 def _get_endpoint(base_url: str, path: str) -> dict[str, Any]:
-    """Thin wrapper that imports get_endpoint at call time to avoid circular imports."""
-    from streamlit_app.api import get_endpoint  # noqa: PLC0415
-    return get_or_fixture(base_url, path, get_endpoint_fn=get_endpoint)
+    return get_or_fixture(base_url, path, get_endpoint_fn=api.get_endpoint)
 
 
-def _post_endpoint(base_url: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:
-    from streamlit_app.api import post_endpoint  # noqa: PLC0415
-    return post_endpoint(base_url, path, payload)
-
-
-def _patch_note(note_id: str, payload: dict[str, Any]) -> dict[str, Any]:
-    """PATCH a note; returns a result envelope."""
-    import httpx  # noqa: PLC0415
-
-    url = api_base_url().rstrip("/") + f"/notes/{note_id}"
-    try:
-        # Use a fresh client for PATCH since the api module only exposes GET/POST
-        with httpx.Client(timeout=10.0) as client:
-            resp = client.patch(url, json=payload, headers=api_auth_headers())
-    except httpx.HTTPError as exc:
-        return {"ok": False, "status_code": None, "data": None, "error": str(exc)}
-
-    if resp.status_code != 200:
-        try:
-            detail = resp.json().get("detail", f"HTTP {resp.status_code}")
-        except Exception:
-            detail = f"HTTP {resp.status_code}"
-        return {"ok": False, "status_code": resp.status_code, "data": None, "error": detail}
-    try:
-        data = resp.json()
-    except Exception:
-        return {"ok": False, "status_code": 200, "data": None, "error": "Non-JSON response"}
-    return {"ok": True, "status_code": 200, "data": data, "error": None}
+def _refresh_notes(message: str) -> None:
+    api.get_endpoint.clear()
+    st.session_state["note_confirmation"] = message
+    st.rerun()
 
 
 def render_note_card(note: dict[str, Any], *, show_edit: bool = True, key_prefix: str = "") -> None:
@@ -84,13 +57,13 @@ def render_note_card(note: dict[str, Any], *, show_edit: bool = True, key_prefix
             for claim_id, chunk_id in citations.items():
                 st.markdown(
                     f'<span class="lf-chip lf-chip-surface">{claim_id}</span> → '
-                    f'<code>{chunk_id[:8]}…</code>',
+                    f"<code>{chunk_id[:8]}…</code>",
                     unsafe_allow_html=True,
                 )
 
     # Inline edit
     if show_edit and note_id:
-        _render_inline_edit(note_id, title, content_md, citations, key_prefix=key_prefix)
+        _render_inline_edit(note_id, title, content_md, key_prefix=key_prefix)
 
     # Version history
     if note_id:
@@ -101,7 +74,6 @@ def _render_inline_edit(
     note_id: str,
     current_title: str,
     current_content: str,
-    current_citations: dict[str, str],
     *,
     key_prefix: str,
 ) -> None:
@@ -126,28 +98,30 @@ def _render_inline_edit(
             if not patch_payload:
                 st.info("No changes to save.")
             else:
-                result = _patch_note(note_id, patch_payload)
+                result = api.patch_endpoint(api.api_base_url(), f"/notes/{note_id}", patch_payload)
                 if result["ok"]:
-                    st.success("Note updated.")
                     st.session_state[edit_key] = False
-                    # Clear any cached data for this note
-                    from streamlit_app.api import get_endpoint  # noqa: PLC0415
-                    get_endpoint.clear()
+                    _refresh_notes("Note updated.")
                 else:
-                    render_error(result["error"], label="Could not save changes")
+                    render_request_error(result, "Could not save changes")
 
 
 def _render_version_history(note_id: str, *, key_prefix: str) -> None:
     """Render a version-history expander for a note."""
-    with st.expander("🕐 Version history", expanded=False):
+    history = st.expander(
+        "🕐 Version history", key=f"{key_prefix}versions_{note_id}", on_change="rerun"
+    )
+    if not history.open:
+        return
+    with history:
         with st.spinner("Loading versions…"):
-            result = _get_endpoint(api_base_url(), f"/notes/{note_id}/versions")
+            result = _get_endpoint(api.api_base_url(), f"/notes/{note_id}/versions")
 
         if is_fixture_response(result):
             render_fixture_banner()
 
         if not result["ok"]:
-            render_error(result["error"], label="Could not load version history")
+            render_request_error(result, "Could not load version history")
             return
 
         payload = result["data"] or {}
@@ -160,7 +134,6 @@ def _render_version_history(note_id: str, *, key_prefix: str) -> None:
             ver_num = version_item.get("version", "?")
             ver_title = version_item.get("title") or "Untitled"
             ver_created = version_item.get("created_at", "")
-            ver_id = version_item.get("id", "")
 
             col_v, col_t, col_d, col_btn = st.columns([1, 5, 3, 2])
             col_v.markdown(f"**v{ver_num}**")
@@ -168,15 +141,13 @@ def _render_version_history(note_id: str, *, key_prefix: str) -> None:
             col_d.caption(ver_created[:10] if ver_created else "")
             restore_key = f"{key_prefix}restore_{note_id}_{ver_num}"
             if col_btn.button("Restore", key=restore_key):
-                restore_result = _post_endpoint(
-                    api_base_url(), f"/notes/{note_id}/restore", {"version": ver_num}
+                restore_result = api.post_endpoint(
+                    api.api_base_url(), f"/notes/{note_id}/restore", {"version": ver_num}
                 )
                 if restore_result["ok"]:
-                    st.success(f"Restored to version {ver_num}.")
-                    from streamlit_app.api import get_endpoint  # noqa: PLC0415
-                    get_endpoint.clear()
+                    _refresh_notes(f"Restored to version {ver_num}.")
                 else:
-                    render_error(restore_result["error"], label=f"Could not restore v{ver_num}")
+                    render_request_error(restore_result, f"Could not restore v{ver_num}")
 
 
 def render_notes_list(source_id: str | None = None, *, key_prefix: str = "") -> None:
@@ -186,7 +157,7 @@ def render_notes_list(source_id: str | None = None, *, key_prefix: str = "") -> 
     ``GET /sources/{source_id}/notes`` (single-note response).
     Otherwise ``GET /notes`` (paginated list) is used.
     """
-    base = api_base_url()
+    base = api.api_base_url()
 
     if source_id:
         with st.spinner("Loading notes…"):
@@ -197,7 +168,7 @@ def render_notes_list(source_id: str | None = None, *, key_prefix: str = "") -> 
             if result.get("status_code") == 404:
                 render_empty("No notes generated for this source yet.")
             else:
-                render_error(result["error"], label="Could not load notes")
+                render_request_error(result, "Could not load notes")
             return
         note = result["data"]
         if not note:
@@ -212,7 +183,7 @@ def render_notes_list(source_id: str | None = None, *, key_prefix: str = "") -> 
     if is_fixture_response(result):
         render_fixture_banner()
     if not result["ok"]:
-        render_error(result["error"], label="Could not load notes")
+        render_request_error(result, "Could not load notes")
         return
 
     payload = result["data"] or {}
@@ -223,5 +194,7 @@ def render_notes_list(source_id: str | None = None, *, key_prefix: str = "") -> 
 
     for note in items:
         with st.container(border=True):
-            render_note_card(note, show_edit=True, key_prefix=f"{key_prefix}note_{note.get('id', '')}_")
+            render_note_card(
+                note, show_edit=True, key_prefix=f"{key_prefix}note_{note.get('id', '')}_"
+            )
         st.divider()

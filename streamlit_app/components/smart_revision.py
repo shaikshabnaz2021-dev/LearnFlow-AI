@@ -10,17 +10,27 @@ API calls:
 
 from __future__ import annotations
 
+from typing import Any
+
 import streamlit as st
 
-from streamlit_app.api import api_base_url, get_endpoint
+from streamlit_app import api
 from streamlit_app.components.api_state import render_empty, render_error
 
 
-def render_smart_revision() -> None:
+def due_count(result: dict[str, Any]) -> int | None:
+    """The queue can contain only one page of a larger due total."""
+    data = result.get("data") if result.get("ok") else None
+    total = data.get("total_due") if isinstance(data, dict) else None
+    return total if type(total) is int and total >= 0 else None
+
+
+def render_smart_revision(due_result: dict[str, Any] | None = None) -> None:
     """Render the Smart Revision card."""
     with st.skeleton(height=120):
-        due_result = get_endpoint(api_base_url(), "/memory/cards/due")
-        stats_result = get_endpoint(api_base_url(), "/memory/reviews/stats")
+        if due_result is None:
+            due_result = api.get_endpoint(api.api_base_url(), "/memory/cards/due")
+        stats_result = api.get_endpoint(api.api_base_url(), "/memory/reviews/stats")
 
     st.markdown(
         """
@@ -41,7 +51,10 @@ def render_smart_revision() -> None:
     if not isinstance(items, list):
         items = []
 
-    total_due = len(items)
+    total_due = due_count(due_result)
+    if total_due is None:
+        st.warning("Review count unavailable.")
+        return
 
     if total_due == 0:
         render_empty("No cards due for review today. Great work! 🎉")
@@ -63,6 +76,8 @@ def render_smart_revision() -> None:
                 status_counts[s] = status_counts.get(s, 0) + 1
 
         if status_counts:
+            if len(items) < total_due:
+                st.caption(f"Status for the first {len(items)} cards")
             cols = st.columns(len(status_counts))
             for col, (status, count) in zip(cols, status_counts.items(), strict=False):
                 col.metric(status.title(), count)
@@ -90,5 +105,5 @@ def render_smart_revision() -> None:
                 )
 
         st.divider()
-        if st.button("Start Revision →", type="primary", use_container_width=True):
+        if st.button("Start Revision →", type="primary", width="stretch"):
             st.switch_page("app_pages/smart_revision.py")
