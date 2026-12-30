@@ -31,8 +31,11 @@ from src.shared import get_logger
 from src.shared.database import get_db_session
 from src.shared.exceptions import (
     AuthenticationError,
+    ConfigurationError,
+    DuplicateResourceError,
     InvalidCredentialsError,
     TokenRevokedError,
+    ValidationError,
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -78,6 +81,12 @@ async def login(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
+        )
+    except ConfigurationError as e:
+        logger.error("Login rejected - auth not configured", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication is not configured for this environment",
         )
     except Exception as e:
         logger.error("Login error", email=login_data.email, error=str(e))
@@ -170,11 +179,35 @@ async def signup(
                 "weekly_time_budget_minutes": signup_data.weekly_time_budget_minutes,
             },
         )
+        if not tokens.get("access_token"):
+            # User stored but pending confirmation (Cognito verification flow).
+            raise HTTPException(
+                status_code=status.HTTP_202_ACCEPTED,
+                detail="Signup received; email verification is required before login",
+            )
         return TokenResponse(
             access_token=tokens["access_token"],
             refresh_token=tokens.get("refresh_token"),
             id_token=tokens.get("id_token"),
             expires_in=tokens.get("expires_in", 3600),
+        )
+    except DuplicateResourceError:
+        logger.warning("Signup failed - email already registered", email=signup_data.email)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists",
+        )
+    except ConfigurationError as e:
+        logger.error("Signup rejected - auth not configured", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication is not configured for this environment",
+        )
+    except ValidationError as e:
+        logger.warning("Signup rejected - password policy", email=signup_data.email)
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=e.message,
         )
     except Exception as e:
         logger.error("Signup failed", error=str(e))
@@ -205,6 +238,17 @@ async def password_reset(
     try:
         await cognito.forgot_password(reset_data.email)
         return {"message": "Password reset email sent"}
+    except ConfigurationError as e:
+        logger.error("Password reset rejected - auth not configured", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication is not configured for this environment",
+        )
+    except NotImplementedError:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="Password reset requires AWS Cognito and is unavailable in this mode",
+        )
     except Exception as e:
         logger.error("Password reset failed", error=str(e))
         raise HTTPException(
@@ -221,12 +265,22 @@ async def password_reset_confirm(
     """Confirm password reset with code."""
     cognito = get_cognito_auth()
     try:
-        tokens = await cognito.confirm_forgot_password(reset_data.code, reset_data.new_password)
-        return TokenResponse(
-            access_token=tokens["access_token"],
-            refresh_token=tokens.get("refresh_token"),
-            id_token=tokens.get("id_token"),
-            expires_in=tokens.get("expires_in", 3600),
+        await cognito.confirm_forgot_password(
+            email=reset_data.email,
+            code=reset_data.confirmation_code,
+            password=reset_data.password,
+        )
+        return {"message": "Password reset confirmed. Please log in with the new password."}
+    except ConfigurationError as e:
+        logger.error("Password reset confirmation rejected - auth not configured", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication is not configured for this environment",
+        )
+    except NotImplementedError:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="Password reset requires AWS Cognito and is unavailable in this mode",
         )
     except Exception as e:
         logger.error("Password reset confirmation failed", error=str(e))
@@ -246,6 +300,17 @@ async def verify_email(
     try:
         await cognito.verify_user_attributes(verify_data.email, {"email_verified": True})
         return {"message": "Email verified successfully"}
+    except ConfigurationError as e:
+        logger.error("Email verification rejected - auth not configured", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication is not configured for this environment",
+        )
+    except NotImplementedError:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="Email verification requires AWS Cognito and is unavailable in this mode",
+        )
     except Exception as e:
         logger.error("Email verification failed", error=str(e))
         raise HTTPException(

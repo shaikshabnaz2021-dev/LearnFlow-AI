@@ -108,11 +108,11 @@ page = st.navigation(
             title="Smart Revision",
             icon=":material/replay:",
             url_path="smart_revision",
-            help="Review due cards across your topics and rate each answer.",
+            help="FSRS-scheduled review session: rate recall and finish the due queue.",
         ),
         st.Page(
-            "app_pages/study_plan.py",
-            title="Study plan",
+            "app_pages/study_coach.py",
+            title="Study coach",
             icon=":material/event_note:",
             url_path="study_plan",
             help="Today's study plan items and scheduled focus sessions.",
@@ -133,7 +133,7 @@ page = st.navigation(
 
 # Sidebar brand header, FSRS due-card badge, and Any Topic Any Day CTA block.
 # Navigation links are auto-rendered by st.navigation(position="sidebar") above.
-render_sidebar(show_due=page.url_path not in {"todays_learning", "study_coach", "smart_revision"})
+render_sidebar(show_due=page.url_path not in ("todays_learning", "active_recall"))
 
 # Dashboard renders its own header via render_header(); other pages keep their title.
 if page.url_path != "dashboard":
