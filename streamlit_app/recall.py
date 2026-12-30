@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import urlencode
 from uuid import UUID  # noqa: TC003 - required by Pydantic at runtime
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 
 from streamlit_app import api
 from streamlit_app.learning import LearningError, Pagination, parse
@@ -147,3 +148,102 @@ def recall_api() -> RecallAPI:
 
         return FixtureAPI(mode)
     return RecallAPI()
+
+
+# LEARNFLOW-26 uses the scored contract, independent of the legacy mastery queue.
+class DueCard(BaseModel):
+    id: UUID
+    front: str = Field(min_length=1, validation_alias=AliasChoices("front", "front_md"))
+    fsrs_due: datetime | None = None
+
+
+class DuePage(BaseModel):
+    items: list[DueCard]
+    pagination: Pagination | None = None
+
+
+class DueCount(BaseModel):
+    count: int = Field(
+        ge=0, strict=True, validation_alias=AliasChoices("count", "total_due", "due_count")
+    )
+
+
+class Feedback(BaseModel):
+    score: float = Field(ge=0, le=1, strict=True)
+    correct: bool = Field(strict=True)
+    feedback: str
+    key_points_hit: list[str]
+    key_points_missed: list[str]
+
+
+class CoachAPI:
+    development = False
+
+    def __init__(self) -> None:
+        self.base = api.api_base_url()
+
+    def count(self) -> int:
+        return parse(api.get_learner_endpoint(self.base, "/memory/cards/due/count"), DueCount).count
+
+    def page(self, offset: int, cursor: str | None) -> DuePage:
+        path = "/memory/cards?status=new,learning,review&limit=1"
+        if cursor:
+            path += "&" + urlencode({"cursor": cursor})
+        elif offset:
+            path += f"&offset={offset}"
+        response = api.get_learner_endpoint(self.base, path)
+        if isinstance(response.get("data"), list):
+            response = {**response, "data": {"items": response["data"]}}
+        return parse(response, DuePage)
+
+    def evaluate(self, card_id: UUID, answer: str) -> Feedback:
+        if not answer.strip() or len(answer) > 500:
+            raise ValueError("Enter an answer of up to 500 characters.")
+        payload = {"card_id": str(card_id), "user_answer": answer.strip()}
+        return parse(
+            api.post_endpoint(self.base, "/exercises/free-recall/evaluate", payload), Feedback
+        )
+
+
+@dataclass
+class CoachSession:
+    total: int
+    number: int = 0
+    card: DueCard | None = None
+    result: Feedback | None = None
+    seen: set[UUID] = field(default_factory=set)
+    cursor: str | None = None
+    exhausted: bool = False
+
+    def advance(self, client: CoachAPI) -> None:
+        if self.card and self.result is None:
+            return
+        self.card = None
+        self.result = None
+        while self.number < self.total and not self.exhausted:
+            page = client.page(len(self.seen), self.cursor)
+            if not page.items:
+                self.exhausted = True
+                return
+            card = page.items[0]
+            if card.id in self.seen:
+                raise LearningError("The service repeated a card")
+            self.seen.add(card.id)
+            if page.pagination:
+                self.cursor = page.pagination.next_cursor
+                self.exhausted = not page.pagination.has_more
+            due = card.fsrs_due
+            if due and due.replace(tzinfo=due.tzinfo or UTC) > datetime.now(UTC):
+                continue
+            self.card = card
+            self.number += 1
+            return
+
+
+def coach_api() -> CoachAPI:
+    mode = os.getenv("LEARNFLOW_RECALL_DEV_FIXTURES")
+    if mode in ("sample", "empty"):
+        from streamlit_app.recall_fixtures import CoachFixture
+
+        return CoachFixture(mode)
+    return CoachAPI()

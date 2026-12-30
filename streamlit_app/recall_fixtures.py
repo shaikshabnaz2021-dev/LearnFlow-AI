@@ -5,7 +5,18 @@ from __future__ import annotations
 import re
 from uuid import UUID
 
-from streamlit_app.recall import Card, Evaluation, Mastery, Prompt, RecallAPI, weakest_first
+from streamlit_app.recall import (
+    Card,
+    CoachAPI,
+    DueCard,
+    DuePage,
+    Evaluation,
+    Feedback,
+    Mastery,
+    Prompt,
+    RecallAPI,
+    weakest_first,
+)
 
 # Deliberately unsorted. The demo uses the same queue ordering as live practice.
 _SAMPLE = [
@@ -72,4 +83,32 @@ class FixtureAPI(RecallAPI):
         return Evaluation(
             verdict=("incorrect", "partial", "correct")[matches],
             mastery_score=score,
+        )
+
+
+class CoachFixture(CoachAPI):
+    development = True
+
+    def __init__(self, mode: str) -> None:
+        self.base = f"fixture:{mode}"
+
+    def count(self) -> int:
+        return 0 if self.base == "fixture:empty" else len(_SAMPLE)
+
+    def page(self, offset: int, cursor: str | None) -> DuePage:
+        if offset >= self.count():
+            return DuePage(items=[])
+        return DuePage(items=[DueCard(id=UUID(int=offset + 1), front=_SAMPLE[offset][1])])
+
+    def evaluate(self, card_id: UUID, answer: str) -> Feedback:
+        _, _, reference, _, keywords = _SAMPLE[card_id.int - 1]
+        words = set(re.findall(r"\w+", answer.casefold()))
+        hit = [k for k in keywords if k in words]
+        missed = [k for k in keywords if k not in words]
+        return Feedback(
+            score=len(hit) / len(keywords),
+            correct=not missed,
+            feedback=reference,
+            key_points_hit=hit,
+            key_points_missed=missed,
         )
