@@ -163,8 +163,8 @@ def render_learning_plan(plans_today_result: dict[str, Any] | None = None) -> No
 
     stage_minutes, stage_done, total_minutes = _map_items_to_stages(items)
 
-    # Five-stage grid: one column per stage.
-    stage_cols = st.columns(5)
+    # Reflow within the dashboard column as well as on narrow screens.
+    stages = st.grid(5, min_column_width=144)
     for i, (name, icon, bg_var, fg_var, caption) in enumerate(LEARNING_STAGES):
         is_done = stage_done.get(i, False)
         dur_minutes = stage_minutes.get(i, None)
@@ -176,7 +176,7 @@ def render_learning_plan(plans_today_result: dict[str, Any] | None = None) -> No
         done_tick = " ✅" if is_done else ""
         stage_name_display = f"{name}{done_tick}"
 
-        with stage_cols[i], st.container(border=True):
+        with stages.cell(), st.container(border=True, height="stretch"):
             st.markdown(
                 f"""
                 <div style="display:flex; flex-direction:column; align-items:flex-start;

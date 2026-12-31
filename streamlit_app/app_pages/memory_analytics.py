@@ -13,6 +13,32 @@ client = analytics_api()
 if client.development:
     st.info("Development data · Sample topics and cards are fictional.", icon=":material/code:")
 st.caption("See where your cards stand and choose a concept to practise.")
+if not client.development:
+    with st.container(border=True):
+        st.subheader("Recall over the last 30 days", anchor=False)
+        try:
+            trends = client.trends()
+        except LearningError as error:
+            render_error(str(error), "Couldn't load recall trends")
+            if error.status in (None, 401, 403):
+                st.button("Try again", icon=":material/refresh:")
+                st.stop()
+        else:
+            if trends:
+                st.line_chart(
+                    [
+                        {"Date": point.date, "Recall (%)": point.recall_rate * 100}
+                        for point in trends
+                    ],
+                    x="Date",
+                    y="Recall (%)",
+                    color=tokens.TEAL,
+                    height=230,
+                    alt="Daily percentage of successful recalls over the last 30 days.",
+                )
+            else:
+                render_empty("No reviews in the last 30 days.")
+
 with st.skeleton(height=340):
     try:
         data = client.load()
@@ -26,7 +52,7 @@ if not data.stats.total:
     st.page_link("app_pages/memory_vault.py", label="Open Memory Vault", icon=":material/style:")
     st.stop()
 
-with st.grid(4, min_column_width=120):
+with st.grid(4, min_column_width=160):
     for label, value in data.metrics().items():
         st.metric(label, value, border=True)
 
@@ -91,6 +117,7 @@ with st.container(border=True):
             [t.row() for t in data.topics],
             hide_index=True,
             height="content",
+            placeholder="Not yet assessed",
             column_config={
                 "Mastery": st.column_config.ProgressColumn(
                     min_value=0, max_value=100, format="%.0f%%"

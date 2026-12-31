@@ -31,15 +31,17 @@ def timeline(sessions: list[Session]) -> None:
                 {
                     "Date": s.date,
                     "Topic": s.topic,
-                    "Cards Reviewed": s.cards_reviewed,
-                    "Accuracy %": round(100 * s.accuracy, 1),
+                    "Duration": f"{s.duration_minutes} min"
+                    if s.duration_minutes
+                    else "Not recorded",
+                    "Score": f"{s.accuracy:.1%}" if s.accuracy is not None else "Not yet assessed",
+                    "Cards reviewed": s.cards_reviewed,
                 }
                 for s in rows[start : start + PAGE_SIZE]
             ],
-            column_config={"Accuracy %": st.column_config.NumberColumn(format="%.1f%%")},
             hide_index=True,
             height="content",
-            alt="Review dates, topics, cards reviewed and accuracy for the selected sessions.",
+            alt="Review dates, topics, duration, score and cards reviewed for the selected sessions.",
         )
 
 
@@ -56,14 +58,17 @@ with st.skeleton(height=320):
         st.button("Try again", icon=":material/refresh:")
         st.stop()
 
+for message in history.errors:
+    render_error(message, "Some activity metrics are unavailable")
 streak = history.streaks
-with st.container(border=True), st.grid(3, min_column_width=140):
-    st.metric("Current streak", f"{streak.current_streak} days")
-    st.metric("Longest streak", f"{streak.longest_streak} days")
-    st.metric(
-        "Last active",
-        streak.last_active_date.strftime("%d %b %Y") if streak.last_active_date else "Never",
-    )
+if streak:
+    with st.container(border=True), st.grid(3, min_column_width=195):
+        st.metric("Current streak", f"{streak.current_streak} days")
+        st.metric("Longest streak", f"{streak.longest_streak} days")
+        st.metric(
+            "Last active",
+            streak.last_active_date.strftime("%d %b %Y") if streak.last_active_date else "Never",
+        )
 with st.container(border=True):
     st.subheader("Recall over the last 30 days", icon=":material/show_chart:", anchor=False)
     if history.trends:

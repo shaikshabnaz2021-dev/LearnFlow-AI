@@ -73,6 +73,7 @@ def render_qa_interface(*, key_prefix: str = "") -> None:
             "Your question",
             placeholder="What is supervised learning?",
             height=100,
+            max_chars=2000,
             key=f"{key_prefix}question",
         )
         submitted = st.form_submit_button("Ask", type="primary")
@@ -109,15 +110,21 @@ def render_qa_interface(*, key_prefix: str = "") -> None:
     result = saved[1]
     if is_fixture_response(result):
         render_fixture_banner()
-    _render_answer(result["data"] or {})
+    if isinstance(result.get("data"), dict):
+        _render_answer(result["data"])
+    else:
+        st.error("The service returned an invalid answer. Please try again.")
 
 
 def _handle_ask_error(result: dict[str, Any]) -> None:
     """Render user-friendly error messages for /ask-specific error codes."""
     status = result.get("status_code")
-    data = result.get("data") or {}
+    data = result.get("problem") or result.get("data") or {}
     error_code = data.get("error_code") if isinstance(data, dict) else None
     retry_after = data.get("retry_after") if isinstance(data, dict) else None
+
+    if type(retry_after) is not int or retry_after < 0:
+        retry_after = None
 
     if status == 429 or error_code == "QUOTA_EXHAUSTED":
         detail = (
@@ -170,11 +177,15 @@ def _render_answer(data: dict[str, Any]) -> None:
     # Citation chips
     if citations:
         st.markdown("#### Sources cited")
-        for citation in citations:
-            source_title = citation.get("source_title") or "Unknown source"
-            confidence = float(citation.get("confidence") or 0.0)
+        for citation in citations if isinstance(citations, list) else []:
+            if not isinstance(citation, dict):
+                continue
+            source_title = str(citation.get("source_title") or "Unknown source")
+            confidence = citation.get("confidence")
+            if type(confidence) not in (float, int) or not 0 <= confidence <= 1:
+                confidence = 0.0
             passage = citation.get("passage") or ""
-            chunk_id = citation.get("chunk_id") or ""
+            chunk_id = str(citation.get("chunk_id") or "")
 
             chip_html = (
                 f'<span class="lf-chip lf-chip-primary" title="{escape(source_title)}">'

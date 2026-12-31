@@ -10,6 +10,8 @@ API: GET /memory/mastery/weak?limit=5 — functional ✅
 
 from __future__ import annotations
 
+from html import escape
+
 import streamlit as st
 
 from streamlit_app.api import api_base_url, get_endpoint
@@ -76,8 +78,11 @@ def render_memory_vault() -> None:
             if not isinstance(concept, dict):
                 continue
             name = str(concept.get("concept_name") or concept.get("name") or "Concept")
-            score = float(concept.get("mastery_score") or concept.get("score") or 0.0)
-            score = max(0.0, min(1.0, score))
+            score = concept.get("mastery_score")
+            if type(score) not in (float, int) or not 0 <= score <= 1:
+                st.text(f"{name} · Not yet assessed")
+                continue
+            name = escape(name)
             pct = int(score * 100)
             color = _strength_color(score)
             label = _strength_label(score)

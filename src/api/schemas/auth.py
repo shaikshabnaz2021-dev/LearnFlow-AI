@@ -83,26 +83,41 @@ class UserProfileResponse(BaseModel):
     timezone: str
     locale: str
     weekly_time_budget_minutes: int
-    learning_goals: list[dict[str, Any]] = []
-    interests: list[str] = []
+    learning_goals: list[dict[str, Any]] = Field(default_factory=list)
+    interests: list[str] = Field(default_factory=list)
     preferred_depth: str
     created_at: datetime
     is_active: bool
 
+    @field_validator("learning_goals", mode="before")
+    @classmethod
+    def unpack_goals(cls, value: Any) -> Any:
+        # The sessions route also stores active_topic in this JSON column.
+        return value.get("goals", []) if isinstance(value, dict) else value
+
     model_config = ConfigDict(from_attributes=True)
 
 
-class UserProfileUpdateRequest(BaseModel):
+class StudyPreferences(BaseModel):
+    """Editable learning preferences backed by existing user columns."""
+
+    weekly_time_budget_minutes: int | None = Field(None, ge=0, le=10080)
+    preferred_depth: str | None = Field(None, pattern="^(summary|standard|deep)$")
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class UserProfileUpdateRequest(StudyPreferences):
     """Request to update user profile."""
+
+    preferences: StudyPreferences | None = None
 
     full_name: str | None = Field(None, max_length=200)
     avatar_url: str | None = None
     timezone: str | None = None
     locale: str | None = None
-    weekly_time_budget_minutes: int | None = Field(None, ge=0, le=10080)  # Max 7 days
     learning_goals: list[dict[str, Any]] | None = None
     interests: list[str] | None = None
-    preferred_depth: str | None = Field(None, pattern="^(summary|standard|deep)$")
 
 
 class SubscriptionResponse(BaseModel):

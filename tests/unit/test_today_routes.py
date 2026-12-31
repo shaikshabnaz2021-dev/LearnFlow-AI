@@ -48,6 +48,8 @@ async def test_saved_topic_is_per_user_and_rechecked(database):
     )
     assert selection.source_id == str(source_id)
     assert selection.user_id == owner
+    statement, values = database.execute.await_args.args
+    assert set(statement.compile().params) == set(values) == {"user_id", "topic_json"}
 
     # In-process cache: owner has entry, other does not
     assert owner in sessions._active_topics

@@ -20,36 +20,15 @@ def live_by_default(monkeypatch):
 
 @pytest.fixture
 def payloads():
-    data = {
-        "/users/me": {"subscription_tier": "pro", "daily_new_cards": 10, "daily_review_target": 30},
-        "/billing/subscription": {
-            "tier": "pro",
-            "renews_at": "2027-02-15",
+    return {
+        "/subscriptions/current": {
+            "plan": "pro",
+            "current_period_end": "2027-02-15T00:00:00Z",
             "features": ["Learn <faster>"],
-            "limits": {"daily_new_cards": 50, "daily_review_target": 200, "sources_per_month": 20},
-        },
-        "/billing/usage": {
-            "period_start": "2027-01-15",
-            "cards_reviewed": 75,
-            "sources_ingested": 22,
-            "api_calls": 830,
-            "limits": {"cards_reviewed": 100},
-        },
-        "/billing/history": {
-            "items": [
-                {
-                    "date": "2027-01-15",
-                    "description": "Monthly plan",
-                    "amount": "9.99",
-                    "currency": "USD",
-                    "status": status,
-                }
-                for status in ("paid", "pending", "failed")
-            ],
-        },
+            "limits": {"memory_cards_created": 100, "sources": 20, "active_recall_sessions": -1},
+            "current_usage": {"memory_cards_created": 75, "sources_imported": 22},
+        }
     }
-
-    return data
 
 
 @pytest.fixture
@@ -89,11 +68,11 @@ def test_meter_thresholds(used, color):
 @pytest.mark.parametrize(
     ("path", "status"),
     [
-        ("/users/me", 401),
-        ("/billing/subscription", 404),
-        ("/billing/usage", 501),
-        ("/billing/history", 503),
-        ("/billing/history", None),
+        ("/subscriptions/current", 401),
+        ("/subscriptions/current", 404),
+        ("/subscriptions/current", 501),
+        ("/subscriptions/current", 503),
+        ("/subscriptions/current", None),
     ],
 )
 def test_failure_never_shows_fixtures_or_partial_data(monkeypatch, payloads, path, status):
@@ -117,7 +96,7 @@ def test_failure_never_shows_fixtures_or_partial_data(monkeypatch, payloads, pat
 
 def test_pro_plan_usage_and_history(responses):
     app = screen()
-    assert not app.info
+    assert app.info[0].value == "Billing history is unavailable in development mode."
     assert not app.error
     html = "".join(el.value for el in app.main.html)
     assert ">Pro<" in html
@@ -128,27 +107,25 @@ def test_pro_plan_usage_and_history(responses):
     assert "22 of 20 used (110%)" in html
     assert "lf-progress-red" in html
     assert "width:100%" in html
-    assert [(b.label, b.disabled) for b in app.main.button] == [("Already Pro", True)]
-    rows = app.table[0].value
-    assert list(rows.columns) == ["Date", "Description", "Amount", "Status"]
-    assert rows.iloc[0].tolist() == ["2027-01-15", "Monthly plan", "9.99 USD", "Paid"]
-    assert rows["Status"].tolist() == ["Paid", "Pending", "Failed"]
+    button = app.main.button[0]
+    assert button.label == "Downgrade to Free"
+    button.click().run()
+    assert app.info[0].value == "Development mode - billing disabled"
+    assert not app.table
 
 
 def test_free_upgrade_is_informational(responses):
-    responses["/users/me"]["subscription_tier"] = "free"
-    responses["/billing/subscription"].update(tier="free", renews_at=None)
-    responses["/billing/history"]["items"] = []
+    responses["/subscriptions/current"].update(plan="free", current_period_end=None)
     app = screen()
     assert ">Free<" in app.main.html[0].value
     assert not app.table
-    assert app.info[0].value == "No billing history"
+    assert app.info[0].value == "Billing history is unavailable in development mode."
     button = app.main.button[0]
     assert button.label == "Upgrade to Pro"
     assert not button.disabled
     button.click().run()
     assert not app.exception
-    assert app.info[0].value == "Payment integration coming soon"
+    assert app.info[0].value == "Development mode - billing disabled"
 
 
 @pytest.mark.parametrize("mode", ["sample", "empty"])
@@ -169,16 +146,16 @@ def test_fixture_isolation_and_switch_to_failed_api(monkeypatch, mode):
     assert "HTTP 501" in app.error[0].value
 
 
-def test_bad_quota_retry_and_plan_defaults(responses):
-    responses["/billing/usage"]["limits"] = {"cards_reviewed": 0}
+def test_bad_quota_retry_and_plan_limits(responses):
+    responses["/subscriptions/current"]["current_usage"]["sources_imported"] = -1
     app = screen()
     assert app.error
     assert not app.table
-    responses["/billing/usage"]["limits"] = {}
+    responses["/subscriptions/current"]["current_usage"]["sources_imported"] = 3
     app.main.button[0].click().run()
     assert not app.exception
     assert not app.error
-    assert any("75 of 200 used (37.5%)" in el.value for el in app.main.html)
+    assert any("3 of 20 used (15%)" in el.value for el in app.main.html)
 
 
 def test_profile_links_to_billing_in_same_session(monkeypatch):
@@ -187,15 +164,27 @@ def test_profile_links_to_billing_in_same_session(monkeypatch):
     app = AppTest.from_file(APP, default_timeout=30)
     app.switch_page("app_pages/profile_settings.py").run()
     assert not app.exception
-    link = next(link for link in app.main.page_link if link.label == "Upgrade to Pro")
+    link = next(link for link in app.main.page_link if link.label == "View subscription")
     assert link.proto.page == "subscription_billing"
     app.switch_page("app_pages/subscription_billing.py").run()
     assert not app.exception
     assert app.main.button[0].label == "Upgrade to Pro"
 
 
-def test_inconsistent_account_does_not_show_upgrade(responses):
-    responses["/users/me"]["subscription_tier"] = "free"
-    app = screen()
-    assert app.error
-    assert [b.label for b in app.main.button] == ["Try again"]
+def test_registered_plan_fallback(monkeypatch):
+    def get(_base, path):
+        if path == "/subscriptions/current":
+            return {"ok": False, "status_code": 404, "problem": {"detail": "Not Found"}}
+        assert path == "/auth/me/limits"
+        return {
+            "ok": True,
+            "data": {
+                "plan": "free",
+                "limits": {"sources": 10},
+                "current_usage": {"sources_imported": 2},
+                "usage_percentage": {"sources": 20},
+            },
+        }
+
+    monkeypatch.setattr(api, "get_learner_endpoint", get)
+    assert billing_api().load().meters() == (Meter("Sources imported", 2, 10),)

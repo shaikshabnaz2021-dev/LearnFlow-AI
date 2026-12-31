@@ -4,18 +4,19 @@ import os
 from dataclasses import dataclass
 from typing import Annotated
 
-from pydantic import BaseModel, Field, RootModel
+from pydantic import AliasChoices, BaseModel, Field
 
 from streamlit_app import api
+from streamlit_app.history import recall_trends
 from streamlit_app.learning import parse
-from streamlit_app.vault import Mastery
+from streamlit_app.vault import Mastery, WeakConcepts
 
 Count = Annotated[int, Field(ge=0, strict=True)]
 
 
 class Topic(BaseModel):
-    topic: str = Field(min_length=1)
-    mastery_pct: float = Field(ge=0, le=100, strict=True)
+    topic: str = Field(min_length=1, validation_alias=AliasChoices("topic_name", "topic"))
+    mastery_pct: float | None = Field(ge=0, le=100, strict=True)
     total_cards: Count
     mature_cards: Count
     young_cards: Count
@@ -25,7 +26,9 @@ class Topic(BaseModel):
         return {
             "Topic": self.topic,
             "Mastery": self.mastery_pct,
-            "Focus": ["Below 50%"] if self.mastery_pct < 50 else [],
+            "Focus": ["Below 50%"]
+            if self.mastery_pct is not None and self.mastery_pct < 50
+            else [],
             "Cards": self.total_cards,
             "New": self.new_cards,
             "Young": self.young_cards,
@@ -82,14 +85,17 @@ class AnalyticsAPI:
     def __init__(self) -> None:
         self.base = api.api_base_url()
 
+    def trends(self):
+        return recall_trends(self.base)
+
     def load(self) -> Analytics:
-        stats = parse(api.get_learner_endpoint(self.base, "/memory/cards/stats"), Stats)
+        stats = parse(api.get_learner_endpoint(self.base, "/analytics/memory/cards/stats"), Stats)
         if not stats.total:
             return Analytics(stats, [], [])
         summary = parse(api.get_learner_endpoint(self.base, "/analytics/mastery-summary"), Summary)
-        response = api.get_learner_endpoint(self.base, "/memory/cards/weak-concepts?limit=10")
-        weak = parse(response, RootModel[list[Mastery]])
-        return Analytics(stats, summary.topics, weak.root)
+        response = api.get_learner_endpoint(self.base, "/memory/mastery/weak?limit=10")
+        weak = parse(response, WeakConcepts)
+        return Analytics(stats, summary.topics, weak.items)
 
 
 def analytics_api() -> AnalyticsAPI:

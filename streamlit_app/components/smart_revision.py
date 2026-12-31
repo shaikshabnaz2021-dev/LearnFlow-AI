@@ -78,31 +78,26 @@ def render_smart_revision(due_result: dict[str, Any] | None = None) -> None:
         if status_counts:
             if len(items) < total_due:
                 st.caption(f"Status for the first {len(items)} cards")
-            cols = st.columns(len(status_counts))
-            for col, (status, count) in zip(cols, status_counts.items(), strict=False):
-                col.metric(status.title(), count)
+            with st.grid(len(status_counts), min_column_width=110):
+                for status, count in status_counts.items():
+                    st.metric(status.title(), count)
 
-        # Stats from /memory/reviews/stats — show when API responds, even if zero.
-        if stats_result["ok"] and stats_result["data"]:
-            stats = stats_result["data"]
-            total_reviews = int(stats.get("total_reviews") or 0)
-            avg_rating = float(stats.get("avg_rating") or 0.0)
-            st.divider()
-            sc1, sc2 = st.columns(2)
-            sc1.metric(
-                "Total Reviews",
-                total_reviews if total_reviews > 0 else "—",
-                help="Cumulative reviews. /memory/reviews/stats returned 0.",
-            )
-            sc2.metric(
-                "Avg Rating",
-                f"{avg_rating:.1f}" if avg_rating > 0.0 else "—",
-                help="Average FSRS rating 1-4. /memory/reviews/stats returned 0.",
-            )
-            if total_reviews == 0 and avg_rating == 0.0:
-                st.caption(
-                    "Review stats unavailable or zero — /memory/reviews/stats returned 0 for all fields."
-                )
+        stats = stats_result.get("data") if stats_result.get("ok") else None
+        if isinstance(stats, dict):
+            total = stats.get("total_reviews")
+            average = stats.get("avg_rating")
+            if (
+                type(total) is int
+                and total >= 0
+                and type(average) in (int, float)
+                and 0 <= average <= 4
+            ):
+                st.divider()
+                with st.grid(2, min_column_width=130):
+                    st.metric("Total Reviews", total)
+                    st.metric("Avg Rating", f"{average:.1f}" if total else "—")
+            else:
+                st.warning("Review statistics are unavailable.")
 
         st.divider()
         if st.button("Start Revision →", type="primary", width="stretch"):

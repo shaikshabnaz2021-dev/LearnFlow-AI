@@ -2,7 +2,7 @@
 # Pydantic models for Application Coach API
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -82,10 +82,16 @@ class FreeRecallEvaluateRequest(BaseModel):
 class FreeRecallEvaluateResponse(BaseModel):
     """Response from free-recall evaluation."""
 
+    evaluation_status: Literal["evaluated", "unevaluable"] = "evaluated"
+    mastery_score: float | None = Field(None, ge=0, le=1)
     score: float = Field(..., ge=0.0, le=1.0, description="Score between 0.0 and 1.0")
     correct: bool = Field(..., description="True if score >= 0.7")
     feedback: str = Field(..., description="Feedback on the answer")
-    key_points_hit: list[str] = Field(default_factory=list, description="Key points correctly recalled")
-    key_points_missed: list[str] = Field(default_factory=list, description="Key points not recalled")
+    key_points_hit: list[str] = Field(
+        default_factory=list, description="Key points correctly recalled"
+    )
+    key_points_missed: list[str] = Field(
+        default_factory=list, description="Key points not recalled"
+    )
 
     model_config = ConfigDict(from_attributes=True)

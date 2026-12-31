@@ -41,19 +41,24 @@ def render_learning_progress() -> None:
         render_error(result["error"], "Learning Progress")
         return
 
-    data = result["data"] or {}
+    data = result.get("data")
+    if not isinstance(data, dict):
+        render_error("Unexpected response", "Learning Progress")
+        return
 
-    total_reviews: int = int(data.get("total_reviews") or 0)
-    avg_rating: float = float(data.get("avg_rating") or 0.0)
-    streak: int = int(data.get("current_streak") or data.get("streak") or 0)
-    weak_count: int = int(data.get("weak_concepts_count") or 0)
+    total_reviews = data.get("total_reviews")
+    avg_rating = data.get("avg_rating")
+    streak = data.get("current_streak", data.get("streak", 0))
+    weak_count = data.get("weak_concepts_count", 0)
+    if (
+        any(type(value) is not int or value < 0 for value in (total_reviews, streak, weak_count))
+        or type(avg_rating) not in (int, float)
+        or not 0 <= avg_rating <= 4
+    ):
+        render_error("Unexpected response", "Learning Progress")
+        return
 
-    # "Last 30 days" sub-label.
-    st.caption(
-        "<span style=\"font-size:14px; font-family:'Source Code Pro',monospace;"
-        ' color:var(--lf-on-surface-variant);">Last 30 days</span>',
-        unsafe_allow_html=True,
-    )
+    st.caption("All reviews")
 
     # Four colored headline metric blocks (HTML cards, not st.metric).
     # Total Reviews: 0 is a real value.
@@ -112,9 +117,9 @@ def render_learning_progress() -> None:
         ),
     ]
 
-    cols = st.columns(4)
-    for col, (label, value, color, tooltip) in zip(cols, metrics, strict=False):
-        col.markdown(
+    grid = st.grid(2, min_column_width=135)
+    for label, value, color, tooltip in metrics:
+        grid.markdown(
             _metric_html.format(label=label, value=value, color=color, tooltip=tooltip),
             unsafe_allow_html=True,
         )
