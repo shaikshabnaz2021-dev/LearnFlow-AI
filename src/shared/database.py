@@ -3,7 +3,9 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 
+from sqlalchemy import text as _sql_text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -16,6 +18,10 @@ from sqlalchemy.pool import NullPool
 from src.shared.config import get_settings
 
 settings = get_settings()
+
+# ContextVar that carries the current user_id across async tasks within a request.
+# Set by TenantContextMiddleware; consumed by get_db_session() to apply the RLS GUC.
+_current_user_id: ContextVar[str | None] = ContextVar("current_user_id", default=None)
 
 
 class Base(DeclarativeBase):
@@ -77,6 +83,10 @@ async def close_db() -> None:
 @asynccontextmanager
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
     """Get a database session with automatic transaction management.
+
+    If _current_user_id is set (via TenantContextMiddleware), automatically
+    runs SET app.current_user_id inside this session so RLS policies work.
+
     Usage:
         async with get_db_session() as session:
             # Use session
@@ -85,6 +95,12 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
     session_maker = get_session_maker()
     async with session_maker() as session:
         try:
+            uid = _current_user_id.get()
+            if uid:
+                await session.execute(
+                    _sql_text("SELECT set_config('app.current_user_id', :uid, true)"),
+                    {"uid": uid},
+                )
             yield session
             await session.commit()
         except Exception:
@@ -98,4 +114,23 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """FastAPI dependency for database session."""
     async with get_db_session() as session:
+        yield session
+
+
+from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import text as _sql_text
+
+
+@asynccontextmanager
+async def get_db_session_for_user(user_id: str) -> AsyncGenerator[AsyncSession, None]:
+    """Get a database session with tenant GUC set for the given user_id.
+    Use this instead of get_db_session() in routes that require RLS.
+    """
+    async with get_db_session() as session:
+        await session.execute(
+            _sql_text("SELECT set_config('app.current_user_id', :uid, true)"),
+            {"uid": str(user_id)},
+        )
         yield session

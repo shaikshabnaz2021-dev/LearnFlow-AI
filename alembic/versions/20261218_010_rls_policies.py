@@ -16,33 +16,38 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Create the RLS policy function
+    # Create the RLS policy function (kept for compatibility but no longer used by policies).
+    # Policies use inline expressions instead, since SECURITY DEFINER and even SECURITY INVOKER
+    # PL/pgSQL functions cannot reference row columns in USING clauses.
     op.execute("""
         CREATE OR REPLACE FUNCTION rls_user_policy() RETURNS boolean AS $$
         BEGIN
             RETURN current_setting('app.current_user_id', true)::uuid = user_id;
         END;
-        $$ LANGUAGE plpgsql SECURITY DEFINER;
+        $$ LANGUAGE plpgsql SECURITY INVOKER;
     """)
 
-    # Enable RLS on all user-owned tables
-    user_tables = [
-        'users', 'subscriptions', 'usage_meters', 'sources', 'source_chunks',
+    # Enable RLS on all user-owned tables (all except users use user_id FK column)
+    user_id_tables = [
+        'subscriptions', 'usage_meters', 'sources', 'source_chunks',
         'concepts', 'notes', 'memory_cards', 'review_logs', 'study_plans',
         'plan_items', 'focus_sessions', 'application_exercises', 'exercise_attempts',
         'analytics_events', 'concept_mastery_snapshots', 'jobs', 'integration_tokens',
         'consent_records', 'audit_logs', 'deletion_certificates'
     ]
 
-    for table in user_tables:
+    for table in user_id_tables:
         op.execute(f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY')
         op.execute(f'ALTER TABLE {table} FORCE ROW LEVEL SECURITY')
-        op.execute(f'CREATE POLICY user_isolation ON {table} FOR ALL USING (rls_user_policy())')
+        # Use inline expression — PL/pgSQL functions cannot reference row columns in policies
+        op.execute(
+            f"CREATE POLICY user_isolation ON {table} FOR ALL USING "
+            f"(current_setting('app.current_user_id', true)::uuid = user_id)"
+        )
 
-    # The users table uses 'id' as its primary key (not 'user_id'), so the generic
-    # rls_user_policy() which references 'user_id' column would fail.
-    # Drop and recreate the policy on users to use 'id' instead.
-    op.execute("DROP POLICY IF EXISTS user_isolation ON users")
+    # The users table uses 'id' not 'user_id'
+    op.execute('ALTER TABLE users ENABLE ROW LEVEL SECURITY')
+    op.execute('ALTER TABLE users FORCE ROW LEVEL SECURITY')
     op.execute(
         "CREATE POLICY user_isolation ON users FOR ALL USING "
         "(current_setting('app.current_user_id', true)::uuid = id)"
