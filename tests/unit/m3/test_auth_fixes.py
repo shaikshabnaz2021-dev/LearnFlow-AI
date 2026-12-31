@@ -284,7 +284,7 @@ class TestLocalDevAuthFlow:
         provider = local_dev_module.LocalDevAuth()
         session = _db_session_mock(existing_user=existing_user)
         ctx = _async_ctx(session)
-        monkeypatch.setattr(local_dev_module, "get_db_session", lambda: ctx)
+        monkeypatch.setattr(local_dev_module, "get_db_session_for_user", lambda *a, **k: ctx)
         return provider, session
 
     def test_signup_then_login_end_to_end(self, monkeypatch):
