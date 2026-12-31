@@ -32,9 +32,14 @@ COPY src/ src/
 # Install them explicitly with floors matching pyproject.toml so both the
 # ingest and the AI worker images contain every import their entrypoints use,
 # even if the editable install degrades to metadata-only resolution.
+
+# M3-DIAG: Pin openai to a version that uses httpx (not httpx2).
+# openai>=1.11.0 can pull in httpx2 which conflicts with httpx.
+# Using openai<1.12.0 ensures compatibility with httpx>=0.27.0.
 RUN pip install --no-cache-dir \
     "PyJWT[crypto]>=2.8.0" \
-    "pdfplumber>=0.11.0"
+    "pdfplumber>=0.11.0" \
+    "openai>=1.0.0,<1.12.0"
 
 # Install the package and all dependencies (including [dev] extras for
 # pytest/ruff availability inside the container if needed).

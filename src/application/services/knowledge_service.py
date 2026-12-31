@@ -4,7 +4,7 @@
 import time
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import select, update, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.infrastructure.database.models import Job, Source
@@ -83,12 +83,15 @@ class KnowledgeService:
         _ = (user_id, resource, QuotaExhaustedError)  # keep import reachable for linters
 
     async def _get_active_job_for_source(self, source_id: UUID, job_type: str) -> Job | None:
-        """Return an in-flight (queued or processing) job for a source and job type."""
+        """Return an in-flight (queued or processing) job for a source and job type.
+
+        Uses exact JSON path matching on source_id to prevent false matches.
+        """
         stmt = (
             select(Job)
             .where(
                 Job.job_type == job_type,
-                Job.payload.contains({"source_id": str(source_id)}),
+                text("(payload->>'source_id')::text = :sid").bindparams(sid=str(source_id)),
                 Job.status.in_(["queued", "processing"]),
             )
             .order_by(Job.created_at.desc())
@@ -255,7 +258,7 @@ class KnowledgeService:
             .where(
                 Job.job_type == "ingest_extract",
                 Job.user_id == user_id,
-                Job.payload.contains({"source_id": str(source_id)}),
+                text("(payload->>'source_id')::text = :sid").bindparams(sid=str(source_id)),
             )
             .order_by(Job.created_at.desc())
             .limit(1)
