@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  worker-ingest:
+    image: learnflow-worker-ingest:2336393
+    container_name: learnflow-worker-ingest-live
+    environment:
+      - ENVIRONMENT=development
+      - DATABASE_URL=postgresql+asyncpg://learnflow_app:learnflow_app@learnflow-postgres:5432/learnflow
+      - REDIS_URL=redis://learnflow-redis:6379/0
+      - AWS_ENDPOINT_URL=http://learnflow-localstack:4566
+      - AWS_REGION=ap-south-1
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - S3_BUCKET_NAME=learnflow-dev
+      - SQS_INGEST_QUEUE_URL=http://learnflow-localstack:4566/000000000000/ingest-queue
+      - OPENAI_API_KEY=sk-test
+      - LOG_LEVEL=DEBUG
+    depends_on:
+      learnflow-postgres:
+        condition: service_healthy
+      learnflow-redis:
+        condition: service_healthy
+      learnflow-localstack:
+        condition: service_healthy
+    command: python -m src.workers.ingest_worker
+
+  worker-ai:
+    image: learnflow-worker-ai:2336393
+    container_name: learnflow-worker-ai-live
+    environment:
+      - ENVIRONMENT=development
+      - DATABASE_URL=postgresql+asyncpg://learnflow_app:learnflow_app@learnflow-postgres:5432/learnflow
+      - REDIS_URL=redis://learnflow-redis:6379/0
+      - AWS_ENDPOINT_URL=http://learnflow-localstack:4566
+      - AWS_REGION=ap-south-1
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - S3_BUCKET_NAME=learnflow-dev
+      - SQS_AI_QUEUE_URL=http://learnflow-localstack:4566/000000000000/ai-queue
+      - OPENAI_API_KEY=sk-test
+      - LOG_LEVEL=DEBUG
+    depends_on:
+      learnflow-postgres:
+        condition: service_healthy
+      learnflow-redis:
+        condition: service_healthy
+      learnflow-localstack:
+        condition: service_healthy
+    command: python -m src.workers.ai_worker

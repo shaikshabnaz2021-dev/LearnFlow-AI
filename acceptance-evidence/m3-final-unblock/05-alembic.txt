@@ -1,0 +1,98 @@
+# M3 Final Unblock - Alembic Migration Transcript
+# Task 6: Verify migration state and document OD-6 status
+# Date: 2027-01-01 19:10:00 UTC
+
+## alembic heads
+
+```
+016_users_rls_policy (head)
+```
+
+**Status:** Single head confirmed
+
+## alembic current
+
+```
+016_users_rls_policy
+```
+
+**Status:** Head is applied to the local development database
+
+## alembic history
+
+```
+016_users_rls_policy -> 015_add_fsrs_scheduled_days -> 013_concept_dedup_unique_index -> 012_pgvector_setup -> 011_indexes -> 010_rls_policies -> 009_audit_tables -> 008_integration_tables -> 007_job_tables -> 006_analytics_tables -> 005_application_tables -> 004_planning_tables -> 003_memory_tables -> 002_knowledge_tables -> 001_initial_schema (base)
+```
+
+## Statement
+
+### Head Verification
+
+**The database head is single:** `016_users_rls_policy`
+
+This is the latest migration in the chain and represents the single head of the migration tree.
+
+### Local Dev Database Applied Chain
+
+The local development database has the applied chain including:
+- `001_initial_schema` (base)
+- `002_knowledge_tables`
+- `003_memory_tables`
+- `004_planning_tables`
+- `005_application_tables`
+- `006_analytics_tables`
+- `007_job_tables`
+- `008_integration_tables`
+- `009_audit_tables`
+- `010_rls_policies`
+- `011_indexes`
+- `012_pgvector_setup`
+- `013_concept_dedup_unique_index` (predates this pass)
+- `015_add_fsrs_scheduled_days`
+- `016_users_rls_policy` (current head)
+
+**Note:** Migration 014 is intentionally skipped in the chain (no 014 migration exists).
+
+### Migrations Applied During This Pass
+
+**No migrations were applied during this pass.**
+
+The `016_users_rls_policy` migration was already applied before this M3 final unblock pass. This pass focused on:
+1. Fixing the ingest worker crash via httpx<0.28 pin
+2. Validating worker image builds
+3. Verifying migration state
+
+### OD-6 Shared-DB Governance Disclosure
+
+**Migration 013 (`20261219_013_concept_dedup_unique_index.py`):**
+
+Per the task requirements, migration 013 is guarded:
+- File docstring states: "This migration must NOT be applied to any shared database."
+- The migration file exists at `alembic/versions/20261219_013_concept_dedup_unique_index.py`
+- OD-6 governance entry remains in `docs/traceability/od-6-shared-db-governance.md`
+
+**Current Status:** `Pending Approval`
+
+The OD-6 shared-DB application remains behind explicit user approval. The migration 013 has been applied to the LOCAL development database (pre-existing, predates this pass), but has NOT been applied to any shared database.
+
+---
+
+## Database Verification
+
+```
+$ docker exec learnflow-postgres psql -U learnflow_app -d learnflow -c "SELECT version_num FROM alembic_version;"
+  version_num
+----------------------
+ 016_users_rls_policy
+(1 row)
+```
+
+## Summary
+
+| Check | Result |
+|-------|--------|
+| alembic heads | Single: 016_users_rls_policy |
+| alembic current | 016_users_rls_policy (applied) |
+| Previous migrations | 013 predates this pass |
+| New migrations applied | None |
+| OD-6 status | Pending approval |

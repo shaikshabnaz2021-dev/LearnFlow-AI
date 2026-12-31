@@ -36,14 +36,14 @@ COPY src/ src/
 # M3-DIAG: Pin openai to a version that uses httpx (not httpx2).
 # openai>=1.11.0 can pull in httpx2 which conflicts with httpx.
 # Using openai<1.12.0 ensures compatibility.
-# Also pin httpx to avoid version conflicts.
 # IMPORTANT: httpx>=0.28 removed the 'proxies' parameter that openai 1.11.x still uses.
 # Must pin httpx<0.28 to avoid the AsyncClient.__init__() TypeError crash.
+# Install main dependencies first, then pin httpx before the editable install upgrades it.
 RUN pip install --no-cache-dir \
     "PyJWT[crypto]>=2.8.0" \
     "pdfplumber>=0.11.0" \
-    "openai>=1.0.0,<1.12.0" \
-    "httpx>=0.25.0,<0.28.0"
+    "httpx>=0.25.0,<0.28.0" \
+    "openai>=1.0.0,<1.12.0"
 
 # Install the package and all dependencies (including [dev] extras for
 # pytest/ruff availability inside the container if needed).
