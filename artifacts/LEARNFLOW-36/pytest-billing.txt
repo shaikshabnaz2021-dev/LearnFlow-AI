@@ -1,0 +1,22 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.16, pytest-8.4.2, pluggy-1.7.0
+rootdir: J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\subscription-billing-ui
+configfile: pyproject.toml
+plugins: asyncio-0.26.0, anyio-4.16.0, cov-7.1.0, mock-3.17.0, timeout-2.4.0
+asyncio: mode=Mode.AUTO, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=function
+timeout: 60.0s
+timeout method: thread
+timeout func_only: False
+collected 25 items
+
+tests\unit\streamlit_app\test_billing.py .........................       [100%]
+
+============================== warnings summary ===============================
+tests/unit/streamlit_app/test_billing.py: 12 warnings
+  C:\Users\admin\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\importlib\metadata\__init__.py:457: DeprecationWarning: Implicit None on return values is deprecated and will raise KeyErrors.
+    return self.metadata['Name']
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+====================== 25 passed, 12 warnings in 19.29s =======================
+
+Exit code 0

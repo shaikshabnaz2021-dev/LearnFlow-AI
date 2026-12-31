@@ -77,9 +77,9 @@ def test_dashboard_and_study_coach_schedule(routes, payload):
     populated = payload in ({"plan_items": [ACTIVITY]}, {"items": [ACTIVITY]})
     app = screen()
     assert not app.main.title
-    for page in ("dashboard", "study_plan"):
-        if page == "study_plan":
-            app.switch_page("app_pages/study_plan.py").run()
+    for page in ("dashboard", "study_coach"):
+        if page == "study_coach":
+            app.switch_page("app_pages/study_coach.py").run()
         assert not app.exception
         body = "\n".join(m.value for m in app.main.markdown)
         if populated:

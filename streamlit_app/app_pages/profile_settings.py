@@ -119,7 +119,11 @@ with layout.cell(), st.container(border=True):
     st.subheader("Subscription", anchor=False, icon=":material/workspace_premium:")
     st.text(f"Current plan · {tier}")
     if tier == "Free":
-        st.link_button("Upgrade to Pro", "/subscription", icon=":material/arrow_outward:")
+        st.page_link(
+            "app_pages/subscription_billing.py",
+            label="Upgrade to Pro",
+            icon=":material/arrow_outward:",
+        )
 with layout.cell(), st.container(border=True):
     st.subheader("Danger zone", anchor=False, icon=":material/shield:")
     st.caption("Request a copy of your learning data.")

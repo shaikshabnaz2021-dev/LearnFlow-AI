@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from unittest.mock import Mock
 from uuid import UUID
 
 import httpx
@@ -153,10 +154,9 @@ def test_mastery_semantics():
 
 
 def screen():
-    app = AppTest.from_file(
-        Path(__file__).resolve().parents[3] / "streamlit_app/main.py", default_timeout=15
-    )
-    app.switch_page("app_pages/active_recall.py").run()
+    # LEARNFLOW-24 is no longer registered in the main navigation.
+    path = Path(__file__).resolve().parents[3] / "streamlit_app/app_pages/active_recall.py"
+    app = AppTest.from_file(path, default_timeout=15).run()
     assert not app.exception
     return app
 
@@ -207,7 +207,11 @@ def test_empty_and_source_switch_cannot_leak_demo(monkeypatch):
     monkeypatch.setenv(FLAG, "sample")
     app = screen()
     monkeypatch.setenv(FLAG, "empty")
+    # A standalone AppTest has no multipage registry for the Concepts link.
+    link = Mock()
+    monkeypatch.setattr("streamlit.page_link", link)
     app.run()
+    assert link.call_args.args[0] == "app_pages/concepts.py"
     assert not app.exception
     assert "No concepts with cards yet" in app.info[-1].value
     assert not app.text_area

@@ -1,0 +1,42 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.16, pytest-8.4.2, pluggy-1.7.0
+rootdir: J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\subscription-billing-ui
+configfile: pyproject.toml
+plugins: asyncio-0.26.0, anyio-4.16.0, cov-7.1.0, mock-3.17.0, timeout-2.4.0
+asyncio: mode=Mode.AUTO, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=function
+timeout: 60.0s
+timeout method: thread
+timeout func_only: False
+collected 219 items
+
+tests\unit\streamlit_app\test_analytics.py .............                 [  5%]
+tests\unit\streamlit_app\test_api_state.py .......                       [  9%]
+tests\unit\streamlit_app\test_billing.py .........................       [ 20%]
+tests\unit\streamlit_app\test_coach.py ................................. [ 35%]
+                                                                         [ 35%]
+tests\unit\streamlit_app\test_fixture_layer.py .......................   [ 46%]
+tests\unit\streamlit_app\test_history.py ............                    [ 51%]
+tests\unit\streamlit_app\test_memory_vault.py ..............             [ 57%]
+tests\unit\streamlit_app\test_profile.py .............                   [ 63%]
+tests\unit\streamlit_app\test_recall.py ...................              [ 72%]
+tests\unit\streamlit_app\test_revision.py .............................. [ 86%]
+..                                                                       [ 87%]
+tests\unit\streamlit_app\test_todays_learning.py ..............          [ 93%]
+tests\unit\streamlit_app\test_ui_validation.py ..............            [100%]
+
+============================== warnings summary ===============================
+tests/unit/streamlit_app/test_analytics.py: 6 warnings
+tests/unit/streamlit_app/test_billing.py: 12 warnings
+tests/unit/streamlit_app/test_coach.py: 8 warnings
+tests/unit/streamlit_app/test_history.py: 6 warnings
+tests/unit/streamlit_app/test_profile.py: 8 warnings
+tests/unit/streamlit_app/test_recall.py: 2 warnings
+tests/unit/streamlit_app/test_revision.py: 4 warnings
+tests/unit/streamlit_app/test_ui_validation.py: 14 warnings
+  C:\Users\admin\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\importlib\metadata\__init__.py:457: DeprecationWarning: Implicit None on return values is deprecated and will raise KeyErrors.
+    return self.metadata['Name']
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================= 219 passed, 60 warnings in 84.89s (0:01:24) =================
+
+Exit code 0
