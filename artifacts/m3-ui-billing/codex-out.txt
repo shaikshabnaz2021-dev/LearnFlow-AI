@@ -1,0 +1,20 @@
+Implemented **LEARNFLOW-36** in the specified worktree, including Subscription & Billing, consolidated navigation, and the Profile upgrade link.
+
+| Validation | Result |
+|---|---|
+| Billing unit tests | 25 passed, exit 0 |
+| All UI unit tests | 219 passed, exit 0 |
+| Playwright | 30 scenarios passed |
+| Screenshots | 47 captured |
+| Ruff and mypy | Passed |
+
+**Backend limitation:** The checkout lacks the requested billing, user, history and analytics routes. Recall evaluation still returns 501. Profile saving was verified against a mock HTTP server. Fixtures remain explicitly gated, and API failures display errors.
+
+The requested Python interpreter was used with existing dependency paths to supply Streamlit 1.69.0 and pytest 8.4.2.
+
+**Deliverables**
+- [Summary report](artifacts/m3-ui-billing/REPORT.md)
+- [Validation commands and results](artifacts/LEARNFLOW-36/README.md)
+- [Screenshots](artifacts/LEARNFLOW-36/screenshots/)
+
+No commits, pushes or branch changes were made.

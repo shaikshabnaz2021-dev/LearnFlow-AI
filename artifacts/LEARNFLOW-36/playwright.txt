@@ -1,0 +1,32 @@
+PASS billing-loaded-desktop
+PASS billing-loaded-tablet
+PASS billing-loaded-mobile
+PASS profile-loaded-desktop
+PASS profile-loaded-mobile
+PASS profile-loaded-tablet
+PASS billing-empty-desktop
+PASS billing-empty-tablet
+PASS billing-empty-mobile
+PASS profile-empty-desktop
+PASS profile-empty-mobile
+PASS profile-empty-tablet
+PASS billing-error-tablet
+PASS billing-error-mobile
+PASS billing-error-desktop
+PASS profile-error-desktop
+PASS profile-error-mobile
+PASS profile-error-tablet
+PASS billing-free-tier-desktop
+PASS billing-free-tier-tablet
+PASS billing-free-tier-mobile
+PASS profile-free-tier-tablet
+PASS profile-free-tier-mobile
+PASS profile-free-tier-desktop
+PASS billing-pro-tier-tablet
+PASS billing-pro-tier-mobile
+PASS billing-pro-tier-desktop
+PASS profile-pro-tier-desktop
+PASS profile-pro-tier-tablet
+PASS profile-pro-tier-mobile
+
+Exit code 0

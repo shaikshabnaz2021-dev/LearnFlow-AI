@@ -1,0 +1,15 @@
+GET /users/me no exact route
+PATCH /users/me no exact route
+GET /billing/subscription no exact route
+GET /billing/usage no exact route
+GET /billing/history no exact route
+POST /exercises/free-recall/evaluate registered
+GET /sessions/history no exact route
+GET /analytics/streaks no exact route
+GET /analytics/recall-trends no exact route
+GET /analytics/mastery-summary no exact route
+GET /memory/cards/stats no exact route
+2026-12-31 06:10:24 [info     ] Free-recall evaluation requested user_id=test
+501 Free-recall evaluation not implemented yet
+
+Exit code 0

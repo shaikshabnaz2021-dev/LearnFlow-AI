@@ -45,49 +45,14 @@ page = st.navigation(
             help="Switch topics, start a learning session and check reviews across all topics.",
         ),
         st.Page(
-            "app_pages/study_coach.py",
-            title="AI Study Coach",
-            icon=":material/school:",
-            url_path="study_coach",
-            help="Get advice for your active topic, review due cards and plan your pace.",
-        ),
-        st.Page(
-            "app_pages/home.py",
-            title="Home",
-            icon=":material/home:",
-            url_path="home",
-            help=("Overview of LearnFlow AI and the state of the API services the app depends on."),
-        ),
-        st.Page(
             "app_pages/knowledge_bank.py",
-            title="Knowledge bank",
+            title="Knowledge Bank",
             icon=":material/library_books:",
             url_path="knowledge_bank",
             help=(
                 "Imported learning sources with their processing status, "
                 "notes count, and concepts count."
             ),
-        ),
-        st.Page(
-            "app_pages/notes.py",
-            title="Notes",
-            icon=":material/notes:",
-            url_path="notes",
-            help="AI-generated notes from your sources with inline edit and version history.",
-        ),
-        st.Page(
-            "app_pages/concepts.py",
-            title="Concepts",
-            icon=":material/lightbulb:",
-            url_path="concepts",
-            help="Extracted concepts with mastery scores and source provenance.",
-        ),
-        st.Page(
-            "app_pages/qa.py",
-            title="Ask",
-            icon=":material/question_answer:",
-            url_path="qa",
-            help="Ask questions grounded in your imported sources with inline citations.",
         ),
         st.Page(
             "app_pages/memory_vault.py",
@@ -97,13 +62,6 @@ page = st.navigation(
             help="Search cards across topics and explore each concept's mastery and review history.",
         ),
         st.Page(
-            "app_pages/memory_coach.py",
-            title="Memory coach",
-            icon=":material/psychology:",
-            url_path="memory_coach",
-            help="Due review cards and spaced-repetition statistics for today.",
-        ),
-        st.Page(
             "app_pages/smart_revision.py",
             title="Smart Revision",
             icon=":material/replay:",
@@ -111,17 +69,17 @@ page = st.navigation(
             help="FSRS-scheduled review session: rate recall and finish the due queue.",
         ),
         st.Page(
-            "app_pages/study_plan.py",
-            title="Study coach",
-            icon=":material/event_note:",
-            url_path="study_plan",
-            help="Today's study plan items and scheduled focus sessions.",
-        ),
-        st.Page(
             "app_pages/active_recall_coach.py",
             title="Active Recall Coach",
             icon=":material/psychology_alt:",
             url_path="active_recall_coach",
+        ),
+        st.Page(
+            "app_pages/study_coach.py",
+            title="AI Study Coach",
+            icon=":material/school:",
+            url_path="study_coach",
+            help="Get advice for your active topic, review due cards and plan your pace.",
         ),
         st.Page(
             "app_pages/learning_history.py",
@@ -142,13 +100,56 @@ page = st.navigation(
             url_path="profile_settings",
         ),
         st.Page(
-            "app_pages/active_recall.py",
-            title="Active Recall",
-            icon=":material/quiz:",
-            url_path="active_recall",
+            "app_pages/subscription_billing.py",
+            title="Subscription & Billing",
+            icon=":material/credit_card:",
+            url_path="subscription_billing",
+            help="View your plan, usage limits and billing history.",
+        ),
+        # Keep secondary destinations addressable by deep links and in-app actions.
+        st.Page(
+            "app_pages/home.py",
+            visibility="hidden",
+            title="Home",
+            icon=":material/home:",
+            url_path="home",
+            help=("Overview of LearnFlow AI and the state of the API services the app depends on."),
+        ),
+        st.Page(
+            "app_pages/notes.py",
+            visibility="hidden",
+            title="Notes",
+            icon=":material/notes:",
+            url_path="notes",
+            help="AI-generated notes from your sources with inline edit and version history.",
+        ),
+        st.Page(
+            "app_pages/concepts.py",
+            visibility="hidden",
+            title="Concepts",
+            icon=":material/lightbulb:",
+            url_path="concepts",
+            help="Extracted concepts with mastery scores and source provenance.",
+        ),
+        st.Page(
+            "app_pages/qa.py",
+            visibility="hidden",
+            title="Ask",
+            icon=":material/question_answer:",
+            url_path="qa",
+            help="Ask questions grounded in your imported sources with inline citations.",
+        ),
+        st.Page(
+            "app_pages/memory_coach.py",
+            visibility="hidden",
+            title="Memory coach",
+            icon=":material/psychology:",
+            url_path="memory_coach",
+            help="Due review cards and spaced-repetition statistics for today.",
         ),
         st.Page(
             "app_pages/system_status.py",
+            visibility="hidden",
             title="System status",
             icon=":material/monitor_heart:",
             url_path="system_status",
@@ -167,11 +168,11 @@ render_sidebar(
     show_due=page.url_path
     not in (
         "todays_learning",
-        "active_recall",
         "active_recall_coach",
         "learning_history",
         "memory_analytics",
         "profile_settings",
+        "subscription_billing",
     )
 )
 
