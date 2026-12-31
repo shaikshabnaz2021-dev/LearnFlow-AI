@@ -104,7 +104,7 @@ class TestPersistenceAcrossRestart:
 
         with (
             patch.object(sessions_module, "_active_topics", {}),
-            patch("src.api.routes.sessions.get_db_session", return_value=ctx),
+            patch("src.api.routes.sessions.get_db_session_for_user", return_value=ctx),
         ):
             app = self._build_app()
             client = TestClient(app)
@@ -176,7 +176,7 @@ class TestTopicSwitchHistoryRetention:
         app.include_router(memory_module.router)
 
         with (
-            patch("src.api.routes.memory.get_db_session", return_value=ctx),
+            patch("src.api.routes.memory.get_db_session_for_user", return_value=ctx),
             patch(
                 "src.api.routes.memory.MemoryCardRepository",
                 return_value=mock_repo,
@@ -220,7 +220,7 @@ class TestTopicSwitchHistoryRetention:
 
         with (
             patch.object(sessions_module, "_active_topics", {}),
-            patch("src.api.routes.sessions.get_db_session", return_value=ctx),
+            patch("src.api.routes.sessions.get_db_session_for_user", return_value=ctx),
         ):
             client = TestClient(app)
             resp = client.get(
@@ -359,7 +359,7 @@ class TestCrossTopicDueQueue:
         # Patch repository constructors inside the sessions route module's local imports
         with (
             patch.object(sessions_module, "_active_topics", {USER_ID: topic_entry}),
-            patch("src.api.routes.sessions.get_db_session", return_value=ctx),
+            patch("src.api.routes.sessions.get_db_session_for_user", return_value=ctx),
             patch(
                 "src.infrastructure.repositories.memory_repository.MemoryCardRepository",
                 return_value=mock_card_repo,
@@ -444,7 +444,7 @@ class TestNullVsZeroMastery:
         ctx = _async_ctx(mock_db)
 
         with (
-            patch("src.api.routes.concepts.get_db_session", return_value=ctx),
+            patch("src.api.routes.concepts.get_db_session_for_user", return_value=ctx),
             patch(
                 "src.api.routes.concepts.ConceptRepository",
                 return_value=mock_concept_repo,
@@ -474,7 +474,7 @@ class TestNullVsZeroMastery:
         ctx = _async_ctx(mock_db)
 
         with (
-            patch("src.api.routes.concepts.get_db_session", return_value=ctx),
+            patch("src.api.routes.concepts.get_db_session_for_user", return_value=ctx),
             patch(
                 "src.api.routes.concepts.ConceptRepository",
                 return_value=mock_concept_repo,
@@ -506,7 +506,7 @@ class TestNullVsZeroMastery:
         ctx = _async_ctx(mock_db)
 
         with (
-            patch("src.api.routes.concepts.get_db_session", return_value=ctx),
+            patch("src.api.routes.concepts.get_db_session_for_user", return_value=ctx),
             patch(
                 "src.api.routes.concepts.ConceptRepository",
                 return_value=mock_concept_repo,
@@ -616,7 +616,7 @@ class TestFSRSLapseHandling:
         ctx = _async_ctx(mock_db_session)
 
         with (
-            patch("src.api.routes.memory.get_db_session", return_value=ctx),
+            patch("src.api.routes.memory.get_db_session_for_user", return_value=ctx),
             patch(
                 "src.api.routes.memory.MemoryCardRepository",
                 return_value=mock_card_repo,
@@ -719,7 +719,7 @@ class TestSessionHistoryEndpoints:
         ctx = _async_ctx(mock_db_session)
 
         with (
-            patch("src.api.routes.plans.get_db_session", return_value=ctx),
+            patch("src.api.routes.plans.get_db_session_for_user", return_value=ctx),
             patch(
                 "src.api.routes.plans.FocusSessionRepository",
                 return_value=mock_focus_repo,
@@ -751,7 +751,7 @@ class TestSessionHistoryEndpoints:
         WRONG_SESSION_ID = str(uuid.uuid4())
 
         with (
-            patch("src.api.routes.plans.get_db_session", return_value=ctx),
+            patch("src.api.routes.plans.get_db_session_for_user", return_value=ctx),
             patch(
                 "src.api.routes.plans.FocusSessionRepository",
                 return_value=mock_focus_repo,

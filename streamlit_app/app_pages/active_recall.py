@@ -60,6 +60,7 @@ def practice(client: RecallAPI, session: RecallSession, prompt: Prompt) -> None:
                 "Your answer",
                 placeholder="Explain it from memory in your own words…",
                 height=170,
+                max_chars=10000,
                 key=f"recall_answer_{prompt.card.id}",
             )
             submitted = st.form_submit_button(
@@ -79,7 +80,9 @@ def practice(client: RecallAPI, session: RecallSession, prompt: Prompt) -> None:
         return
 
     result = session.results[-1]
-    if result.verdict == "correct":
+    if result.verdict == "unevaluable":
+        st.info("We couldn't score this answer. It won't count toward your session score.")
+    elif result.verdict == "correct":
         st.success("Correct", icon=":material/check_circle:")
     elif result.verdict == "partial":
         st.warning("Partial", icon=":material/contrast:")
@@ -107,7 +110,7 @@ def summary(session: RecallSession) -> None:
     counts = Counter(r.verdict for r in session.results)
     st.write(
         f"{counts['correct']} correct · {counts['partial']} partial · "
-        f"{counts['incorrect']} incorrect"
+        f"{counts['incorrect']} incorrect · {counts['unevaluable']} unscored"
     )
     progress(session)
     if st.button("Practise again", type="primary", icon=":material/replay:"):

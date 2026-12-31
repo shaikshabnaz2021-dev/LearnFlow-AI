@@ -96,6 +96,8 @@ if not items:
 # ---------------------------------------------------------------------------
 
 for source in items:
+    if not isinstance(source, dict) or not source.get("id"):
+        continue
     source_id: str = source.get("id") or ""
     source_title: str = source.get("title") or "Untitled source"
     source_type: str = source.get("type") or "unknown"
@@ -150,7 +152,11 @@ for source in items:
             )
             if is_fixture_response(notes_result):
                 render_fixture_banner()
-            if notes_result["ok"] and notes_result.get("data"):
+            if (
+                notes_result["ok"]
+                and isinstance(notes_result.get("data"), dict)
+                and notes_result["data"]
+            ):
                 st.markdown(
                     '<span class="lf-badge-numeric">1</span> note available',
                     unsafe_allow_html=True,

@@ -8,8 +8,8 @@ from uuid import UUID
 from streamlit_app.recall import (
     Card,
     CoachAPI,
+    CoachSession,
     DueCard,
-    DuePage,
     Evaluation,
     Feedback,
     Mastery,
@@ -92,13 +92,11 @@ class CoachFixture(CoachAPI):
     def __init__(self, mode: str) -> None:
         self.base = f"fixture:{mode}"
 
-    def count(self) -> int:
-        return 0 if self.base == "fixture:empty" else len(_SAMPLE)
-
-    def page(self, offset: int, cursor: str | None) -> DuePage:
-        if offset >= self.count():
-            return DuePage(items=[])
-        return DuePage(items=[DueCard(id=UUID(int=offset + 1), front=_SAMPLE[offset][1])])
+    def session(self) -> CoachSession:
+        rows = [] if self.base == "fixture:empty" else _SAMPLE
+        return CoachSession(
+            [DueCard(id=UUID(int=i), front=row[1]) for i, row in enumerate(rows, 1)]
+        )
 
     def evaluate(self, card_id: UUID, answer: str) -> Feedback:
         _, _, reference, _, keywords = _SAMPLE[card_id.int - 1]

@@ -12,16 +12,17 @@ from typing import Any
 import streamlit as st
 
 from streamlit_app.api import api_base_url
-from streamlit_app.components.api_state import render_error, render_empty
 from streamlit_app.api_fixture_layer import (
     get_or_fixture,
     is_fixture_response,
     render_fixture_banner,
 )
+from streamlit_app.components.api_state import render_empty, render_error
 
 
 def _get_endpoint(base_url: str, path: str) -> dict[str, Any]:
-    from streamlit_app.api import get_endpoint  # noqa: PLC0415
+    from streamlit_app.api import get_endpoint
+
     return get_or_fixture(base_url, path, get_endpoint_fn=get_endpoint)
 
 
@@ -33,7 +34,9 @@ def _mastery_color(score: float) -> str:
     return "lf-progress-red"
 
 
-def render_concept_card(concept: dict[str, Any], *, expanded: bool = False, key_prefix: str = "") -> None:
+def render_concept_card(
+    concept: dict[str, Any], *, expanded: bool = False, key_prefix: str = ""
+) -> None:
     """Render a single concept card with optional detail expansion."""
     concept_id = concept.get("id", "")
     name = concept.get("name") or "Unknown concept"
@@ -41,10 +44,7 @@ def render_concept_card(concept: dict[str, Any], *, expanded: bool = False, key_
     description = concept.get("description") or ""
     aliases: list[str] = concept.get("aliases") or []
     relationships: dict[str, str] = concept.get("relationships") or {}
-    mastery_score: float = float(concept.get("mastery_score") or 0.0)
-
-    score_pct = int(mastery_score * 100)
-    bar_class = _mastery_color(mastery_score)
+    mastery_score = concept.get("mastery_score")
 
     col_name, col_score = st.columns([7, 2])
     with col_name:
@@ -55,15 +55,20 @@ def render_concept_card(concept: dict[str, Any], *, expanded: bool = False, key_
             )
             st.markdown(alias_chips, unsafe_allow_html=True)
     with col_score:
-        st.markdown(
-            f"""
-            <div class="lf-progress-container" title="Mastery: {score_pct}%">
-                <div class="lf-progress-fill {bar_class}" style="width:{score_pct}%"></div>
-            </div>
-            <div class="lf-label-sm" style="text-align:right;">{score_pct}% mastery</div>
-            """,
-            unsafe_allow_html=True,
-        )
+        if type(mastery_score) not in (int, float) or not 0 <= mastery_score <= 1:
+            st.caption("Not yet assessed")
+        else:
+            score_pct = round(mastery_score * 100)
+            bar_class = _mastery_color(mastery_score)
+            st.markdown(
+                f"""
+                <div class="lf-progress-container" title="Mastery: {score_pct}%">
+                    <div class="lf-progress-fill {bar_class}" style="width:{score_pct}%"></div>
+                </div>
+                <div class="lf-label-sm" style="text-align:right;">{score_pct}% mastery</div>
+                """,
+                unsafe_allow_html=True,
+            )
 
     if definition:
         st.caption(definition)
@@ -77,7 +82,9 @@ def render_concept_card(concept: dict[str, Any], *, expanded: bool = False, key_
         _render_concept_detail(concept_id, concept, key_prefix=f"{key_prefix}detail_{concept_id}_")
 
 
-def _render_concept_detail(concept_id: str, base_concept: dict[str, Any], *, key_prefix: str) -> None:
+def _render_concept_detail(
+    concept_id: str, base_concept: dict[str, Any], *, key_prefix: str
+) -> None:
     """Render detailed view: description, relationships, mastery card, sources."""
     base = api_base_url()
 
@@ -89,12 +96,12 @@ def _render_concept_detail(concept_id: str, base_concept: dict[str, Any], *, key
             st.markdown(description)
 
         # Relationships
-        if relationships:
+        if isinstance(relationships, dict) and relationships:
             st.markdown("**Related concepts**")
             for related_id, rel_type in relationships.items():
                 st.markdown(
                     f'<span class="lf-chip lf-chip-teal">{rel_type}</span> '
-                    f'<code>{related_id[:8]}…</code>',
+                    f"<code>{related_id[:8]}…</code>",
                     unsafe_allow_html=True,
                 )
 
@@ -125,15 +132,21 @@ def _render_mastery_card(result: dict[str, Any]) -> None:
             render_error(result["error"], label="Could not load mastery")
         return
 
-    data = result["data"] or {}
-    score = float(data.get("mastery_score") or 0.0)
+    data = result.get("data")
+    if not isinstance(data, dict):
+        render_error("Invalid response", "Could not load mastery")
+        return
+    score = data.get("mastery_score")
     total = data.get("total_reviews", 0)
     successful = data.get("successful_reviews", 0)
     last_reviewed = data.get("last_reviewed") or ""
     trend = data.get("trend")
 
     col1, col2, col3 = st.columns(3)
-    col1.metric("Mastery score", f"{int(score * 100)}%")
+    if type(score) in (int, float) and 0 <= score <= 1:
+        col1.metric("Mastery score", f"{score:.0%}")
+    else:
+        col1.write("Not yet assessed")
     col2.metric("Reviews", f"{successful}/{total}")
     if last_reviewed:
         col3.metric("Last reviewed", last_reviewed[:10])
@@ -156,6 +169,8 @@ def _render_concept_sources(result: dict[str, Any]) -> None:
         return
 
     for citation in citations:
+        if not isinstance(citation, dict):
+            continue
         source_title = citation.get("source_title") or "Unknown source"
         relevance = float(citation.get("relevance") or 0.0)
         preview = citation.get("content_preview") or ""
@@ -175,10 +190,7 @@ def render_concepts_list(source_id: str | None = None, *, key_prefix: str = "") 
     """Render a paginated list of concepts, optionally filtered by source."""
     base = api_base_url()
 
-    if source_id:
-        path = f"/sources/{source_id}/concepts"
-    else:
-        path = "/concepts"
+    path = f"/sources/{source_id}/concepts" if source_id else "/concepts"
 
     with st.spinner("Loading concepts…"):
         result = _get_endpoint(base, path)
@@ -200,6 +212,8 @@ def render_concepts_list(source_id: str | None = None, *, key_prefix: str = "") 
         return
 
     for concept in items:
+        if not isinstance(concept, dict) or not concept.get("id"):
+            continue
         with st.container(border=True):
             render_concept_card(
                 concept,

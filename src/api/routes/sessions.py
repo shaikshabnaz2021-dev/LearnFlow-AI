@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -32,9 +32,6 @@ from src.api.schemas.sessions import (
 )
 from src.shared import get_logger
 from src.shared.database import get_db_session, get_db_session_for_user
-
-if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/sessions", tags=["Sessions"])
 logger = get_logger("sessions")
@@ -196,11 +193,14 @@ async def start_topic(
             UPDATE users
             SET learning_goals = jsonb_set(
                 CASE
-                    WHEN jsonb_typeof(learning_goals) = 'object' THEN learning_goals
+                    WHEN jsonb_typeof(CAST(learning_goals AS jsonb)) = 'object'
+                        THEN CAST(learning_goals AS jsonb)
+                    WHEN jsonb_typeof(CAST(learning_goals AS jsonb)) = 'array'
+                        THEN jsonb_build_object('goals', learning_goals)
                     ELSE '{}'::jsonb
                 END,
                 '{active_topic}',
-                :topic_json::jsonb
+                CAST(:topic_json AS jsonb)
             )
             WHERE id = :user_id
             """
@@ -436,7 +436,9 @@ async def get_today_learning(
                 "plan_id": str(item.plan_id) if item.plan_id else None,
                 "activity_type": item.activity_type,
                 "status": item.status,
-                "scheduled_start": item.scheduled_start.isoformat() if item.scheduled_start else None,
+                "scheduled_start": item.scheduled_start.isoformat()
+                if item.scheduled_start
+                else None,
                 "scheduled_end": item.scheduled_end.isoformat() if item.scheduled_end else None,
             }
             for item in plan_items_raw

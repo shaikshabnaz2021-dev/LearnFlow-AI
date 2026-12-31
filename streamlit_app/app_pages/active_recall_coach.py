@@ -7,7 +7,7 @@ import streamlit as st
 
 from streamlit_app.components.api_state import render_empty, render_error
 from streamlit_app.learning import LearningError
-from streamlit_app.recall import CoachSession, coach_api
+from streamlit_app.recall import CoachSession, Unevaluable, coach_api, mastery_label
 from streamlit_app.theme import tokens
 
 
@@ -50,19 +50,17 @@ st.caption("Recall the answer in your own words before checking the key points."
 with st.skeleton(height=320):
     try:
         if "coach_session" not in state:
-            state.coach_session = CoachSession(client.count())
+            state.coach_session = client.session()
         session: CoachSession = state.coach_session
-        if not session.card:
-            session.advance(client)
     except LearningError as error:
         render_error(str(error), "Couldn't load the next card")
         st.button("Try again", icon=":material/refresh:")
         st.stop()
 
 if not session.card:
-    if session.number:
+    if session.index:
         st.subheader("Session complete", anchor=False)
-        st.success(f"You practised {session.number} of {session.total} cards.")
+        st.success(f"You practised {session.index} of {len(session.cards)} cards.")
     else:
         render_empty("No cards are due right now.")
     if st.button("Refresh queue", icon=":material/refresh:"):
@@ -70,12 +68,25 @@ if not session.card:
         st.rerun()
     st.stop()
 
+label = (
+    "Recall question"
+    if session.single_question
+    else f"Card {session.index + 1} of {len(session.cards)}"
+)
 st.html(
     '<div class="lf-card lf-purple-card" style="overflow-wrap:anywhere">'
-    f'<span class="lf-chip lf-chip-purple">Card {session.number} of {session.total}</span>'
+    f'<span class="lf-chip lf-chip-purple">{label}</span>'
     f'<div class="lf-headline" style="margin:12px 0 0">{escape(session.card.front)}</div></div>'
 )
-if session.result:
+if session.result is None and "mastery_score" in session.card.model_fields_set:
+    st.caption(f"Mastery · {mastery_label(session.card.mastery_score)}")
+if isinstance(session.result, Unevaluable):
+    st.info("We couldn't score this answer. Try adding a few more details in your own words.")
+    st.caption(f"Mastery · {mastery_label(session.result.mastery_score)}")
+    if st.button("Try again", type="primary", width="stretch"):
+        session.result = None
+        st.rerun()
+elif session.result:
     result = session.result
     with st.container(border=True):
         st.badge(
@@ -84,14 +95,19 @@ if session.result:
         score = round(result.score * 100)
         st.progress(score, text=f"Score · {score}%")
         st.text(result.feedback)
+        st.caption(f"Mastery · {mastery_label(result.mastery_score)}")
         chips("Key points hit", result.key_points_hit, hit=True)
         chips("Key points missed", result.key_points_missed, hit=False)
     if st.button(
-        "Next card" if session.number < session.total else "Finish session",
+        "Next card"
+        if session.single_question or session.index + 1 < len(session.cards)
+        else "Finish session",
         icon=":material/arrow_forward:",
         type="primary",
     ):
-        session.card = None
+        if session.single_question:
+            state.pop("coach_session", None)
+        session.index += 1
         session.result = None
         st.rerun()
 else:
@@ -108,6 +124,7 @@ else:
         st.form_submit_button(
             "Checking answer…" if pending else "Submit answer",
             type="primary",
+            width="stretch",
             disabled=pending,
             key="coach_submit",
             on_click=submit,
@@ -134,7 +151,7 @@ else:
         )
     if pending:
         try:
-            session.result = client.evaluate(session.card.id, answer)
+            session.submit(client, answer)
         except (LearningError, ValueError) as error:
             state.coach_error = str(error)
         st.rerun()

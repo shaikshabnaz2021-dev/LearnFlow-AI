@@ -14,19 +14,16 @@ if not due["ok"]:
 
 due_payload = due["data"] or {}
 due_items = due_payload.get("items") if isinstance(due_payload, dict) else due_payload
-due_count = (
-    len(due_items)
-    if isinstance(due_items, list)
-    else int(due_payload.get("total", 0) if isinstance(due_payload, dict) else 0)
-)
+due_count = due_payload.get("total_due") if isinstance(due_payload, dict) else None
+if not isinstance(due_count, int):
+    due_count = len(due_items) if isinstance(due_items, list) else 0
 
 st.metric("Cards due now", due_count, border=True)
 
-if stats["ok"]:
-    stats_data = stats["data"] or {}
-    stat_columns = st.columns(len(stats_data) or 1)
-    for column, (label, value) in zip(stat_columns, stats_data.items(), strict=False):
-        column.metric(str(label).replace("_", " ").title(), value, border=True)
+if stats["ok"] and isinstance(stats.get("data"), dict):
+    with st.grid(3, min_column_width=180):
+        for label, value in stats["data"].items():
+            st.metric(str(label).replace("_", " ").title(), value, border=True)
 else:
     st.info("Review statistics are not available from the API yet.")
 

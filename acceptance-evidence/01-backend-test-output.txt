@@ -1,0 +1,70 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-functional-blockers
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0, cov-7.1.0, mock-3.17.0, timeout-2.4.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=function
+timeout: 60.0s
+timeout method: thread
+timeout func_only: False
+collected 127 items
+
+tests\unit\api\test_cognito_lifecycle.py ......                          [  4%]
+tests\unit\api\test_learning_stages.py ......                            [  9%]
+tests\unit\api\test_recall_scoring.py ...............                    [ 21%]
+tests\unit\workers\test_ai_worker_handlers.py ......                     [ 25%]
+tests\unit\workers\test_ingest_worker_loop.py ........                   [ 32%]
+tests\unit\m3\test_auth_fixes.py .....................                   [ 48%]
+tests\unit\m3\test_m3_acceptance.py ...........                          [ 57%]
+tests\unit\knowledge_engine\test_concept_repository.py ..........        [ 65%]
+tests\unit\knowledge_engine\test_concepts_routes.py .....                [ 69%]
+tests\unit\knowledge_engine\test_knowledge_service.py .............      [ 79%]
+tests\unit\knowledge_engine\test_note_repository.py ...........          [ 88%]
+tests\unit\knowledge_engine\test_notes_routes.py .....                   [ 92%]
+tests\unit\knowledge_engine\test_qa_service.py ......                    [ 96%]
+tests\unit\test_today_routes.py ....                                     [100%]
+
+============================== warnings summary ===============================
+..\..\.venv\Lib\site-packages\pythonjsonlogger\jsonlogger.py:11
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.venv\Lib\site-packages\pythonjsonlogger\jsonlogger.py:11: DeprecationWarning: pythonjsonlogger.jsonlogger has been moved to pythonjsonlogger.json
+    warnings.warn(
+
+src\infrastructure\database\models.py:130
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-functional-blockers\src\infrastructure\database\models.py:130: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+    class Subscription(Base):
+
+src\infrastructure\database\models.py:217
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-functional-blockers\src\infrastructure\database\models.py:217: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+    class Source(Base):
+
+src\infrastructure\database\models.py:280
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-functional-blockers\src\infrastructure\database\models.py:280: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+    class SourceChunk(Base):
+
+src\infrastructure\database\models.py:1111
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-functional-blockers\src\infrastructure\database\models.py:1111: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+    class ConsentRecord(Base):
+
+tests/unit/workers/test_ingest_worker_loop.py::TestPollDbClaiming::test_claiming_returns_jobs_then_empty
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-functional-blockers\src\workers\ingest_worker.py:334: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    locked_at=dt.datetime.utcnow(),
+
+tests/unit/m3/test_m3_acceptance.py::TestFSRSLapseHandling::test_rating_1_increments_lapses_and_sets_status_learning_and_due_today
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-functional-blockers\src\api\routes\memory.py:286: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.utcnow()
+
+tests/unit/m3/test_m3_acceptance.py::TestFSRSLapseHandling::test_rating_1_increments_lapses_and_sets_status_learning_and_due_today
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-functional-blockers\tests\unit\m3\test_m3_acceptance.py:661: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    future_bound = datetime.utcnow() + timedelta(days=1)
+
+tests/unit/knowledge_engine/test_knowledge_service.py::TestRetrySourceImport::test_409_max_attempts_without_force
+tests/unit/knowledge_engine/test_knowledge_service.py::TestRetrySourceImport::test_success_normal_retry
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-functional-blockers\src\application\services\knowledge_service.py:258: SADeprecationWarning: Type object <class 'sqlalchemy.sql.sqltypes.JSON'> does not include operator 'contains_op' in its operator classes.  Using built-in operators (not including custom or overridden operators) outside of a type's stated operator classes is deprecated and will raise InvalidRequestError in a future release
+    Job.payload.contains({"source_id": str(source_id)}),
+
+tests/unit/test_today_routes.py::test_saved_topic_is_per_user_and_rechecked
+  J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-functional-blockers\src\api\routes\sessions.py:183: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    started_at = datetime.utcnow().isoformat()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+====================== 127 passed, 11 warnings in 8.23s =======================

@@ -1,7 +1,7 @@
 # LearnFlow AI - Auth Routes
 # Authentication endpoints: login, refresh, logout, signup, profile
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -19,11 +19,11 @@ from src.api.schemas.auth import (
     TokenRefreshRequest,
     TokenResponse,
     TokenRevokeRequest,
+    UsageMeterResponse,
     UserLoginRequest,
     UserProfileResponse,
     UserProfileUpdateRequest,
     UserSignupRequest,
-    UsageMeterResponse,
 )
 from src.infrastructure.auth.cognito import get_cognito_auth, get_current_user_id
 from src.shared import get_logger
@@ -33,8 +33,6 @@ from src.shared.exceptions import (
     ConfigurationError,
     DuplicateResourceError,
     InvalidCredentialsError,
-    TokenExpiredError,
-    TokenInvalidError,
     TokenRevokedError,
     ValidationError,
 )
@@ -155,7 +153,12 @@ async def revoke_token(
     return {"message": "Token revoked successfully"}
 
 
-@router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, summary="User signup")
+@router.post(
+    "/signup",
+    response_model=TokenResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="User signup",
+)
 async def signup(
     request: Request,
     signup_data: UserSignupRequest,
@@ -338,6 +341,10 @@ async def get_profile(
             detail="User profile not found",
         )
 
+    return _profile_response(user)
+
+
+def _profile_response(user) -> UserProfileResponse:
     return UserProfileResponse(
         id=str(user.id),
         email=user.email,
@@ -349,7 +356,7 @@ async def get_profile(
         learning_goals=user.learning_goals or [],
         interests=user.interests or [],
         preferred_depth=user.preferred_depth,
-        created_at=user.created_at.isoformat(),
+        created_at=user.created_at,
         is_active=user.is_active,
     )
 
@@ -359,7 +366,8 @@ async def update_profile(
     update_data: UserProfileUpdateRequest,
     user_id: str = Depends(get_current_user_id_dependency),
 ) -> UserProfileResponse:
-    """Update current user's profile.
+    """Update only the supplied profile fields, including nested study preferences."""
+    from sqlalchemy import update as sql_update
 
     Accepts optional fields: full_name, avatar_url, timezone, locale,
     weekly_time_budget_minutes, learning_goals, interests, preferred_depth.
@@ -418,12 +426,10 @@ async def update_profile(
                 is_active=user.is_active,
             )
 
+    async with get_db_session() as session:
         # Apply updates
         update_stmt = (
-            sql_update(User)
-            .where(User.id == UUID(user_id))
-            .values(**update_fields)
-            .returning(User)
+            sql_update(User).where(User.id == UUID(user_id)).values(**update_fields).returning(User)
         )
         result = await session.execute(update_stmt)
         updated_user = result.scalar_one_or_none()
@@ -552,7 +558,9 @@ async def get_usage(
         )
 
 
-@router.get("/me/limits", response_model=PlanLimitResponse, summary="Get plan limits and current usage")
+@router.get(
+    "/me/limits", response_model=PlanLimitResponse, summary="Get plan limits and current usage"
+)
 async def get_limits(
     user_id: str = Depends(get_current_user_id_dependency),
 ) -> PlanLimitResponse:
@@ -567,7 +575,12 @@ async def get_limits(
         # Get subscription to determine plan
         stmt = (
             select(Subscription)
-            .where(Subscription.user_id == UUID(user_id), Subscription.status == "active")
+            .where(
+                Subscription.user_id == UUID(user_id),
+                Subscription.current_period_start <= func.now(),
+                Subscription.current_period_end > func.now(),
+                Subscription.cancelled_at.is_(None),
+            )
             .order_by(Subscription.current_period_start.desc())
             .limit(1)
         )
@@ -577,7 +590,7 @@ async def get_limits(
         plan = subscription.plan if subscription else "free"
 
         # Get current usage
-        period_start = func.now() - func.interval("30 days")
+        period_start = func.now() - timedelta(days=30)
         stmt = (
             select(UsageMeter)
             .where(UsageMeter.user_id == UUID(user_id), UsageMeter.period_start >= period_start)
@@ -622,19 +635,16 @@ async def get_limits(
                 "application_exercises": 5,
             }
 
-        # Calculate remaining
-        remaining = {}
-        for key, limit in limits.items():
-            if limit == -1:
-                remaining[key] = -1
-            else:
-                remaining[key] = max(0, limit - usage.get(key, 0))
-
+        percentages = {
+            key: 100 * usage.get("sources_imported" if key == "sources" else key, 0) / limit
+            for key, limit in limits.items()
+            if limit > 0
+        }
         return PlanLimitResponse(
             plan=plan,
             limits=limits,
-            usage=usage,
-            remaining=remaining,
+            current_usage=usage,
+            usage_percentage=percentages,
         )
 
 

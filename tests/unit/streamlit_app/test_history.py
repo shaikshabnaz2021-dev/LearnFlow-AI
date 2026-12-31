@@ -18,7 +18,9 @@ def live_by_default(monkeypatch):
 
 
 def screen():
-    app = AppTest.from_file(Path(__file__).resolve().parents[3] / "streamlit_app/main.py", default_timeout=30)
+    app = AppTest.from_file(
+        Path(__file__).resolve().parents[3] / "streamlit_app/main.py", default_timeout=30
+    )
     app.switch_page("app_pages/learning_history.py").run()
     assert not app.exception
     return app
@@ -34,7 +36,9 @@ def test_exact_gate(monkeypatch, mode):
 
 @pytest.mark.parametrize("status", [404, 501, 503, None])
 def test_failure_never_selects_fixtures(monkeypatch, status):
-    monkeypatch.setattr(api, "get_learner_endpoint", lambda *_: {"ok":False, "status_code":status})
+    monkeypatch.setattr(
+        api, "get_learner_endpoint", lambda *_: {"ok": False, "status_code": status}
+    )
     app = screen()
     assert (f"HTTP {status}" if status else "could not be reached") in app.error[0].value
     assert not app.info
@@ -66,19 +70,83 @@ def test_history_pages_and_filter(monkeypatch):
 def test_wire_pagination_and_chart(monkeypatch):
     sample = FixtureAPI("sample").load()
     paths = []
+
     def get(_base, path):
         paths.append(path)
         body = {
-            "/sessions/history?limit=20&offset=0": [s.model_dump() for s in sample.sessions[:20]],
-            "/sessions/history?limit=20&offset=20": [s.model_dump() for s in sample.sessions[20:]],
-            "/analytics/streaks": sample.streaks.model_dump(),
-            "/analytics/recall-trends?days=30": [t.model_dump() for t in sample.trends],
+            "/analytics/streaks": {
+                "current_streak": 7,
+                "longest_streak": 12,
+                "last_review_date": "2026-12-29",
+            },
+            "/analytics/recall-trends?days=30": {"data": [t.model_dump() for t in sample.trends]},
         }
-        return {"ok":True,"data":body[path]}
-    monkeypatch.setattr(api,"get_learner_endpoint",get)
+        if path.startswith("/learning/history?"):
+            return {"ok": False, "status_code": 404, "problem": {"detail": "Not Found"}}
+        if path.startswith("/analytics/sessions/history?limit=20&offset="):
+            offset = int(path.split("=")[-1])
+            items = [
+                {
+                    "topic_name": s.topic,
+                    "date": s.date,
+                    "accuracy_pct": round(s.accuracy * 100),
+                    "cards_reviewed": s.cards_reviewed,
+                }
+                for s in sample.sessions[offset : offset + 20]
+            ]
+            return {"ok": True, "data": {"items": items, "offset": offset, "total": 26}}
+        return {"ok": True, "data": body[path]}
+
+    monkeypatch.setattr(api, "get_learner_endpoint", get)
     history = history_api().load()
     assert history == sample
-    assert len(paths) == 4
+    assert len(paths) == 5
     data = history.trend_data()
     assert data[0]["Date"] < data[-1]["Date"]
     assert data[-1]["Recall rate (%)"] == 88
+
+
+def test_direct_history_remains_visible_if_streaks_fail(monkeypatch):
+    def get(_base, path):
+        if path == "/learning/history?limit=20&offset=0":
+            return {
+                "ok": True,
+                "data": {
+                    "sessions": [
+                        {
+                            "date": "2026-12-30",
+                            "topic": "Algebra",
+                            "duration_minutes": 15,
+                            "score": 0,
+                        },
+                        {
+                            "date": "2026-12-29",
+                            "topic": "Geometry",
+                            "duration_minutes": None,
+                            "score": None,
+                        },
+                    ]
+                },
+            }
+        if path == "/analytics/streaks":
+            return {"ok": False, "status_code": 503}
+        assert path == "/analytics/recall-trends?days=30"
+        return {"ok": True, "data": {"data": []}}
+
+    monkeypatch.setattr(api, "get_learner_endpoint", get)
+    app = screen()
+    assert "HTTP 503" in app.error[0].value
+    assert list(app.dataframe[0].value["Duration"]) == ["15 min", "Not recorded"]
+    assert list(app.dataframe[0].value["Score"]) == ["0.0%", "Not yet assessed"]
+
+
+def test_history_accepts_similar_sessions_with_distinct_offsets(monkeypatch):
+    def get(_base, path):
+        if path.startswith("/learning/history?"):
+            offset = int(path.split("=")[-1])
+            row = {"topic": "History", "score": 0.5, "date": "2026-12-01"}
+            return {"ok": True, "data": {"total": 2, "offset": offset, "items": [row]}}
+        return {"ok": False, "status_code": 503}
+
+    monkeypatch.setattr(api, "get_learner_endpoint", get)
+    assert len(history_api().load().sessions) == 2
