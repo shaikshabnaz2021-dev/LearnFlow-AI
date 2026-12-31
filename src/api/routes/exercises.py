@@ -746,12 +746,37 @@ async def evaluate_free_recall(
         # Evaluate the answer
         evaluation = _evaluate_free_recall_answer(card.front_md, card.back_md, request_data.user_answer)
 
+        # --- MASTERY GUARD (P0) ---
+        # An unevaluable, empty, or contradictory answer must NOT update FSRS state
+        # or mastery. Only answers that are substantive AND score > 0.5 count.
+        is_evaluable = (
+            evaluation.get("score") is not None
+            and evaluation.get("evaluation_status") != "unevaluable"
+            and len((request_data.user_answer or "").strip()) >= 10
+        )
+        evaluation_score = evaluation.get("score") or 0.0
+
+        if not is_evaluable:
+            # Record the attempt as unevaluable but skip FSRS + mastery update
+            evaluation["evaluation_status"] = "unevaluable"
+            attempt = ExerciseAttempt(
+                user_id=uid,
+                exercise_id=None,
+                answer_md=request_data.user_answer,
+                evaluation=evaluation,
+                mastery_delta=0.0,
+                attempted_at=datetime.utcnow(),
+            )
+            session.add(attempt)
+            await session.commit()
+            return FreeRecallEvaluateResponse(**evaluation)
+
         # Determine rating based on score
-        if evaluation["score"] >= 0.9:
+        if evaluation_score >= 0.9:
             rating = 4  # Easy
-        elif evaluation["score"] >= 0.7:
+        elif evaluation_score >= 0.7:
             rating = 3  # Good
-        elif evaluation["score"] >= 0.4:
+        elif evaluation_score >= 0.4:
             rating = 2  # Hard
         else:
             rating = 1  # Again
