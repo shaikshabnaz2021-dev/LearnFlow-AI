@@ -1,7 +1,7 @@
 # LearnFlow AI - Analytics Routes
 # Learning Analytics API endpoints
 
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -14,9 +14,12 @@ from src.api.schemas.analytics import (
     AnalyticsExportResponse,
     ConceptMasteryListResponse,
     LearningHistoryResponse,
+    LearningSessionItem,
     MasterySummaryResponse,
+    MasterySummaryTopic,
     MemoryCardStatsResponse,
     PlanAdherenceResponse,
+    RecallTrendItem,
     RecallTrendsResponse,
     ReviewHistoryResponse,
     StreakResponse,
@@ -228,8 +231,7 @@ async def get_learning_history(
     logger.debug("Learning history requested", user_id=current_user_id, limit=limit, offset=offset)
 
     async with get_db_session() as session:
-        from sqlalchemy import select, func, text
-        from src.infrastructure.database.models import FocusSession, MemoryCard, ReviewLog, Source
+        from sqlalchemy import text
 
         uid = UUID(current_user_id)
 
@@ -243,13 +245,13 @@ async def get_learning_history(
                 COUNT(*) as cards_reviewed,
                 COUNT(*) FILTER (WHERE rl.rating >= 3) as correct_count,
                 ROUND(100.0 * COUNT(*) FILTER (WHERE rl.rating >= 3) / COUNT(*), 2) as accuracy_pct,
-                0 as duration_minutes
+                CEIL(SUM(rl.elapsed_ms) / 60000.0)::int as duration_minutes
             FROM review_logs rl
             JOIN memory_cards mc ON rl.card_id = mc.id
             LEFT JOIN sources s ON mc.source_id = s.id
             WHERE rl.user_id = :uid
             GROUP BY DATE(rl.reviewed_at AT TIME ZONE 'UTC'), s.id, s.title
-            ORDER BY review_date DESC
+            ORDER BY review_date DESC, s.id
             LIMIT :lim OFFSET :off
         """)
         result = await session.execute(stmt, {"uid": uid, "lim": limit, "off": offset})
@@ -268,16 +270,18 @@ async def get_learning_history(
 
         items = []
         for row in rows:
-            items.append(LearningSessionItem(
-                id=UUID(bytes=func.gen_random_uuid().bytes) if False else UUID(int=0),  # placeholder
-                date=row.review_date,
-                topic_name=row.topic_name or "Unknown",
-                source_id=row.source_id,
-                cards_reviewed=row.cards_reviewed,
-                correct_count=row.correct_count,
-                accuracy_pct=float(row.accuracy_pct),
-                duration_minutes=0,  # Not tracked in review_logs yet
-            ))
+            items.append(
+                LearningSessionItem(
+                    id=UUID(int=0),  # Review aggregates have no focus-session ID.
+                    date=row.review_date,
+                    topic_name=row.topic_name or "Unknown",
+                    source_id=row.source_id,
+                    cards_reviewed=row.cards_reviewed,
+                    correct_count=row.correct_count,
+                    accuracy_pct=float(row.accuracy_pct),
+                    duration_minutes=row.duration_minutes or 0,
+                )
+            )
 
     return LearningHistoryResponse(
         items=items,
@@ -300,8 +304,7 @@ async def get_streaks(
     logger.debug("Streak data requested", user_id=current_user_id)
 
     async with get_db_session() as session:
-        from sqlalchemy import text, func
-        from datetime import date, timedelta
+        from sqlalchemy import text
 
         uid = UUID(current_user_id)
 
@@ -327,45 +330,36 @@ async def get_streaks(
         # Calculate streaks
         current_streak = 0
         longest_streak = 0
-        streak_start = None
         current_streak_start = None
-        yesterday = date.today() - timedelta(days=1)
+        today = datetime.now(UTC).date()
 
         for i, d in enumerate(review_dates):
             if i == 0:
                 current_streak = 1
                 longest_streak = 1
                 current_streak_start = d
-                streak_start = d
             else:
                 prev_d = review_dates[i - 1]
                 if (d - prev_d).days == 1:
                     current_streak += 1
                 else:
-                    # Check if streak continues to today/yesterday
-                    if (yesterday - d).days >= 0 and current_streak_start is not None:
-                        # Streak continues if today or yesterday
-                        pass
-                    else:
-                        current_streak = 1
-                        current_streak_start = d
+                    current_streak = 1
+                    current_streak_start = d
 
-                if current_streak > longest_streak:
-                    longest_streak = current_streak
-                    streak_start = current_streak_start
+                longest_streak = max(longest_streak, current_streak)
 
         # Check if current streak is active (last review was today or yesterday)
         last_review = review_dates[-1]
-        if (date.today() - last_review).days > 1:
+        if (today - last_review).days > 1:
             current_streak = 0
-            streak_start = None
+            current_streak_start = None
 
         return StreakResponse(
             current_streak=current_streak,
             longest_streak=longest_streak,
             total_days=len(set(review_dates)),
             last_review_date=last_review,
-            streak_start_date=streak_start,
+            streak_start_date=current_streak_start,
         )
 
 
@@ -383,11 +377,12 @@ async def get_recall_trends(
     logger.debug("Recall trends requested", user_id=current_user_id, days=days)
 
     async with get_db_session() as session:
+        from datetime import timedelta
+
         from sqlalchemy import text
-        from datetime import date, timedelta
 
         uid = UUID(current_user_id)
-        start_date = date.today() - timedelta(days=days)
+        start_date = datetime.now(UTC).date() - timedelta(days=days - 1)
 
         stmt = text("""
             SELECT
@@ -405,12 +400,16 @@ async def get_recall_trends(
 
         data = []
         for row in rows:
-            recall_rate = row.successful_reviews / row.total_reviews if row.total_reviews > 0 else 0.0
-            data.append(RecallTrendItem(
-                date=row.review_date,
-                recall_rate=recall_rate,
-                reviews=row.total_reviews,
-            ))
+            recall_rate = (
+                row.successful_reviews / row.total_reviews if row.total_reviews > 0 else 0.0
+            )
+            data.append(
+                RecallTrendItem(
+                    date=row.review_date,
+                    recall_rate=recall_rate,
+                    reviews=row.total_reviews,
+                )
+            )
 
     return RecallTrendsResponse(data=data)
 
@@ -428,8 +427,7 @@ async def get_mastery_summary(
     logger.debug("Mastery summary requested", user_id=current_user_id)
 
     async with get_db_session() as session:
-        from sqlalchemy import text, func, select
-        from src.infrastructure.database.models import Source, Concept, MemoryCard, ConceptMasterySnapshot
+        from sqlalchemy import text
 
         uid = UUID(current_user_id)
 
@@ -438,31 +436,38 @@ async def get_mastery_summary(
         stmt = text("""
             SELECT
                 s.title as topic_name,
-                COALESCE(ROUND(AVG(cms.mastery_score) * 100, 2), 0) as mastery_pct,
+                ROUND(AVG(cms.mastery_score) * 100, 2) as mastery_pct,
                 COUNT(DISTINCT mc.id) as total_cards,
                 COUNT(DISTINCT mc.id) FILTER (WHERE mc.fsrs_stability >= 21000) as mature_cards,
                 COUNT(DISTINCT mc.id) FILTER (WHERE mc.fsrs_stability >= 1000 AND mc.fsrs_stability < 21000) as young_cards,
                 COUNT(DISTINCT mc.id) FILTER (WHERE mc.fsrs_stability = 0) as new_cards
             FROM sources s
             LEFT JOIN memory_cards mc ON mc.source_id = s.id AND mc.user_id = :uid
-            LEFT JOIN concept_mastery_snapshots cms ON cms.concept_id = mc.concept_id AND cms.user_id = :uid
+            LEFT JOIN (
+                SELECT DISTINCT ON (concept_id) concept_id, mastery_score
+                FROM concept_mastery_snapshots
+                WHERE user_id = :uid
+                ORDER BY concept_id, snapshot_at DESC, id DESC
+            ) cms ON cms.concept_id = mc.concept_id
             WHERE s.user_id = :uid
             GROUP BY s.id, s.title
-            ORDER BY mastery_pct DESC
+            ORDER BY mastery_pct DESC NULLS LAST, s.title
         """)
         result = await session.execute(stmt, {"uid": uid})
         rows = result.fetchall()
 
         topics = []
         for row in rows:
-            topics.append(MasterySummaryTopic(
-                topic_name=row.topic_name or "Unknown",
-                mastery_pct=float(row.mastery_pct),
-                total_cards=int(row.total_cards or 0),
-                mature_cards=int(row.mature_cards or 0),
-                young_cards=int(row.young_cards or 0),
-                new_cards=int(row.new_cards or 0),
-            ))
+            topics.append(
+                MasterySummaryTopic(
+                    topic_name=row.topic_name or "Unknown",
+                    mastery_pct=row.mastery_pct,
+                    total_cards=int(row.total_cards or 0),
+                    mature_cards=int(row.mature_cards or 0),
+                    young_cards=int(row.young_cards or 0),
+                    new_cards=int(row.new_cards or 0),
+                )
+            )
 
     return MasterySummaryResponse(topics=topics)
 
@@ -480,7 +485,8 @@ async def get_memory_card_stats(
     logger.debug("Memory card stats requested", user_id=current_user_id)
 
     async with get_db_session() as session:
-        from sqlalchemy import select, func
+        from sqlalchemy import func, select
+
         from src.infrastructure.database.models import MemoryCard
 
         uid = UUID(current_user_id)

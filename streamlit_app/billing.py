@@ -2,24 +2,18 @@
 
 import os
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 
 from streamlit_app import api
-from streamlit_app.learning import LearningError, parse
+from streamlit_app.learning import parse
 
 Tier = Literal["free", "pro"]
 Count = Annotated[int, Field(ge=0, strict=True)]
 Limit = Annotated[int, Field(gt=0, strict=True)]
-
-
-class Account(BaseModel):
-    subscription_tier: Tier
-    daily_new_cards: Count
-    daily_review_target: Count
 
 
 class PlanLimits(BaseModel):
@@ -30,9 +24,10 @@ class PlanLimits(BaseModel):
 
 class Subscription(BaseModel):
     tier: Tier
-    renews_at: date | None
-    features: list[str]
-    limits: PlanLimits
+    renews_at: date | datetime | None
+    cancel_at_period_end: bool = False
+    features: list[str] = Field(default_factory=list)
+    limits: PlanLimits | None = None
 
 
 class UsageLimits(BaseModel):
@@ -66,8 +61,15 @@ class Payment(BaseModel):
         }
 
 
-class History(BaseModel):
-    items: list[Payment]
+class CurrentSubscription(BaseModel):
+    plan: Tier = Field(validation_alias=AliasChoices("plan", "tier"))
+    current_period_end: datetime | date | None = Field(
+        default=None, validation_alias=AliasChoices("current_period_end", "renews_at")
+    )
+    cancel_at_period_end: bool = False
+    features: list[str] = Field(default_factory=list)
+    limits: dict[str, int] = Field(default_factory=dict)
+    current_usage: dict[str, Count] = Field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -90,10 +92,13 @@ class Meter:
 @dataclass(frozen=True)
 class Billing:
     plan: Subscription
-    usage: Usage
+    usage: Usage | None
     history: list[Payment]
+    plan_meters: tuple[Meter, ...] = ()
 
-    def meters(self) -> tuple[Meter, Meter]:
+    def meters(self) -> tuple[Meter, ...]:
+        if not self.usage or not self.plan.limits:
+            return self.plan_meters
         # Prefer period-specific quotas over the corresponding plan defaults.
         limits = self.usage.limits
         reviews = (
@@ -119,13 +124,24 @@ class BillingAPI:
         self.base = api.api_base_url()
 
     def load(self) -> Billing:
-        account = parse(api.get_learner_endpoint(self.base, "/users/me"), Account)
-        plan = parse(api.get_learner_endpoint(self.base, "/billing/subscription"), Subscription)
-        if account.subscription_tier != plan.tier:
-            raise LearningError("Inconsistent subscription tier")
-        usage = parse(api.get_learner_endpoint(self.base, "/billing/usage"), Usage)
-        history = parse(api.get_learner_endpoint(self.base, "/billing/history"), History)
-        return Billing(plan, usage, history.items)
+        response = api.get_learner_endpoint(self.base, "/subscriptions/current")
+        if api.missing_route(response):
+            # The local subscription detail handler is a 501 stub. Limits includes the plan.
+            response = api.get_learner_endpoint(self.base, "/auth/me/limits")
+        current = parse(response, CurrentSubscription)
+        plan = Subscription(
+            tier=current.plan,
+            renews_at=current.current_period_end,
+            cancel_at_period_end=current.cancel_at_period_end,
+            features=current.features,
+        )
+        meters = []
+        for key, limit in current.limits.items():
+            usage_key = "sources_imported" if key == "sources" else key
+            used = current.current_usage.get(usage_key)
+            if limit > 0 and used is not None:
+                meters.append(Meter(usage_key.replace("_", " ").capitalize(), used, limit))
+        return Billing(plan, None, [], tuple(meters))
 
 
 def billing_api() -> BillingAPI:

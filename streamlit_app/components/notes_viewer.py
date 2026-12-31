@@ -52,9 +52,11 @@ def render_note_card(note: dict[str, Any], *, show_edit: bool = True, key_prefix
     st.markdown(content_md)
 
     # Citations
-    if citations:
+    if isinstance(citations, dict) and citations:
         with st.expander(f"📎 Citations ({len(citations)})", expanded=False):
             for claim_id, chunk_id in citations.items():
+                if not isinstance(chunk_id, str):
+                    continue
                 st.markdown(
                     f'<span class="lf-chip lf-chip-surface">{claim_id}</span> → '
                     f"<code>{chunk_id[:8]}…</code>",
@@ -131,7 +133,9 @@ def _render_version_history(note_id: str, *, key_prefix: str) -> None:
             return
 
         for version_item in items:
-            ver_num = version_item.get("version", "?")
+            if not isinstance(version_item, dict) or type(version_item.get("version")) is not int:
+                continue
+            ver_num = version_item["version"]
             ver_title = version_item.get("title") or "Untitled"
             ver_created = version_item.get("created_at", "")
 
@@ -171,7 +175,7 @@ def render_notes_list(source_id: str | None = None, *, key_prefix: str = "") -> 
                 render_request_error(result, "Could not load notes")
             return
         note = result["data"]
-        if not note:
+        if not isinstance(note, dict) or not note:
             render_empty("No notes generated for this source yet.")
             return
         render_note_card(note, show_edit=True, key_prefix=f"{key_prefix}src_{source_id}_")
@@ -193,6 +197,8 @@ def render_notes_list(source_id: str | None = None, *, key_prefix: str = "") -> 
         return
 
     for note in items:
+        if not isinstance(note, dict) or not note.get("id"):
+            continue
         with st.container(border=True):
             render_note_card(
                 note, show_edit=True, key_prefix=f"{key_prefix}note_{note.get('id', '')}_"

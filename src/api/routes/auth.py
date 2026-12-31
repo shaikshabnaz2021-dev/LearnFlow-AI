@@ -1,7 +1,7 @@
 # LearnFlow AI - Auth Routes
 # Authentication endpoints: login, refresh, logout, signup, profile
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -19,11 +19,11 @@ from src.api.schemas.auth import (
     TokenRefreshRequest,
     TokenResponse,
     TokenRevokeRequest,
+    UsageMeterResponse,
     UserLoginRequest,
     UserProfileResponse,
     UserProfileUpdateRequest,
     UserSignupRequest,
-    UsageMeterResponse,
 )
 from src.infrastructure.auth.cognito import get_cognito_auth, get_current_user_id
 from src.shared import get_logger
@@ -33,8 +33,6 @@ from src.shared.exceptions import (
     ConfigurationError,
     DuplicateResourceError,
     InvalidCredentialsError,
-    TokenExpiredError,
-    TokenInvalidError,
     TokenRevokedError,
     ValidationError,
 )
@@ -155,7 +153,12 @@ async def revoke_token(
     return {"message": "Token revoked successfully"}
 
 
-@router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, summary="User signup")
+@router.post(
+    "/signup",
+    response_model=TokenResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="User signup",
+)
 async def signup(
     request: Request,
     signup_data: UserSignupRequest,
@@ -337,6 +340,10 @@ async def get_profile(
             detail="User profile not found",
         )
 
+    return _profile_response(user)
+
+
+def _profile_response(user) -> UserProfileResponse:
     return UserProfileResponse(
         id=str(user.id),
         email=user.email,
@@ -348,7 +355,7 @@ async def get_profile(
         learning_goals=user.learning_goals or [],
         interests=user.interests or [],
         preferred_depth=user.preferred_depth,
-        created_at=user.created_at.isoformat(),
+        created_at=user.created_at,
         is_active=user.is_active,
     )
 
@@ -358,82 +365,21 @@ async def update_profile(
     update_data: UserProfileUpdateRequest,
     user_id: str = Depends(get_current_user_id_dependency),
 ) -> UserProfileResponse:
-    """Update current user's profile.
+    """Update only the supplied profile fields, including nested study preferences."""
+    from sqlalchemy import update as sql_update
 
-    Accepts optional fields: display_name, daily_new_cards, daily_review_target, timezone.
-    Validates each field and returns 200 with updated user object.
-    """
-    logger.info("Profile update requested", user_id=user_id)
+    from src.infrastructure.database.models import User
+
+    update_fields = update_data.model_dump(exclude_none=True, exclude={"preferences"})
+    if update_data.preferences is not None:
+        update_fields.update(update_data.preferences.model_dump(exclude_none=True))
+    if not update_fields:
+        return await get_profile(user_id)
 
     async with get_db_session() as session:
-        from sqlalchemy import update as sql_update
-
-        from src.infrastructure.database.models import User
-
-        # Build update statement with only provided fields
-        update_fields = {}
-
-        if update_data.display_name is not None:
-            update_fields["full_name"] = update_data.display_name
-
-        if update_data.daily_new_cards is not None:
-            # Validate range 1-50
-            daily_new = update_data.daily_new_cards
-            if not (1 <= daily_new <= 50):
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail="daily_new_cards must be between 1 and 50",
-                )
-            update_fields["weekly_time_budget_minutes"] = (
-                daily_new * 10
-            )  # Convert to minutes
-
-        if update_data.daily_review_target is not None:
-            # Validate range 1-200
-            daily_review = update_data.daily_review_target
-            if not (1 <= daily_review <= 200):
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail="daily_review_target must be between 1 and 200",
-                )
-            # Store as dedicated field - will be added to User model later
-
-        if update_data.timezone is not None:
-            # Validate timezone format
-            update_fields["timezone"] = update_data.timezone
-
-        if not update_fields:
-            # No fields to update
-            # Return current user profile
-            stmt = select(User).where(User.id == UUID(user_id))
-            result = await session.execute(stmt)
-            user = result.scalar_one_or_none()
-            if not user:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="User profile not found",
-                )
-            return UserProfileResponse(
-                id=str(user.id),
-                email=user.email,
-                full_name=user.full_name,
-                avatar_url=user.avatar_url,
-                timezone=user.timezone,
-                locale=user.locale,
-                weekly_time_budget_minutes=user.weekly_time_budget_minutes,
-                learning_goals=user.learning_goals or [],
-                interests=user.interests or [],
-                preferred_depth=user.preferred_depth,
-                created_at=user.created_at.isoformat(),
-                is_active=user.is_active,
-            )
-
         # Apply updates
         update_stmt = (
-            sql_update(User)
-            .where(User.id == UUID(user_id))
-            .values(**update_fields)
-            .returning(User)
+            sql_update(User).where(User.id == UUID(user_id)).values(**update_fields).returning(User)
         )
         result = await session.execute(update_stmt)
         updated_user = result.scalar_one_or_none()
@@ -444,23 +390,8 @@ async def update_profile(
                 detail="User profile not found",
             )
 
-        await session.commit()
-        await session.refresh(updated_user)
-
-    return UserProfileResponse(
-        id=str(updated_user.id),
-        email=updated_user.email,
-        full_name=updated_user.full_name,
-        avatar_url=updated_user.avatar_url,
-        timezone=updated_user.timezone,
-        locale=updated_user.locale,
-        weekly_time_budget_minutes=updated_user.weekly_time_budget_minutes,
-        learning_goals=updated_user.learning_goals or [],
-        interests=updated_user.interests or [],
-        preferred_depth=updated_user.preferred_depth,
-        created_at=updated_user.created_at.isoformat(),
-        is_active=updated_user.is_active,
-    )
+        # Validate before the session context commits the change.
+        return _profile_response(updated_user)
 
 
 @router.get(
@@ -562,7 +493,9 @@ async def get_usage(
         )
 
 
-@router.get("/me/limits", response_model=PlanLimitResponse, summary="Get plan limits and current usage")
+@router.get(
+    "/me/limits", response_model=PlanLimitResponse, summary="Get plan limits and current usage"
+)
 async def get_limits(
     user_id: str = Depends(get_current_user_id_dependency),
 ) -> PlanLimitResponse:
@@ -577,7 +510,12 @@ async def get_limits(
         # Get subscription to determine plan
         stmt = (
             select(Subscription)
-            .where(Subscription.user_id == UUID(user_id), Subscription.status == "active")
+            .where(
+                Subscription.user_id == UUID(user_id),
+                Subscription.current_period_start <= func.now(),
+                Subscription.current_period_end > func.now(),
+                Subscription.cancelled_at.is_(None),
+            )
             .order_by(Subscription.current_period_start.desc())
             .limit(1)
         )
@@ -587,7 +525,7 @@ async def get_limits(
         plan = subscription.plan if subscription else "free"
 
         # Get current usage
-        period_start = func.now() - func.interval("30 days")
+        period_start = func.now() - timedelta(days=30)
         stmt = (
             select(UsageMeter)
             .where(UsageMeter.user_id == UUID(user_id), UsageMeter.period_start >= period_start)
@@ -632,19 +570,16 @@ async def get_limits(
                 "application_exercises": 5,
             }
 
-        # Calculate remaining
-        remaining = {}
-        for key, limit in limits.items():
-            if limit == -1:
-                remaining[key] = -1
-            else:
-                remaining[key] = max(0, limit - usage.get(key, 0))
-
+        percentages = {
+            key: 100 * usage.get("sources_imported" if key == "sources" else key, 0) / limit
+            for key, limit in limits.items()
+            if limit > 0
+        }
         return PlanLimitResponse(
             plan=plan,
             limits=limits,
-            usage=usage,
-            remaining=remaining,
+            current_usage=usage,
+            usage_percentage=percentages,
         )
 
 

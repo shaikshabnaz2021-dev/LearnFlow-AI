@@ -116,6 +116,15 @@ def get_learner_endpoint(base_url: str, path: str) -> dict[str, Any]:
     return _fetch(base_url.rstrip("/") + path, headers=api_auth_headers())
 
 
+def missing_route(response: dict[str, Any]) -> bool:
+    """Only FastAPI's unregistered path permits trying another read route."""
+    return (
+        isinstance(response, dict)
+        and response.get("status_code") == 404
+        and response.get("problem") == {"detail": "Not Found"}
+    )
+
+
 def post_endpoint(base_url: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:
     """POST ``payload`` as JSON to ``base_url + path``.
 
@@ -150,8 +159,17 @@ def _mutate(
         )
     except httpx.HTTPError as error:
         return {"ok": False, "status_code": None, "data": None, "error": str(error)}
-    if response.status_code not in (200, 201):
+    if response.status_code not in (200, 201, 202):
+        problem = {}
+        if response.status_code in (400, 409, 422, 429, 503):
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            if isinstance(body, dict):
+                problem["problem"] = body
         return {
+            **problem,
             "ok": False,
             "status_code": response.status_code,
             "data": None,

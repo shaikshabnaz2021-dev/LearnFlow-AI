@@ -20,7 +20,7 @@ from src.api.schemas.exercises import (
 )
 from src.application.services.exercise_service import ExerciseService
 from src.domain.fsrs.service import get_fsrs_service
-from src.infrastructure.database.models import MemoryCard, ReviewLog, ExerciseAttempt
+from src.infrastructure.database.models import MemoryCard, ReviewLog
 from src.infrastructure.feature_flags.service import get_feature_flag_service
 from src.infrastructure.repositories.memory_repository import (
     ConceptMasteryRepository,
@@ -317,24 +317,6 @@ async def generate_free_recall(
     raise HTTPException(
         status_code=status.HTTP_501_NOT_IMPLEMENTED,
         detail="Free-recall generation not implemented yet",
-    )
-
-
-@router.post(
-    "/free-recall/evaluate",
-    summary="Evaluate free-recall response (P2 - Memory Coach)",
-    dependencies=[Depends(check_application_coach_feature)],
-)
-async def evaluate_free_recall(
-    request: Request,
-    request_data: dict,
-    current_user_id: str = Depends(get_current_user_id),
-) -> dict:
-    """Evaluate a free-recall response against rubric (P2)."""
-    logger.info("Free-recall evaluation requested", user_id=current_user_id)
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Free-recall evaluation not implemented yet",
     )
 
 
@@ -732,7 +714,9 @@ async def evaluate_free_recall(
     - score >= 0.4 → Hard (2)
     - score < 0.4 → Again (1)
     """
-    logger.info("Free-recall evaluation requested", user_id=current_user_id, card_id=request_data.card_id)
+    logger.info(
+        "Free-recall evaluation requested", user_id=current_user_id, card_id=request_data.card_id
+    )
 
     uid = UUID(current_user_id)
 
@@ -744,7 +728,12 @@ async def evaluate_free_recall(
             raise HTTPException(status_code=404, detail="Memory card not found")
 
         # Evaluate the answer
-        evaluation = _evaluate_free_recall_answer(card.front_md, card.back_md, request_data.user_answer)
+        evaluation = _evaluate_free_recall_answer(
+            card.front_md, card.back_md, request_data.user_answer
+        )
+
+        if evaluation.get("evaluation_status") == "unevaluable":
+            return FreeRecallEvaluateResponse(**evaluation)
 
         # Determine rating based on score
         if evaluation["score"] >= 0.9:
@@ -759,16 +748,14 @@ async def evaluate_free_recall(
         # Process via FSRS
         fsrs_service = get_fsrs_service()
         card_state = fsrs_service.get_state_from_card(card)
-        now = datetime.utcnow()
+        last_review = card.fsrs_last_review or card.fsrs_due
+        now = datetime.now(tz=last_review.tzinfo)
         fsrs_review = fsrs_service.review_card(
-            card_state, rating, now=now, last_review_date=getattr(card, 'fsrs_last_review', None) or card.fsrs_due
+            card_state, rating, now=now, last_review_date=last_review
         )
 
         # Update card state
-        if fsrs_review.scheduled_days >= 1:
-            new_status = "review"
-        else:
-            new_status = "learning"
+        new_status = "review" if fsrs_review.scheduled_days >= 1 else "learning"
 
         from sqlalchemy import update
 
@@ -787,9 +774,8 @@ async def evaluate_free_recall(
                 updated_at=now,
             )
         )
-        await session.execute(update_stmt)
 
-        # Create review log
+        # Capture the original values before the ORM synchronizes the card update.
         review_log = ReviewLog(
             user_id=uid,
             card_id=request_data.card_id,
@@ -802,7 +788,9 @@ async def evaluate_free_recall(
             fsrs_due_before=card.fsrs_due,
             fsrs_due_after=fsrs_review.due,
         )
+        await session.execute(update_stmt)
         session.add(review_log)
+        await session.flush()
 
         # Update concept mastery snapshot
         if card.concept_id:
@@ -818,16 +806,9 @@ async def evaluate_free_recall(
                 successful_reviews=successful,
             )
 
-        # Create exercise attempt
-        attempt = ExerciseAttempt(
-            user_id=uid,
-            exercise_id=None,  # Free recall doesn't use exercise template
-            answer_md=request_data.user_answer,
-            evaluation=evaluation,
-            mastery_delta=0.0,  # Calculated after review
-            attempted_at=now,
-        )
-        session.add(attempt)
+            evaluation["mastery_score"] = mastery_score
+
+        # Free recall has no application exercise FK. The review log records this attempt.
 
         await session.commit()
 
@@ -856,7 +837,6 @@ def _evaluate_free_recall_answer(front: str, back: str, user_answer: str) -> dic
 
     Returns score, correct, feedback, key_points_hit, key_points_missed.
     """
-
     # Abbreviation expansion map
     ABBREVIATION_MAP = {
         "bp": "backpropagation",
@@ -893,9 +873,7 @@ def _evaluate_free_recall_answer(front: str, back: str, user_answer: str) -> dic
         # Check both directions
         if user_word in SYNONYM_DICT and SYNONYM_DICT[user_word] == ref_word:
             return True
-        if ref_word in SYNONYM_DICT and SYNONYM_DICT[ref_word] == user_word:
-            return True
-        return False
+        return ref_word in SYNONYM_DICT and SYNONYM_DICT[ref_word] == user_word
 
     def detect_negation(answer: str, key_terms: list[str]) -> bool:
         """Detect if any key term is negated in the answer.
@@ -930,8 +908,12 @@ def _evaluate_free_recall_answer(front: str, back: str, user_answer: str) -> dic
                             # Also check if there's a space before the negation
                             if " " in before_text:
                                 last_space = before_text.rfind(" ")
-                                word_before = before_text[last_space + 1:] if last_space >= 0 else before_text
-                                if word_before in negation_words or word_before in {"n't"}:
+                                word_before = (
+                                    before_text[last_space + 1 :]
+                                    if last_space >= 0
+                                    else before_text
+                                )
+                                if word_before in negation_words or word_before == "n't":
                                     return True
 
         return False
@@ -948,8 +930,9 @@ def _evaluate_free_recall_answer(front: str, back: str, user_answer: str) -> dic
 
     # Simple keyword extraction: split on whitespace and punctuation, filter short words
     import re
-    back_words = set(re.findall(r'\b[a-zA-Z]{3,}\b', back_lower))
-    front_words = set(re.findall(r'\b[a-zA-Z]{3,}\b', front_lower))
+
+    back_words = set(re.findall(r"\b[a-zA-Z]{3,}\b", back_lower))
+    front_words = set(re.findall(r"\b[a-zA-Z]{3,}\b", front_lower))
 
     # Key points are words in back but not in front (unique key facts)
     key_points = list(back_words - front_words)
@@ -958,7 +941,7 @@ def _evaluate_free_recall_answer(front: str, back: str, user_answer: str) -> dic
         key_points = list(back_words)
 
     # Extract user keywords
-    user_words = set(re.findall(r'\b[a-zA-Z]{3,}\b', answer_lower))
+    user_words = set(re.findall(r"\b[a-zA-Z]{3,}\b", answer_lower))
 
     # Calculate overlap
     hit_points = []
@@ -1010,6 +993,7 @@ def _evaluate_free_recall_answer(front: str, back: str, user_answer: str) -> dic
         return {
             "score": 0.0,
             "correct": False,
+            "evaluation_status": "unevaluable",
             "feedback": "Unable to evaluate answer - too short or unclear",
             "key_points_hit": [],
             "key_points_missed": key_points[:5],

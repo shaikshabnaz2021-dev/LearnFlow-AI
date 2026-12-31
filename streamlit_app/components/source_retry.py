@@ -1,30 +1,28 @@
 """Source retry component.
 
-Renders a retry button for a failed/error source, posts
-``POST /sources/{id}/retry``, and shows a job-status spinner while the
-job is queued.  Handles 409 (not in retryable state) gracefully.
+Retries a failed source and reads its import status on subsequent reruns.
 """
 
 from __future__ import annotations
 
-import time
 from typing import Any
 
 import streamlit as st
 
 from streamlit_app.api import api_base_url
-from streamlit_app.components.api_state import render_error
 from streamlit_app.api_fixture_layer import is_fixture_response, render_fixture_banner
+from streamlit_app.components.api_state import render_error
 
 
 def _post_endpoint(base_url: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:
-    from streamlit_app.api import post_endpoint  # noqa: PLC0415
+    from streamlit_app.api import post_endpoint
+
     return post_endpoint(base_url, path, payload)
 
 
 def _get_endpoint(base_url: str, path: str) -> dict[str, Any]:
-    from streamlit_app.api import get_endpoint  # noqa: PLC0415
-    # Jobs endpoint is not in the fixture map so we call directly
+    from streamlit_app.api import get_endpoint
+
     return get_endpoint(base_url, path)
 
 
@@ -44,6 +42,7 @@ def render_retry_button(source_id: str, source_status: str, *, key_prefix: str =
     key_prefix:
         Optional prefix to avoid Streamlit key collisions when the component
         is rendered multiple times on the same page.
+
     """
     is_retryable = source_status == "failed"
     btn_key = f"{key_prefix}retry_{source_id}"
@@ -78,45 +77,26 @@ def render_retry_button(source_id: str, source_status: str, *, key_prefix: str =
             status_code = result.get("status_code")
             if status_code == 409:
                 # Not in a retryable state — show friendly message
-                data = result.get("data") or {}
+                data = result.get("problem") or result.get("data") or {}
                 detail = data.get("detail") if isinstance(data, dict) else result.get("error", "")
                 st.warning(
                     f"⚠️ Cannot retry: {detail or 'source is not in a retryable state.'}",
-                    icon="ℹ️",
+                    icon=":material/info:",
                 )
             else:
                 render_error(result["error"], label="Retry failed")
             st.session_state[state_key] = None
             return
 
-        # Retry accepted
-        job_data = result.get("data") or {}
-        job_id = job_data.get("job_id") if isinstance(job_data, dict) else None
         st.success("Retry enqueued. The source will be reprocessed.")
         st.session_state[state_key] = "queued"
 
-        if job_id:
-            _poll_job_status(job_id, key_prefix=f"{key_prefix}poll_{source_id}_")
-
     elif state == "queued":
-        st.info("⏳ Retry queued — the source is being reprocessed. Refresh the page to see updated status.")
+        result = _get_endpoint(api_base_url(), f"/sources/{source_id}/status")
+        data = result.get("data")
+        if result.get("ok") and isinstance(data, dict):
+            st.text(f"Import status · {data.get('status') or 'Pending'}")
+        else:
+            render_error(result.get("error") or "", "Could not check import status")
         if st.button("Dismiss", key=f"{key_prefix}dismiss_{source_id}"):
             st.session_state[state_key] = None
-
-
-def _poll_job_status(job_id: str, *, key_prefix: str) -> None:
-    """Attempt to poll GET /jobs/{job_id}; show a spinner if the endpoint is unavailable."""
-    base = api_base_url()
-    result = _get_endpoint(base, f"/jobs/{job_id}")
-
-    if not result["ok"]:
-        # Jobs endpoint likely not implemented — show a spinner note instead
-        st.info(
-            "Job status polling is not yet available. "
-            "Refresh the page in a moment to see the updated source status."
-        )
-        return
-
-    data = result.get("data") or {}
-    job_status = data.get("status") if isinstance(data, dict) else "unknown"
-    st.caption(f"Job status: **{job_status}**")

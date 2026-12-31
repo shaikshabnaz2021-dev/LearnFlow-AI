@@ -283,8 +283,6 @@ async def review_memory_card(
             detail="Rating must be 1 (Again), 2 (Hard), 3 (Good), or 4 (Easy)",
         )
 
-    now = datetime.utcnow()
-
     async with get_db_session() as session:
         card_repo = MemoryCardRepository(session)
         review_repo = ReviewLogRepository(session)
@@ -296,8 +294,9 @@ async def review_memory_card(
             raise HTTPException(status_code=404, detail="Memory card not found")
 
         # Get the last review date for elapsed_days calculation (M3-F01 fix)
-        _lr_raw = getattr(card, 'fsrs_last_review', None)
+        _lr_raw = getattr(card, "fsrs_last_review", None)
         last_review_date = _lr_raw if isinstance(_lr_raw, datetime) else card.fsrs_due
+        now = datetime.now(tz=last_review_date.tzinfo)
 
         # Convert card to FSRS state
         card_state = fsrs_service.get_state_from_card(card)
@@ -346,7 +345,9 @@ async def review_memory_card(
         updated_card = result.scalar_one_or_none()
 
         if not updated_card:
-            raise HTTPException(status_code=404, detail="Memory card not found or concurrent update")
+            raise HTTPException(
+                status_code=404, detail="Memory card not found or concurrent update"
+            )
 
         # Update review log with after state
         from sqlalchemy import update as sql_update

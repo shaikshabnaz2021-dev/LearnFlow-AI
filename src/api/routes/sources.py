@@ -640,7 +640,7 @@ async def get_source_concepts(
             "description": c.description,
             "aliases": c.aliases or [],
             "relationships": c.relationships or {},
-            "mastery_score": float(c.mastery_score) if c.mastery_score is not None else 0.0,
+            "mastery_score": float(c.mastery_score) if c.mastery_score is not None else None,
             "created_at": c.created_at.isoformat() if c.created_at else None,
             "updated_at": c.updated_at.isoformat() if c.updated_at else None,
         }

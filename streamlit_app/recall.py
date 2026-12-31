@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import urlencode
 from uuid import UUID  # noqa: TC003 - required by Pydantic at runtime
@@ -14,12 +13,12 @@ from pydantic import AliasChoices, BaseModel, Field
 from streamlit_app import api
 from streamlit_app.learning import LearningError, Pagination, parse
 
-type Verdict = Literal["correct", "partial", "incorrect"]
+type Verdict = Literal["correct", "partial", "incorrect", "unevaluable"]
 
 
 class Card(BaseModel):
     id: UUID
-    concept_id: UUID | None
+    concept_id: UUID | None = None
     front_md: str = Field(min_length=1)
     back_md: str = Field(min_length=1)
     status: str
@@ -53,7 +52,7 @@ def weakest_first(prompts: list[Prompt]) -> list[Prompt]:
 
 
 def mastery_label(score: float | None) -> str:
-    return "not yet assessed" if score is None else f"{score:.0%}"
+    return "Not yet assessed" if score is None else f"{score:.0%}"
 
 
 @dataclass
@@ -75,8 +74,8 @@ class RecallSession:
     @property
     def score(self) -> str:
         points = {"correct": 1, "partial": 0.5, "incorrect": 0}
-        earned = sum(points[r.verdict] for r in self.results)
-        return f"{earned:g} / {len(self.results)}" if self.results else "—"
+        graded = [points[r.verdict] for r in self.results if r.verdict in points]
+        return f"{sum(graded):g} / {len(graded)}" if graded else "—"
 
     def submit(self, client: RecallAPI, answer: str) -> None:
         prompt = self.current
@@ -95,10 +94,10 @@ class RecallAPI:
     def _mastery(self, concept_id: UUID) -> Mastery:
         # The list serializer defaults absent scores to 0. Use the actual snapshot.
         response = api.get_learner_endpoint(self.base, f"/concepts/{concept_id}/mastery")
-        problem = response.get("problem")
+        problem = response.get("problem") if isinstance(response, dict) else None
         if (
-            response.get("status_code") == 404
-            and isinstance(problem, dict)
+            isinstance(problem, dict)
+            and response.get("status_code") == 404
             and problem.get("error_code") == "RESOURCE_NOT_FOUND"
             and problem.get("detail") == f"Mastery data '{concept_id}' not found"
         ):
@@ -129,15 +128,14 @@ class RecallAPI:
         return weakest_first([Prompt(card, self._mastery(cid)) for cid, card in cards.items()])
 
     def evaluate(self, prompt: Prompt, answer: str) -> Evaluation:
-        # The registered route currently accepts a dict and returns 501. Keep its
-        # provisional wire format here, separate from numeric FSRS reviews.
-        payload = {
-            "concept_id": str(prompt.mastery.concept_id),
-            "card_id": str(prompt.card.id),
-            "answer": answer,
-        }
-        response = api.post_endpoint(self.base, "/exercises/free-recall/evaluate", payload)
-        return parse(response, Evaluation)
+        result = evaluate_card(self.base, prompt.card.id, answer)
+        if isinstance(result, Unevaluable):
+            verdict = "unevaluable"
+        elif result.correct:
+            verdict = "correct"
+        else:
+            verdict = "partial" if result.score >= 0.4 else "incorrect"
+        return Evaluation(verdict=verdict, mastery_score=result.mastery_score)
 
 
 def recall_api() -> RecallAPI:
@@ -152,28 +150,47 @@ def recall_api() -> RecallAPI:
 
 # LEARNFLOW-26 uses the scored contract, independent of the legacy mastery queue.
 class DueCard(BaseModel):
-    id: UUID
-    front: str = Field(min_length=1, validation_alias=AliasChoices("front", "front_md"))
-    fsrs_due: datetime | None = None
+    id: UUID = Field(validation_alias=AliasChoices("id", "card_id", "question_id"))
+    front: str = Field(min_length=1, validation_alias=AliasChoices("front_md", "front", "question"))
+    mastery_score: float | None = Field(default=None, ge=0, le=1, strict=True)
+
+
+class Question(DueCard):
+    # A single prompt may also reference a memory card with a different ID.
+    id: UUID = Field(validation_alias=AliasChoices("question_id", "id", "card_id"))
 
 
 class DuePage(BaseModel):
     items: list[DueCard]
-    pagination: Pagination | None = None
 
 
-class DueCount(BaseModel):
-    count: int = Field(
-        ge=0, strict=True, validation_alias=AliasChoices("count", "total_due", "due_count")
-    )
+class Unevaluable(BaseModel):
+    evaluation_status: Literal["unevaluable"]
+    mastery_score: float | None = Field(default=None, ge=0, le=1, strict=True)
 
 
 class Feedback(BaseModel):
     score: float = Field(ge=0, le=1, strict=True)
     correct: bool = Field(strict=True)
     feedback: str
-    key_points_hit: list[str]
-    key_points_missed: list[str]
+    key_points_hit: list[str] = Field(default_factory=list)
+    key_points_missed: list[str] = Field(default_factory=list)
+    mastery_score: float | None = Field(default=None, ge=0, le=1, strict=True)
+
+
+def evaluate_card(base: str, card_id: UUID, answer: str) -> Feedback | Unevaluable:
+    if not answer.strip() or len(answer) > 10000:
+        raise ValueError("Enter an answer of up to 10,000 characters.")
+    payload = {"card_id": str(card_id), "user_answer": answer.strip()}
+    response = api.post_endpoint(base, "/exercises/free-recall/evaluate", payload)
+    return parse_feedback(response)
+
+
+def parse_feedback(response: dict) -> Feedback | Unevaluable:
+    data = response.get("data") if isinstance(response, dict) else None
+    if isinstance(data, dict) and data.get("evaluation_status") == "unevaluable":
+        return parse(response, Unevaluable)
+    return parse(response, Feedback)
 
 
 class CoachAPI:
@@ -182,62 +199,48 @@ class CoachAPI:
     def __init__(self) -> None:
         self.base = api.api_base_url()
 
-    def count(self) -> int:
-        return parse(api.get_learner_endpoint(self.base, "/memory/cards/due/count"), DueCount).count
+    def session(self) -> CoachSession:
+        response = api.get_learner_endpoint(self.base, "/active-recall/question")
+        if api.missing_route(response):
+            # This checkout serves questions as one stable batch of due cards.
+            page = parse(api.get_learner_endpoint(self.base, "/memory/cards/due"), DuePage)
+            return CoachSession(page.items)
+        if (
+            isinstance(response, dict)
+            and response.get("ok")
+            and "data" in response
+            and response["data"] is None
+        ):
+            return CoachSession([])
+        return CoachSession([parse(response, Question)], single_question=True)
 
-    def page(self, offset: int, cursor: str | None) -> DuePage:
-        path = "/memory/cards?status=new,learning,review&limit=1"
-        if cursor:
-            path += "&" + urlencode({"cursor": cursor})
-        elif offset:
-            path += f"&offset={offset}"
-        response = api.get_learner_endpoint(self.base, path)
-        if isinstance(response.get("data"), list):
-            response = {**response, "data": {"items": response["data"]}}
-        return parse(response, DuePage)
-
-    def evaluate(self, card_id: UUID, answer: str) -> Feedback:
-        if not answer.strip() or len(answer) > 500:
-            raise ValueError("Enter an answer of up to 500 characters.")
-        payload = {"card_id": str(card_id), "user_answer": answer.strip()}
-        return parse(
-            api.post_endpoint(self.base, "/exercises/free-recall/evaluate", payload), Feedback
-        )
+    def evaluate(self, card_id: UUID, answer: str) -> Feedback | Unevaluable:
+        return evaluate_card(self.base, card_id, answer)
 
 
 @dataclass
 class CoachSession:
-    total: int
-    number: int = 0
-    card: DueCard | None = None
-    result: Feedback | None = None
-    seen: set[UUID] = field(default_factory=set)
-    cursor: str | None = None
-    exhausted: bool = False
+    cards: list[DueCard]
+    single_question: bool = False
+    index: int = 0
+    result: Feedback | Unevaluable | None = None
 
-    def advance(self, client: CoachAPI) -> None:
-        if self.card and self.result is None:
+    @property
+    def card(self) -> DueCard | None:
+        return self.cards[self.index] if self.index < len(self.cards) else None
+
+    def submit(self, client: CoachAPI, answer: str) -> None:
+        if not self.card or self.result is not None:
             return
-        self.card = None
-        self.result = None
-        while self.number < self.total and not self.exhausted:
-            page = client.page(len(self.seen), self.cursor)
-            if not page.items:
-                self.exhausted = True
-                return
-            card = page.items[0]
-            if card.id in self.seen:
-                raise LearningError("The service repeated a card")
-            self.seen.add(card.id)
-            if page.pagination:
-                self.cursor = page.pagination.next_cursor
-                self.exhausted = not page.pagination.has_more
-            due = card.fsrs_due
-            if due and due.replace(tzinfo=due.tzinfo or UTC) > datetime.now(UTC):
-                continue
-            self.card = card
-            self.number += 1
-            return
+        if not answer.strip() or len(answer) > 500:
+            raise ValueError("Enter an answer of up to 500 characters.")
+        if self.single_question:
+            payload = {"question_id": str(self.card.id), "user_answer": answer.strip()}
+            self.result = parse_feedback(
+                api.post_endpoint(client.base, "/active-recall/attempt", payload)
+            )
+        else:
+            self.result = client.evaluate(self.card.id, answer)
 
 
 def coach_api() -> CoachAPI:

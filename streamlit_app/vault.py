@@ -64,15 +64,15 @@ class VaultError(Exception):
 
 
 def parse[T: BaseModel](response: dict[str, Any], schema: type[T]) -> T:
-    if not response["ok"]:
-        status = response.get("status_code")
+    if not isinstance(response, dict) or not response.get("ok"):
+        status = response.get("status_code") if isinstance(response, dict) else None
         if status is None:
             raise VaultError("The memory service could not be reached")
         if status >= 400:
             raise VaultError(f"HTTP {status}")
         raise VaultError("Invalid service response")
     try:
-        return schema.model_validate(response["data"])
+        return schema.model_validate(response.get("data"))
     except ValidationError as exc:
         raise VaultError("Unexpected response format") from exc
 

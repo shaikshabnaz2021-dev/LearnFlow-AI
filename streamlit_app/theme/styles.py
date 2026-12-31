@@ -85,6 +85,11 @@ html, body, [class*="css"] {{
     font-variant-numeric: tabular-nums;
 }}
 
+.lf-header, .lf-title, .lf-headline, .lf-label-sm, .lf-card, .lf-row > * {{
+    min-width: 0;
+    overflow-wrap: anywhere;
+}}
+
 /* ===== Cards ===== */
 .lf-card {{
     background: {T.SURFACE};
@@ -126,7 +131,9 @@ html, body, [class*="css"] {{
     font-size: 12px;
     font-weight: 500;
     line-height: 20px;
-    white-space: nowrap;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }}
 .lf-chip-primary {{
     background: {T.SECONDARY_CONTAINER};

@@ -1,10 +1,12 @@
 """Header and User Profile component.
 
 Renders the welcome greeting, tagline pill, and user avatar/name.
-Calls GET /auth/me — partial (returns mock data).
+Reads the signed-in learner from GET /auth/me.
 """
 
 from __future__ import annotations
+
+from html import escape
 
 import streamlit as st
 
@@ -21,15 +23,15 @@ def render_header(*, queue_synced: bool = False) -> None:
     with st.skeleton(height=56):
         result = api.get_endpoint(api.api_base_url(), "/auth/me")
 
-    left_col, right_col = st.columns([3, 1])
+    data = result.get("data") if result.get("ok") else None
+    left_col, right_col = st.columns([2, 1])
     tagline = "Study any topic at your own pace"
-    if queue_synced and result["ok"]:
+    if queue_synced and result.get("ok"):
         tagline = f"Adaptive FSRS queue synced · {tagline}"
 
     with left_col:
-        if result["ok"] and result["data"]:
-            data = result["data"]
-            name = data.get("full_name") or data.get("email") or "Learner"
+        if isinstance(data, dict) and data:
+            name = escape(str(data.get("full_name") or data.get("email") or "Learner"))
             st.markdown(
                 f"""
                 <div class="lf-header">
@@ -58,21 +60,20 @@ def render_header(*, queue_synced: bool = False) -> None:
                 """,
                 unsafe_allow_html=True,
             )
-            if not result["ok"]:
+            if not result.get("ok"):
                 st.caption("Profile unavailable.")
 
     with right_col:
-        if result["ok"] and result["data"]:
-            data = result["data"]
-            name = data.get("full_name") or data.get("email") or "Learner"
-            email = data.get("email") or ""
-            initial = _initial(name)
+        if isinstance(data, dict) and data:
+            name = escape(str(data.get("full_name") or data.get("email") or "Learner"))
+            email = escape(str(data.get("email") or ""))
+            initial = escape(_initial(str(data.get("full_name") or data.get("email") or "")))
             st.markdown(
                 f"""
                 <div style="display:flex; align-items:center; gap:10px;
                             justify-content:flex-end; padding-top:8px;">
                     <div class="lf-avatar">{initial}</div>
-                    <div>
+                    <div style="min-width:0">
                         <div class="lf-title">{name}</div>
                         <div class="lf-label-sm">{email}</div>
                     </div>

@@ -117,7 +117,7 @@ class LearningSessionItem(BaseModel):
     id: UUID
     date: date
     topic_name: str
-    source_id: UUID
+    source_id: UUID | None
     cards_reviewed: int
     correct_count: int
     accuracy_pct: float
@@ -151,7 +151,7 @@ class MasterySummaryTopic(BaseModel):
     """Mastery summary per topic."""
 
     topic_name: str
-    mastery_pct: float
+    mastery_pct: float | None
     total_cards: int
     mature_cards: int
     young_cards: int
