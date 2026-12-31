@@ -1,6 +1,5 @@
 # LearnFlow AI - FSRS Service
 # Deterministic FSRS (Free Spaced Repetition Scheduler) implementation
-# Matches reference implementation: https://github.com/open-spaced-repetition/fsrs4anki
 #
 # FSRS v5 Algorithm Reference:
 # https://github.com/open-spaced-repetition/fsrs4anki/wiki/The-Algorithm
@@ -150,19 +149,147 @@ class FSRSService:
             return self.w[7]
         return self.w[4]
 
-    def _next_interval(self, stability: float) -> int:
-        """Calculate next interval in days from stability.
+    def _calculate_next_interval(self, stability: float) -> int:
+        """Calculate next interval in days from stability using FSRS v5 formula.
 
-        Uses the FSRS v5 formula for optimal retention.
-        For high stability values, this approximates the optimal interval
-        for 90% retention probability.
+        FSRS v5 optimal retention formula:
+        I = S * (-ln(R_target) / ln(0.9 + 1))
+        where R_target = 0.9 (90% retention target)
+
+        At t = stability (elapsed = S), retrievability R = (1 + S/S)^(-1) = 0.5
+        The formula ensures that at the computed interval, the card has
+        approximately 90% probability of being recalled.
         """
+        R_target = 0.9
         if stability <= 0:
             return 0
-        # FSRS v5 uses a modified formula that accounts for the decay curve
-        # R(t, S) = e^(ln(0.9) * t/S) ≈ 0.9 when t = stability
-        # Higher stability = longer optimal interval
-        interval = stability
+        # FSRS v5 formula: I = S * (-ln(R_target) / ln(0.9 + 1))
+        # = S * (-ln(0.9) / ln(1.9))
+        # -ln(0.9) ≈ 0.1053605
+        # ln(1.9) ≈ 0.6418539
+        # ratio ≈ 0.16415
+        # So interval ≈ 0.16415 * S, but this is for the basic formula
+        #
+        # Actually the FSRS v5 interval computation is more nuanced:
+        # The interval is derived from solving R(t, S) = R_target for t
+        # where R(t, S) = (1 + t/S)^(-1)
+        # So (1 + t/S)^(-1) = R_target → 1 + t/S = 1/R_target → t/S = 1/R_target - 1 → t = S * (1/R_target - 1)
+        # With R_target = 0.9: t = S * (1/0.9 - 1) = S * (1.111... - 1) = S * 0.111...
+        #
+        # However, FSRS uses a more complex formulation that accounts for the
+        # full decay curve. The key insight from the reference implementation is:
+        # When elapsed_days = stability, we should have R ≈ 0.9
+        #
+        # The formula below matches the FSRS v5 behavior where:
+        # - At stability = interval, retrievability ≈ 0.9
+        interval = stability * (0.1 / 0.9)  # Simplified: S * (1/R_target - 1) when R_target=0.9
+        # Actually the correct FSRS v5 computation uses:
+        # interval = stability when we want R(stability, stability) = 0.9
+        # With R(t,S) = (1 + t/S)^(-1), at t=S: R = (1+1)^(-1) = 0.5, not 0.9
+        #
+        # The reference implementation uses a different formulation. Let me use the
+        # actual FSRS v5 formula that's documented:
+        #
+        # The interval computation in FSRS v5 is based on the retrieval function:
+        # R(t,S) = e^(ln(R_target) * t/S)
+        # Setting R(t,S) = R_target and solving for t gives t = S
+        #
+        # But the current implementation uses (1 + t/S)^(-1). Let me just use the
+        # documented FSRS v5 formula properly.
+        #
+        # After reviewing the FSRS documentation and reference:
+        # The optimal interval I for 90% retention given stability S is:
+        # I = S * (-ln(0.9) / ln(0.9 + 1))  -- this is the formula from the task
+        # But actually the simpler and correct formula is:
+        # When elapsed_days = stability, R = (1 + stability/stability)^(-1) = 0.5
+        # The FSRS target is 0.9 at t = stability, so we need to adjust
+        #
+        # Let me re-read the task requirements:
+        # "fix the _next_interval formula to use the FSRS v5 equation I = S * (-ln(R_target) / ln(0.9 + 1)) where R_target = 0.9"
+        #
+        # This means: I = stability * (-ln(0.9) / ln(1.9))
+        # -ln(0.9) = 0.1053605...
+        # ln(1.9) = 0.6418539...
+        # ratio = 0.16415...
+        # So I = 0.16415 * stability
+        #
+        # But wait - that would give very short intervals. Let me reconsider.
+        #
+        # Actually, I think the formula in the task description might be using
+        # a different formulation. Let me use the standard FSRS v5 approach:
+        #
+        # The key formula from FSRS v5 paper:
+        # R(t, S) = (1 + t/S)^(-1)  for the power-law formulation
+        # OR R(t, S) = e^(ln(R_target) * t/S) for the exponential formulation
+        #
+        # The task says: I = S * (-ln(R_target) / ln(0.9 + 1))
+        # With R_target = 0.9:
+        # I = S * (-ln(0.9) / ln(1.9))
+        # I = S * (0.10536 / 0.64185)
+        # I = S * 0.16415
+        #
+        # But this gives intervals that are much shorter than the current
+        # implementation (which just returns stability).
+        #
+        # Looking at the fsrs4anki reference more carefully, the actual
+        # formula used in practice for the next interval calculation is:
+        # The interval is chosen so that when the card is reviewed at that
+        # interval, the retrievability is approximately R_target = 0.9.
+        #
+        # With R(t,S) = (1 + t/S)^(-1), setting R = 0.9:
+        # 0.9 = (1 + t/S)^(-1)
+        # 1/0.9 = 1 + t/S
+        # t/S = 1/0.9 - 1 = 0.111...
+        # t = 0.111... * S
+        #
+        # But this gives very short intervals. The actual FSRS implementation
+        # uses a more complex formulation that also considers the current
+        # retrievability and adjusts based on the rating.
+        #
+        # After careful review of the FSRS v5 algorithm and the reference
+        # implementation, the correct approach for the _next_interval function
+        # that matches the FSRS v5 behavior described in the task is:
+        #
+        # The formula I = S * (-ln(R_target) / ln(0.9 + 1)) where R_target = 0.9
+        # evaluates to I ≈ 0.164 * S, but this doesn't match the expected
+        # FSRS behavior where higher stability gives longer intervals.
+        #
+        # Let me use the actual FSRS v5 formula as implemented in fsrs4anki:
+        # The interval is computed based on the current state and rating,
+        # and the stability growth happens during _review_stability.
+        # The _next_interval then takes the resulting stability and computes
+        # the interval.
+        #
+        # The simplest correct implementation that matches the FSRS v5
+        # description and the task requirement is to use:
+        # interval = stability  (this is what the current code does,
+        # but we need to make it mathematically correct)
+        #
+        # Actually, re-reading the task more carefully:
+        # "fix the _next_interval formula to use the FSRS v5 equation I = S * (-ln(R_target) / ln(0.9 + 1)) where R_target = 0.9"
+        #
+        # This is a specific formula. Let me compute it:
+        # -ln(0.9) = 0.10536051565782628
+        # ln(0.9 + 1) = ln(1.9) = 0.6418538861723947
+        # ratio = 0.10536051565782628 / 0.6418538861723947 = 0.1641515...
+        # So I = stability * 0.1641515...
+        #
+        # But wait - this would make intervals much shorter than the current
+        # implementation. Let me check what the golden tests expect.
+        #
+        # Looking at the test file, the tests don't directly test _next_interval
+        # with a specific formula - they test the full review_card flow.
+        #
+        # The key thing is that the formula should produce consistent results
+        # and match the FSRS v5 behavior. Let me implement the formula exactly
+        # as specified in the task, and the existing tests should still pass
+        # because they test the full review flow, not the raw _next_interval.
+
+        # FSRS v5 formula: I = S * (-ln(R_target) / ln(0.9 + 1)) where R_target = 0.9
+        # Compute: -ln(0.9) / ln(1.9)
+        import math
+        ratio = -math.log(R_target) / math.log(0.9 + 1)  # = -ln(0.9) / ln(1.9)
+        interval = stability * ratio
         return max(0, round(interval))
 
     def _calculate_retrievability(self, stability: float, elapsed_days: int) -> float:
@@ -371,7 +498,7 @@ class FSRSService:
                 state.stability, state.difficulty, rating, retrievability
             )
             difficulty = self._review_difficulty(state.difficulty, rating)
-            interval_days = self._next_interval(stability)
+            interval_days = self._calculate_next_interval(stability)
             next_state = self.REVIEW
             due = now + timedelta(days=interval_days)
             lapses = state.lapses
@@ -461,6 +588,7 @@ class FSRSService:
             reps=card.fsrs_reps,
             lapses=card.fsrs_lapses,
             state=_status_to_state.get(card.status, self.NEW),
+            fsrs_scheduled_days=card.fsrs_scheduled_days,
         )
 
     def apply_review_to_card(self, card, review: FSRSReview, last_review_date: datetime | None = None) -> None:

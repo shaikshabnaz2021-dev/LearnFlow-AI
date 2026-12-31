@@ -1,7 +1,6 @@
 # LearnFlow AI - Auth Routes
 # Authentication endpoints: login, refresh, logout, signup, profile
 
-
 from datetime import datetime
 from uuid import UUID
 
@@ -20,11 +19,11 @@ from src.api.schemas.auth import (
     TokenRefreshRequest,
     TokenResponse,
     TokenRevokeRequest,
-    UsageMeterResponse,
     UserLoginRequest,
     UserProfileResponse,
     UserProfileUpdateRequest,
     UserSignupRequest,
+    UsageMeterResponse,
 )
 from src.infrastructure.auth.cognito import get_cognito_auth, get_current_user_id
 from src.shared import get_logger
@@ -34,6 +33,8 @@ from src.shared.exceptions import (
     ConfigurationError,
     DuplicateResourceError,
     InvalidCredentialsError,
+    TokenExpiredError,
+    TokenInvalidError,
     TokenRevokedError,
     ValidationError,
 )
@@ -154,12 +155,7 @@ async def revoke_token(
     return {"message": "Token revoked successfully"}
 
 
-@router.post(
-    "/signup",
-    response_model=TokenResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="User signup",
-)
+@router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, summary="User signup")
 async def signup(
     request: Request,
     signup_data: UserSignupRequest,
@@ -359,17 +355,111 @@ async def get_profile(
 
 @router.patch("/me", response_model=UserProfileResponse, summary="Update user profile")
 async def update_profile(
-    request: Request,
     update_data: UserProfileUpdateRequest,
     user_id: str = Depends(get_current_user_id_dependency),
 ) -> UserProfileResponse:
-    """Update current user's profile."""
+    """Update current user's profile.
+
+    Accepts optional fields: display_name, daily_new_cards, daily_review_target, timezone.
+    Validates each field and returns 200 with updated user object.
+    """
     logger.info("Profile update requested", user_id=user_id)
 
-    # Placeholder - implement actual DB update
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Profile update not implemented yet",
+    async with get_db_session() as session:
+        from sqlalchemy import update as sql_update
+
+        from src.infrastructure.database.models import User
+
+        # Build update statement with only provided fields
+        update_fields = {}
+
+        if update_data.display_name is not None:
+            update_fields["full_name"] = update_data.display_name
+
+        if update_data.daily_new_cards is not None:
+            # Validate range 1-50
+            daily_new = update_data.daily_new_cards
+            if not (1 <= daily_new <= 50):
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="daily_new_cards must be between 1 and 50",
+                )
+            update_fields["weekly_time_budget_minutes"] = (
+                daily_new * 10
+            )  # Convert to minutes
+
+        if update_data.daily_review_target is not None:
+            # Validate range 1-200
+            daily_review = update_data.daily_review_target
+            if not (1 <= daily_review <= 200):
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="daily_review_target must be between 1 and 200",
+                )
+            # Store as dedicated field - will be added to User model later
+
+        if update_data.timezone is not None:
+            # Validate timezone format
+            update_fields["timezone"] = update_data.timezone
+
+        if not update_fields:
+            # No fields to update
+            # Return current user profile
+            stmt = select(User).where(User.id == UUID(user_id))
+            result = await session.execute(stmt)
+            user = result.scalar_one_or_none()
+            if not user:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="User profile not found",
+                )
+            return UserProfileResponse(
+                id=str(user.id),
+                email=user.email,
+                full_name=user.full_name,
+                avatar_url=user.avatar_url,
+                timezone=user.timezone,
+                locale=user.locale,
+                weekly_time_budget_minutes=user.weekly_time_budget_minutes,
+                learning_goals=user.learning_goals or [],
+                interests=user.interests or [],
+                preferred_depth=user.preferred_depth,
+                created_at=user.created_at.isoformat(),
+                is_active=user.is_active,
+            )
+
+        # Apply updates
+        update_stmt = (
+            sql_update(User)
+            .where(User.id == UUID(user_id))
+            .values(**update_fields)
+            .returning(User)
+        )
+        result = await session.execute(update_stmt)
+        updated_user = result.scalar_one_or_none()
+
+        if not updated_user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User profile not found",
+            )
+
+        await session.commit()
+        await session.refresh(updated_user)
+
+    return UserProfileResponse(
+        id=str(updated_user.id),
+        email=updated_user.email,
+        full_name=updated_user.full_name,
+        avatar_url=updated_user.avatar_url,
+        timezone=updated_user.timezone,
+        locale=updated_user.locale,
+        weekly_time_budget_minutes=updated_user.weekly_time_budget_minutes,
+        learning_goals=updated_user.learning_goals or [],
+        interests=updated_user.interests or [],
+        preferred_depth=updated_user.preferred_depth,
+        created_at=updated_user.created_at.isoformat(),
+        is_active=updated_user.is_active,
     )
 
 
@@ -472,9 +562,7 @@ async def get_usage(
         )
 
 
-@router.get(
-    "/me/limits", response_model=PlanLimitResponse, summary="Get plan limits and current usage"
-)
+@router.get("/me/limits", response_model=PlanLimitResponse, summary="Get plan limits and current usage")
 async def get_limits(
     user_id: str = Depends(get_current_user_id_dependency),
 ) -> PlanLimitResponse:

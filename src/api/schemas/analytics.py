@@ -106,3 +106,69 @@ class AnalyticsExportResponse(BaseModel):
     status: str
     download_url: str | None = None
     expires_at: datetime | None = None
+
+
+# Task 5: Learning History and Memory Analytics endpoints schemas
+
+
+class LearningSessionItem(BaseModel):
+    """Learning session history item."""
+
+    id: UUID
+    date: date
+    topic_name: str
+    source_id: UUID
+    cards_reviewed: int
+    correct_count: int
+    accuracy_pct: float
+    duration_minutes: int
+
+
+class LearningHistoryResponse(BaseModel):
+    """Learning history response."""
+
+    items: list[LearningSessionItem]
+    total: int
+    limit: int
+    offset: int
+
+
+class RecallTrendItem(BaseModel):
+    """Recall trend data point."""
+
+    date: date
+    recall_rate: float
+    reviews: int
+
+
+class RecallTrendsResponse(BaseModel):
+    """Recall trends response."""
+
+    data: list[RecallTrendItem]
+
+
+class MasterySummaryTopic(BaseModel):
+    """Mastery summary per topic."""
+
+    topic_name: str
+    mastery_pct: float
+    total_cards: int
+    mature_cards: int
+    young_cards: int
+    new_cards: int
+
+
+class MasterySummaryResponse(BaseModel):
+    """Mastery summary response."""
+
+    topics: list[MasterySummaryTopic]
+
+
+class MemoryCardStatsResponse(BaseModel):
+    """Memory card stats response."""
+
+    total: int
+    new: int
+    learning: int
+    review: int
+    suspended: int

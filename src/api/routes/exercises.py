@@ -676,33 +676,52 @@ async def get_deadline_status(
 
 
 @router.post(
-    "/memory/free-recall/generate",
-    summary="Generate free-recall prompt (P2 - Memory Coach)",
-    dependencies=[Depends(check_application_coach_feature)],
-)
-async def generate_free_recall(
-    request: Request,
-    request_data: dict,
-    current_user_id: str = Depends(get_current_user_id),
-) -> dict:
-    logger.info("Free-recall generation requested", user_id=current_user_id)
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Free-recall generation not implemented yet",
-    )
-
-
-@router.post(
-    "/memory/free-recall/evaluate",
+    "/free-recall/evaluate",
     summary="Evaluate free-recall response (P2 - Memory Coach)",
     response_model=FreeRecallEvaluateResponse,
     dependencies=[Depends(check_application_coach_feature)],
 )
-async def evaluate_free_recall(
+async def evaluate_free_recall_canonical(
     request_data: FreeRecallEvaluateRequest,
     current_user_id: str = Depends(get_current_user_id),
 ) -> FreeRecallEvaluateResponse:
-    """Evaluate a free-recall response against a card's content.
+    """Evaluate a free-recall response against a card's content (canonical path).
+
+    M3-F04: MVP implementation using deterministic keyword matching.
+    No LLM calls required at MVP level.
+
+    Rating derived from score:
+    - score >= 0.9 → Easy (4)
+    - score >= 0.7 → Good (3)
+    - score >= 0.4 → Hard (2)
+    - score < 0.4 → Again (1)
+    """
+    return await evaluate_free_recall(request_data, current_user_id)
+
+
+@router.post(
+    "/memory/free-recall/evaluate",
+    summary="Evaluate free-recall response (P2 - Memory Coach) - legacy alias",
+    response_model=FreeRecallEvaluateResponse,
+    dependencies=[Depends(check_application_coach_feature)],
+    include_in_schema=False,
+)
+async def evaluate_free_recall_alias(
+    request_data: FreeRecallEvaluateRequest,
+    current_user_id: str = Depends(get_current_user_id),
+) -> FreeRecallEvaluateResponse:
+    """Evaluate a free-recall response against a card's content (legacy alias path).
+
+    This endpoint is an alias for /exercises/free-recall/evaluate for backward compatibility.
+    """
+    return await evaluate_free_recall(request_data, current_user_id)
+
+
+async def evaluate_free_recall(
+    request_data: FreeRecallEvaluateRequest,
+    current_user_id: str,
+) -> FreeRecallEvaluateResponse:
+    """Evaluate a free-recall response against a card's content (shared implementation).
 
     M3-F04: MVP implementation using deterministic keyword matching.
     No LLM calls required at MVP level.
@@ -815,15 +834,117 @@ async def evaluate_free_recall(
     return FreeRecallEvaluateResponse(**evaluation)
 
 
+@router.post(
+    "/memory/free-recall/generate",
+    summary="Generate free-recall prompt (P2 - Memory Coach)",
+    dependencies=[Depends(check_application_coach_feature)],
+)
+async def generate_free_recall(
+    request: Request,
+    request_data: dict,
+    current_user_id: str = Depends(get_current_user_id),
+) -> dict:
+    logger.info("Free-recall generation requested", user_id=current_user_id)
+    raise HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail="Free-recall generation not implemented yet",
+    )
+
+
 def _evaluate_free_recall_answer(front: str, back: str, user_answer: str) -> dict[str, Any]:
     """Evaluate free-recall answer using keyword matching.
 
     Returns score, correct, feedback, key_points_hit, key_points_missed.
     """
+
+    # Abbreviation expansion map
+    ABBREVIATION_MAP = {
+        "bp": "backpropagation",
+        "nlp": "natural language processing",
+        "ml": "machine learning",
+        "dl": "deep learning",
+        "nn": "neural network",
+        "fsrs": "free spaced repetition scheduler",
+        "api": "application programming interface",
+    }
+
+    # Static synonym dictionary
+    SYNONYM_DICT = {
+        "compute": "calculate",
+        "calculated": "calculate",
+        "algorithm": "method",
+        "method": "algorithm",
+        "gradient": "derivative",
+        "derivative": "gradient",
+        "network": "model",
+        "model": "network",
+    }
+
+    def expand_abbreviations(text: str) -> str:
+        """Expand technical abbreviations in text."""
+        words = text.lower().split()
+        expanded = []
+        for word in words:
+            expanded.append(ABBREVIATION_MAP.get(word, word))
+        return " ".join(expanded)
+
+    def has_synonym(user_word: str, ref_word: str) -> bool:
+        """Check if user_word is a synonym of ref_word using static dictionary."""
+        # Check both directions
+        if user_word in SYNONYM_DICT and SYNONYM_DICT[user_word] == ref_word:
+            return True
+        if ref_word in SYNONYM_DICT and SYNONYM_DICT[ref_word] == user_word:
+            return True
+        return False
+
+    def detect_negation(answer: str, key_terms: list[str]) -> bool:
+        """Detect if any key term is negated in the answer.
+
+        Returns True if a negation word (not, isn't, doesn't, never, no)
+        appears adjacent to a key term that the reference has positively.
+        """
+        negation_words = {"not", "isn't", "doesn't", "never", "no"}
+        answer_lower = answer.lower()
+
+        for term in key_terms:
+            # Find the term in the answer
+            term_lower = term.lower()
+            if term_lower in answer_lower:
+                # Get the position of the term
+                pos = answer_lower.find(term_lower)
+                if pos >= 0:
+                    # Check surrounding words for negation
+                    start = max(0, pos - 20)  # Look back 20 chars
+                    end = min(len(answer_lower), pos + len(term_lower) + 20)  # Look ahead 20 chars
+                    context = answer_lower[start:end]
+
+                    # Check if any negation word is near the term
+                    for neg in negation_words:
+                        # Simple check: negation word appears before the term in the context
+                        neg_pos = context.find(neg)
+                        if neg_pos >= 0:
+                            # Make sure it's not part of another word
+                            before_text = context[:neg_pos]
+                            if before_text and not before_text[-1].isalnum():
+                                return True
+                            # Also check if there's a space before the negation
+                            if " " in before_text:
+                                last_space = before_text.rfind(" ")
+                                word_before = before_text[last_space + 1:] if last_space >= 0 else before_text
+                                if word_before in negation_words or word_before in {"n't"}:
+                                    return True
+
+        return False
+
+    # Pre-process: expand abbreviations in both answer and reference
+    back_expanded = expand_abbreviations(back)
+    front_expanded = expand_abbreviations(front)
+    answer_expanded = expand_abbreviations(user_answer)
+
     # Extract keywords from the back (correct answer)
-    back_lower = back.lower()
-    front_lower = front.lower()
-    answer_lower = user_answer.lower()
+    back_lower = back_expanded.lower()
+    front_lower = front_expanded.lower()
+    answer_lower = answer_expanded.lower()
 
     # Simple keyword extraction: split on whitespace and punctuation, filter short words
     import re
@@ -867,6 +988,32 @@ def _evaluate_free_recall_answer(front: str, back: str, user_answer: str) -> dic
         if user_token_count > 0:
             # Partial credit for any meaningful answer
             score = max(score, 0.5 * min(user_token_count / max(total_points, 1), 1.0))
+
+    # Negation detection: if answer negates a key term that reference has positively,
+    # reduce score by 0.3 per negated term (floor 0.0)
+    if detect_negation(user_answer, key_points):
+        negated_count = sum(1 for kp in key_points if kp.lower() in user_answer.lower())
+        score = max(0.0, score - 0.3 * negated_count)
+
+    # Empty / whitespace answers score 0.0, correct=False, all key points missed
+    if not user_answer.strip():
+        return {
+            "score": 0.0,
+            "correct": False,
+            "feedback": "No answer provided",
+            "key_points_hit": [],
+            "key_points_missed": key_points[:5],
+        }
+
+    # Low-score guard: score < 0.3 AND answer length < 10 chars → treat as "unable to evaluate"
+    if score < 0.3 and len(user_answer.strip()) < 10:
+        return {
+            "score": 0.0,
+            "correct": False,
+            "feedback": "Unable to evaluate answer - too short or unclear",
+            "key_points_hit": [],
+            "key_points_missed": key_points[:5],
+        }
 
     correct = score >= 0.7
 
