@@ -1,0 +1,63 @@
+git status -sb
+## feat/m3-final-unblock-ui...origin/develop [ahead 1]
+ M src/api/routes/analytics.py
+ M src/api/routes/auth.py
+ M src/api/routes/memory.py
+ M src/api/routes/plans.py
+ M streamlit_app/api.py
+ M streamlit_app/main.py
+git rev-parse --short HEAD^
+538ab8a
+git show --stat --oneline HEAD
+f4faf7e fix(ui): LEARNFLOW-17 restore Smart Revision page registration lost in develop merge
+ .agents/tasks/m3-ui-integration/report.md        |  83 +++++++++++++++++++++++
+ .agents/tasks/m3-ui-integration/rev_after.txt    | Bin 0 -> 1584 bytes
+ .agents/tasks/m3-ui-integration/rev_before.txt   |  81 ++++++++++++++++++++++
+ .agents/tasks/m3-ui-integration/suite_after.txt  | Bin 0 -> 18264 bytes
+ .agents/tasks/m3-ui-integration/suite_before.txt | Bin 0 -> 34026 bytes
+ streamlit_app/main.py                            |  33 ++++-----
+ 6 files changed, 177 insertions(+), 20 deletions(-)
+git diff --check
+Exit 0
+docker ps --format {{.Names}} {{.Status}}
+m3-c-ui Up 10 minutes
+m3-c-api Up About a minute
+learnflow-streamlit Up 9 hours
+learnflow-api-new Up 9 hours
+learnflow-mailhog Up 14 hours (healthy)
+learnflow-localstack Up 14 hours (healthy)
+learnflow-redis Up 14 hours (healthy)
+learnflow-postgres Up 14 hours (healthy)
+docker inspect m3-c-api m3-c-ui (names, image and mounts only)
+/m3-c-api learnflow-api-dev:latest J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-final-unblock-ui\alembic -> /app/alembic J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-final-unblock-ui\pyproject.toml -> /app/pyproject.toml J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-final-unblock-ui\src -> /app/src
+/m3-c-ui learnflow-ai-streamlit:latest J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-final-unblock-ui\.streamlit -> /app/.streamlit J:\Android\ClaudeCode\ShabNaaz\LearnFlow-AI\.worktrees\m3-final-unblock-ui\streamlit_app -> /app/streamlit_app
+docker exec m3-c-ui python -m streamlit version
+Streamlit, version 1.69.0
+docker exec m3-c-ui printenv API_BASE_URL
+http://m3-c-api:8000/api/v1
+Host and both containers, environment keys matching *FIXTURES*
+host
+[]
+m3-c-ui
+[]
+m3-c-api
+[]
+curl.exe -fsS --max-time 5 http://127.0.0.1:18003/health
+{"status":"healthy","version":"0.1.0","environment":"development"}
+Exit 0
+curl.exe -fsS --max-time 5 http://127.0.0.1:18003/ready
+{"status":"ready","version":"0.1.0"}
+Exit 0
+curl.exe -fsS --max-time 5 http://127.0.0.1:18503/_stcore/health
+ok
+Exit 0
+Local dev auth setting
+true
+docker exec learnflow-postgres psql -U learnflow -d learnflow -c "select * from alembic_version"
+     version_num
+----------------------
+ 016_users_rls_policy
+(1 row)
+
+docker logs --since 2026-12-31T15:14:22.525Z --until 2026-12-31T15:16:09.185Z m3-c-ui
+Streamlit lines during run: 0

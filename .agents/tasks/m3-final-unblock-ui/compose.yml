@@ -1,0 +1,19 @@
+services:
+  api:
+    image: learnflow-api-dev:latest
+    environment:
+      AUTH_LOCAL_DEV_MODE: "true"
+      LOG_LEVEL: INFO
+      OPENAI_API_KEY: ""
+    command: uvicorn src.api.main:app --host 0.0.0.0 --port 8000
+  streamlit:
+    image: learnflow-ai-streamlit:latest
+    environment:
+      API_BASE_URL: http://m3-c-api:8000/api/v1
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+    volumes:
+      - ./.streamlit:/app/.streamlit:ro
+networks:
+  default:
+    external: true
+    name: learnflow-network

@@ -1,0 +1,72 @@
+docker run --rm --network none -v "${PWD}:/workspace:ro" -w /workspace learnflow-ai-streamlit:latest ...
+Files: streamlit_app/main.py streamlit_app/api.py src/api/routes/analytics.py src/api/routes/auth.py src/api/routes/memory.py src/api/routes/plans.py
+ruff check --no-cache --extend-ignore EXE002 --output-format concise (Docker bind mount reports 0777, Git reports 100644)
+src/api/routes/analytics.py:33:33: F401 [*] `src.shared.database.get_db_session` imported but unused
+src/api/routes/analytics.py:234:9: I001 [*] Import block is un-sorted or un-formatted
+src/api/routes/analytics.py:234:32: F401 [*] `sqlalchemy.select` imported but unused
+src/api/routes/analytics.py:234:40: F401 [*] `sqlalchemy.func` imported but unused
+src/api/routes/analytics.py:235:56: F401 [*] `src.infrastructure.database.models.FocusSession` imported but unused
+src/api/routes/analytics.py:235:70: F401 [*] `src.infrastructure.database.models.MemoryCard` imported but unused
+src/api/routes/analytics.py:235:82: F401 [*] `src.infrastructure.database.models.ReviewLog` imported but unused
+src/api/routes/analytics.py:235:93: F401 [*] `src.infrastructure.database.models.Source` imported but unused
+src/api/routes/analytics.py:308:9: I001 [*] Import block is un-sorted or un-formatted
+src/api/routes/analytics.py:308:38: F401 [*] `sqlalchemy.func` imported but unused
+src/api/routes/analytics.py:429:9: I001 [*] Import block is un-sorted or un-formatted
+src/api/routes/analytics.py:429:38: F401 [*] `sqlalchemy.func` imported but unused
+src/api/routes/analytics.py:429:44: F401 [*] `sqlalchemy.select` imported but unused
+src/api/routes/analytics.py:430:56: F401 [*] `src.infrastructure.database.models.Source` imported but unused
+src/api/routes/analytics.py:430:64: F401 [*] `src.infrastructure.database.models.Concept` imported but unused
+src/api/routes/analytics.py:430:73: F401 [*] `src.infrastructure.database.models.MemoryCard` imported but unused
+src/api/routes/analytics.py:430:85: F401 [*] `src.infrastructure.database.models.ConceptMasterySnapshot` imported but unused
+src/api/routes/analytics.py:488:9: I001 [*] Import block is un-sorted or un-formatted
+src/api/routes/auth.py:329:9: I001 [*] Import block is un-sorted or un-formatted
+src/api/routes/auth.py:370:5: I001 [*] Import block is un-sorted or un-formatted
+src/api/routes/memory.py:35:33: F401 [*] `src.shared.database.get_db_session` imported but unused
+src/api/routes/plans.py:41:33: F401 [*] `src.shared.database.get_db_session` imported but unused
+src/api/routes/plans.py:49:40: F821 Undefined name `current_user_id`
+src/api/routes/plans.py:55:40: F821 Undefined name `current_user_id`
+Found 24 errors.
+[*] 22 fixable with `--fix`.
+Exit 1
+ruff format --no-cache --check
+unformatted: File would be reformatted
+   --> src/api/routes/analytics.py:430:56
+    |
+429 |         from sqlalchemy import text, func, select
+    -         from src.infrastructure.database.models import Source, Concept, MemoryCard, ConceptMasterySnapshot
+430 +         from src.infrastructure.database.models import (
+431 +             Source,
+432 +             Concept,
+433 +             MemoryCard,
+434 +             ConceptMasterySnapshot,
+435 +         )
+436 |
+    |
+
+unformatted: File would be reformatted
+   --> src/api/routes/auth.py:333:31
+    |
+332 |
+    -         await session.execute(sql_text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id})
+333 +         await session.execute(
+334 +             sql_text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id}
+335 +         )
+336 |         stmt = select(User).where(User.id == UUID(user_id))
+    |
+
+unformatted: File would be reformatted
+   --> src/api/routes/plans.py:732:1
+    |
+731 |     return "\r\n".join(lines)
+    -
+    -
+    -
+    |
+
+3 files would be reformatted, 3 files already formatted
+Exit 1
+mypy --cache-dir=/tmp/mypy --follow-imports=silent --no-pretty
+src/api/routes/plans.py:49: error: Name "current_user_id" is not defined  [name-defined]
+src/api/routes/plans.py:55: error: Name "current_user_id" is not defined  [name-defined]
+Found 2 errors in 1 file (checked 6 source files)
+Exit 1

@@ -1,0 +1,17 @@
+docker run --rm --network none -v "${PWD}:/workspace:ro" -w /workspace learnflow-ai-streamlit:latest ...
+Files: streamlit_app/main.py streamlit_app/api.py src/api/routes/analytics.py src/api/routes/auth.py src/api/routes/memory.py src/api/routes/plans.py
+100644 80a7d79b8aef7d24658e6d7b2bad260fcfe6802c 0	src/api/routes/analytics.py
+100644 6e0a9d4863212224990c2d960be5f5e4424aadf0 0	src/api/routes/auth.py
+100644 ffd65e5176b80dd193c6fe786d05b9e429f4abb3 0	src/api/routes/memory.py
+100644 4cdaab20fb78219017a16b8874101e967754331c 0	src/api/routes/plans.py
+100644 9cada3b4b3f4d57c78774c43ebd31a9164db54c6 0	streamlit_app/api.py
+100644 662958ce4104f7a7ebb4ebd9c2be161295a4082c 0	streamlit_app/main.py
+ruff check --no-cache --extend-ignore EXE002 --output-format concise (Docker bind mount reports 0777, Git reports 100644)
+All checks passed!
+Exit 0
+ruff format --no-cache --check
+6 files already formatted
+Exit 0
+mypy --cache-dir=/tmp/mypy --follow-imports=silent --no-pretty
+Success: no issues found in 6 source files
+Exit 0

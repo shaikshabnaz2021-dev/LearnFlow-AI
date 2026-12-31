@@ -32,7 +32,7 @@ from src.infrastructure.repositories.memory_repository import (
     ReviewLogRepository,
 )
 from src.shared import get_logger
-from src.shared.database import get_db_session, get_db_session_for_user
+from src.shared.database import get_db_session_for_user
 
 router = APIRouter(prefix="/memory", tags=["Memory Coach"])
 logger = get_logger("memory")
@@ -68,7 +68,7 @@ async def _update_concept_mastery_snapshot(
     )
 
 
-async def get_memory_service():
+async def get_memory_service(current_user_id: str = Depends(get_current_user_id)):
     """Get memory service instance."""
     async with get_db_session_for_user(current_user_id) as session:
         yield MemoryService(session)

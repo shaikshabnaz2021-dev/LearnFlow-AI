@@ -326,11 +326,14 @@ async def get_profile(
     logger.debug("Profile requested", user_id=user_id)
 
     async with get_db_session() as session:
-        from sqlalchemy import select, text as sql_text
+        from sqlalchemy import select
+        from sqlalchemy import text as sql_text
 
         from src.infrastructure.database.models import User
 
-        await session.execute(sql_text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id})
+        await session.execute(
+            sql_text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id}
+        )
         stmt = select(User).where(User.id == UUID(user_id))
         result = await session.execute(stmt)
         user = result.scalar_one_or_none()
@@ -367,96 +370,32 @@ async def update_profile(
     user_id: str = Depends(get_current_user_id_dependency),
 ) -> UserProfileResponse:
     """Update only the supplied profile fields, including nested study preferences."""
+    from sqlalchemy import text as sql_text
     from sqlalchemy import update as sql_update
 
-    Accepts optional fields: full_name, avatar_url, timezone, locale,
-    weekly_time_budget_minutes, learning_goals, interests, preferred_depth.
-    Returns 200 with updated user object.
-    """
+    from src.infrastructure.database.models import User
+
     logger.info("Profile update requested", user_id=user_id)
+    update_fields = update_data.model_dump(exclude_none=True, exclude={"preferences"})
+    if update_data.preferences is not None:
+        update_fields.update(update_data.preferences.model_dump(exclude_none=True))
+    if not update_fields:
+        return await get_profile(user_id)
 
     async with get_db_session() as session:
-        from sqlalchemy import select, text as sql_text, update as sql_update
-
-        from src.infrastructure.database.models import User
-
-        # Set tenant context so RLS allows the read and update.
-        await session.execute(sql_text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id})
-
-        # Fetch the current user first (needed to return even when no fields change).
-        stmt = select(User).where(User.id == UUID(user_id))
-        result = await session.execute(stmt)
-        user = result.scalar_one_or_none()
-        if not user:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User profile not found")
-
-        # Build update dict from only the fields explicitly provided.
-        update_fields: dict = {}
-        if update_data.full_name is not None:
-            update_fields["full_name"] = update_data.full_name
-        if update_data.avatar_url is not None:
-            update_fields["avatar_url"] = update_data.avatar_url
-        if update_data.timezone is not None:
-            update_fields["timezone"] = update_data.timezone
-        if update_data.locale is not None:
-            update_fields["locale"] = update_data.locale
-        if update_data.weekly_time_budget_minutes is not None:
-            update_fields["weekly_time_budget_minutes"] = update_data.weekly_time_budget_minutes
-        if update_data.learning_goals is not None:
-            update_fields["learning_goals"] = update_data.learning_goals
-        if update_data.interests is not None:
-            update_fields["interests"] = update_data.interests
-        if update_data.preferred_depth is not None:
-            update_fields["preferred_depth"] = update_data.preferred_depth
-
-        if not update_fields:
-            # Nothing to update â€” return current profile unchanged.
-            return UserProfileResponse(
-                id=str(user.id),
-                email=user.email,
-                full_name=user.full_name,
-                avatar_url=user.avatar_url,
-                timezone=user.timezone,
-                locale=user.locale,
-                weekly_time_budget_minutes=user.weekly_time_budget_minutes,
-                learning_goals=user.learning_goals or [],
-                interests=user.interests or [],
-                preferred_depth=user.preferred_depth,
-                created_at=user.created_at.isoformat(),
-                is_active=user.is_active,
-            )
-
-    async with get_db_session() as session:
-        # Apply updates
-        update_stmt = (
+        await session.execute(
+            sql_text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id}
+        )
+        result = await session.execute(
             sql_update(User).where(User.id == UUID(user_id)).values(**update_fields).returning(User)
         )
-        result = await session.execute(update_stmt)
         updated_user = result.scalar_one_or_none()
-
         if not updated_user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="User profile not found",
             )
-
-        await session.commit()
-        # Build response from the in-memory object (session already committed;
-        # refresh would need an open session but we're inside the context manager).
-        return UserProfileResponse(
-            id=str(updated_user.id),
-            email=updated_user.email,
-            full_name=updated_user.full_name,
-            avatar_url=updated_user.avatar_url,
-            timezone=updated_user.timezone,
-            locale=updated_user.locale,
-            weekly_time_budget_minutes=updated_user.weekly_time_budget_minutes,
-            learning_goals=updated_user.learning_goals or [],
-            interests=updated_user.interests or [],
-            preferred_depth=updated_user.preferred_depth,
-            created_at=updated_user.created_at.isoformat(),
-            is_active=updated_user.is_active,
-        )
+        return _profile_response(updated_user)
 
 
 @router.get(
