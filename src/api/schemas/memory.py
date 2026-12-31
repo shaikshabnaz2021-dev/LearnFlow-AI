@@ -60,6 +60,16 @@ class MemoryCardListResponse(BaseModel):
     pagination: dict[str, Any]
 
 
+class MemoryCardStatsResponse(BaseModel):
+    """Counts of a learner's memory cards by status."""
+
+    total: int
+    new: int
+    learning: int
+    review: int
+    suspended: int
+
+
 class MemoryCardDueResponse(BaseModel):
     """Due cards for review response."""
 

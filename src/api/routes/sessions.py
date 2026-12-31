@@ -31,7 +31,7 @@ from src.api.schemas.sessions import (
     TodayLearningResponse,
 )
 from src.shared import get_logger
-from src.shared.database import get_db_session
+from src.shared.database import get_db_session, get_db_session_for_user
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -61,7 +61,7 @@ async def _resolve_active_topic(current_user_id: str) -> dict[str, Any] | None:
         return _active_topics[current_user_id]
 
     # 2. DB: users.learning_goals->'active_topic'
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         from src.infrastructure.database.models import Source, User
 
         stmt = select(User.learning_goals).where(User.id == UUID(current_user_id))
@@ -162,7 +162,7 @@ async def start_topic(
     """
     logger.info("Start topic requested", user_id=current_user_id, source_id=body.source_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         from src.infrastructure.database.models import Source, User
 
         # Verify source ownership
@@ -281,7 +281,7 @@ async def get_today_learning(
     active_source_id = UUID(topic_entry["source_id"])
     uid = UUID(current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         from src.infrastructure.database.models import Source
         from src.infrastructure.repositories.memory_repository import (
             ConceptMasteryRepository,
@@ -491,7 +491,7 @@ async def get_coach_advice(
     topic_name = topic_entry.get("topic_name") or "your topic"
     uid = UUID(current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         from src.infrastructure.repositories.memory_repository import (
             MemoryCardRepository,
             ReviewLogRepository,

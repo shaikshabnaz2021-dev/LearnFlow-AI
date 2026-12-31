@@ -323,10 +323,11 @@ async def get_profile(
     logger.debug("Profile requested", user_id=user_id)
 
     async with get_db_session() as session:
-        from sqlalchemy import select
+        from sqlalchemy import select, text as sql_text
 
         from src.infrastructure.database.models import User
 
+        await session.execute(sql_text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id})
         stmt = select(User).where(User.id == UUID(user_id))
         result = await session.execute(stmt)
         user = result.scalar_one_or_none()
@@ -360,59 +361,48 @@ async def update_profile(
 ) -> UserProfileResponse:
     """Update current user's profile.
 
-    Accepts optional fields: display_name, daily_new_cards, daily_review_target, timezone.
-    Validates each field and returns 200 with updated user object.
+    Accepts optional fields: full_name, avatar_url, timezone, locale,
+    weekly_time_budget_minutes, learning_goals, interests, preferred_depth.
+    Returns 200 with updated user object.
     """
     logger.info("Profile update requested", user_id=user_id)
 
     async with get_db_session() as session:
-        from sqlalchemy import update as sql_update
+        from sqlalchemy import select, text as sql_text, update as sql_update
 
         from src.infrastructure.database.models import User
 
-        # Build update statement with only provided fields
-        update_fields = {}
+        # Set tenant context so RLS allows the read and update.
+        await session.execute(sql_text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id})
 
-        if update_data.display_name is not None:
-            update_fields["full_name"] = update_data.display_name
+        # Fetch the current user first (needed to return even when no fields change).
+        stmt = select(User).where(User.id == UUID(user_id))
+        result = await session.execute(stmt)
+        user = result.scalar_one_or_none()
+        if not user:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User profile not found")
 
-        if update_data.daily_new_cards is not None:
-            # Validate range 1-50
-            daily_new = update_data.daily_new_cards
-            if not (1 <= daily_new <= 50):
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail="daily_new_cards must be between 1 and 50",
-                )
-            update_fields["weekly_time_budget_minutes"] = (
-                daily_new * 10
-            )  # Convert to minutes
-
-        if update_data.daily_review_target is not None:
-            # Validate range 1-200
-            daily_review = update_data.daily_review_target
-            if not (1 <= daily_review <= 200):
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail="daily_review_target must be between 1 and 200",
-                )
-            # Store as dedicated field - will be added to User model later
-
+        # Build update dict from only the fields explicitly provided.
+        update_fields: dict = {}
+        if update_data.full_name is not None:
+            update_fields["full_name"] = update_data.full_name
+        if update_data.avatar_url is not None:
+            update_fields["avatar_url"] = update_data.avatar_url
         if update_data.timezone is not None:
-            # Validate timezone format
             update_fields["timezone"] = update_data.timezone
+        if update_data.locale is not None:
+            update_fields["locale"] = update_data.locale
+        if update_data.weekly_time_budget_minutes is not None:
+            update_fields["weekly_time_budget_minutes"] = update_data.weekly_time_budget_minutes
+        if update_data.learning_goals is not None:
+            update_fields["learning_goals"] = update_data.learning_goals
+        if update_data.interests is not None:
+            update_fields["interests"] = update_data.interests
+        if update_data.preferred_depth is not None:
+            update_fields["preferred_depth"] = update_data.preferred_depth
 
         if not update_fields:
-            # No fields to update
-            # Return current user profile
-            stmt = select(User).where(User.id == UUID(user_id))
-            result = await session.execute(stmt)
-            user = result.scalar_one_or_none()
-            if not user:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="User profile not found",
-                )
+            # Nothing to update â€” return current profile unchanged.
             return UserProfileResponse(
                 id=str(user.id),
                 email=user.email,
@@ -445,22 +435,22 @@ async def update_profile(
             )
 
         await session.commit()
-        await session.refresh(updated_user)
-
-    return UserProfileResponse(
-        id=str(updated_user.id),
-        email=updated_user.email,
-        full_name=updated_user.full_name,
-        avatar_url=updated_user.avatar_url,
-        timezone=updated_user.timezone,
-        locale=updated_user.locale,
-        weekly_time_budget_minutes=updated_user.weekly_time_budget_minutes,
-        learning_goals=updated_user.learning_goals or [],
-        interests=updated_user.interests or [],
-        preferred_depth=updated_user.preferred_depth,
-        created_at=updated_user.created_at.isoformat(),
-        is_active=updated_user.is_active,
-    )
+        # Build response from the in-memory object (session already committed;
+        # refresh would need an open session but we're inside the context manager).
+        return UserProfileResponse(
+            id=str(updated_user.id),
+            email=updated_user.email,
+            full_name=updated_user.full_name,
+            avatar_url=updated_user.avatar_url,
+            timezone=updated_user.timezone,
+            locale=updated_user.locale,
+            weekly_time_budget_minutes=updated_user.weekly_time_budget_minutes,
+            learning_goals=updated_user.learning_goals or [],
+            interests=updated_user.interests or [],
+            preferred_depth=updated_user.preferred_depth,
+            created_at=updated_user.created_at.isoformat(),
+            is_active=updated_user.is_active,
+        )
 
 
 @router.get(

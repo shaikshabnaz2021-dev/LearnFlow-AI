@@ -32,7 +32,7 @@ from src.infrastructure.repositories.memory_repository import (
     ReviewLogRepository,
 )
 from src.shared import get_logger
-from src.shared.database import get_db_session
+from src.shared.database import get_db_session, get_db_session_for_user
 
 router = APIRouter(prefix="/memory", tags=["Memory Coach"])
 logger = get_logger("memory")
@@ -70,7 +70,7 @@ async def _update_concept_mastery_snapshot(
 
 async def get_memory_service():
     """Get memory service instance."""
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         yield MemoryService(session)
 
 
@@ -89,7 +89,7 @@ async def create_memory_card(
     """Create a new memory card manually."""
     logger.info("Memory card creation requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         card_repo = MemoryCardRepository(session)
         card = await card_repo.create(
             MemoryCard(
@@ -139,7 +139,7 @@ async def list_memory_cards(
     if source_id:
         filters["source_id"] = UUID(source_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         card_repo = MemoryCardRepository(session)
         cards, pagination = await card_repo.list_paginated(
             user_id=UUID(current_user_id),
@@ -168,7 +168,7 @@ async def get_due_cards(
     """Get cards due for review (FSRS due date <= now)."""
     logger.debug("Due cards requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         card_repo = MemoryCardRepository(session)
         due_cards = await card_repo.list_due_cards(UUID(current_user_id), limit=limit)
         total_due = await card_repo.count_due_cards(UUID(current_user_id))
@@ -198,7 +198,7 @@ async def get_memory_card(
     """Get memory card by ID."""
     logger.debug("Memory card requested", user_id=current_user_id, card_id=card_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         card_repo = MemoryCardRepository(session)
         card = await card_repo.get_by_id(UUID(card_id), UUID(current_user_id))
         if not card:
@@ -221,7 +221,7 @@ async def update_memory_card(
     """Update memory card."""
     logger.info("Memory card update requested", user_id=current_user_id, card_id=card_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         card_repo = MemoryCardRepository(session)
         card = await card_repo.get_by_id(UUID(card_id), UUID(current_user_id))
         if not card:
@@ -250,7 +250,7 @@ async def delete_memory_card(
     """Delete memory card."""
     logger.warning("Memory card deletion requested", user_id=current_user_id, card_id=card_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         card_repo = MemoryCardRepository(session)
         card = await card_repo.get_by_id(UUID(card_id), UUID(current_user_id))
         if not card:
@@ -285,7 +285,7 @@ async def review_memory_card(
 
     now = datetime.utcnow()
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         card_repo = MemoryCardRepository(session)
         review_repo = ReviewLogRepository(session)
         fsrs_service = get_fsrs_service()
@@ -394,7 +394,7 @@ async def list_reviews(
     """List review history with pagination."""
     logger.debug("Review history requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         review_repo = ReviewLogRepository(session)
         reviews, pagination = await review_repo.list_by_user(
             user_id=UUID(current_user_id),
@@ -420,7 +420,7 @@ async def get_review_stats(
     """Get review statistics (streak, total reviews, etc.)."""
     logger.debug("Review stats requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         review_repo = ReviewLogRepository(session)
         stats = await review_repo.get_review_stats(UUID(current_user_id))
 
@@ -447,7 +447,7 @@ async def get_mastery_overview(
     """Get concept mastery overview."""
     logger.debug("Mastery overview requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         from src.infrastructure.repositories.memory_repository import ConceptMasteryRepository
 
         mastery_repo = ConceptMasteryRepository(session)
@@ -479,7 +479,7 @@ async def get_weak_concepts(
     """Get weak concepts below mastery threshold."""
     logger.debug("Weak concepts requested", user_id=current_user_id, threshold=threshold)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         from src.infrastructure.repositories.memory_repository import ConceptMasteryRepository
 
         mastery_repo = ConceptMasteryRepository(session)

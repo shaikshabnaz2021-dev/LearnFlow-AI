@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict
 from src.infrastructure.auth.cognito import get_current_user_id
 from src.infrastructure.repositories.note_repository import NoteRepository
 from src.shared import get_logger
-from src.shared.database import get_db_session
+from src.shared.database import get_db_session, get_db_session_for_user
 from src.shared.exceptions import AuthenticationError, NotFoundError, ValidationError
 
 router = APIRouter(prefix="/notes", tags=["Notes"])
@@ -98,7 +98,7 @@ async def list_notes(
             ],
         )
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         repo = NoteRepository(session)
         notes, pagination = await repo.list_paginated(
             user_id=UUID(current_user_id),
@@ -120,7 +120,7 @@ async def get_note(
     current_user_id: str = Depends(get_current_user_id_dependency),
 ) -> dict:
     """Return a single note owned by the authenticated user."""
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         repo = NoteRepository(session)
         note = await repo.get_by_id(note_id, UUID(current_user_id))
 
@@ -177,7 +177,7 @@ async def patch_note(
             ],
         )
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         repo = NoteRepository(session)
         existing = await repo.get_by_id(note_id, UUID(current_user_id))
         if existing is None:
@@ -206,7 +206,7 @@ async def list_note_versions(
     current_user_id: str = Depends(get_current_user_id_dependency),
 ) -> dict:
     """List the version history by traversing the parent_note_id chain."""
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         repo = NoteRepository(session)
         versions, pagination = await repo.get_version_chain(
             note_id=note_id,
@@ -249,7 +249,7 @@ async def restore_note_version(
             ],
         )
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         repo = NoteRepository(session)
         # Get the full version chain starting from note_id
         all_versions, _ = await repo.get_version_chain(
@@ -273,7 +273,7 @@ async def restore_note_version(
     # The current note is the one with the highest version
     current_note = max(all_versions, key=lambda n: n.version)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         repo = NoteRepository(session)
         new_note_data = {
             "source_id": current_note.source_id,
