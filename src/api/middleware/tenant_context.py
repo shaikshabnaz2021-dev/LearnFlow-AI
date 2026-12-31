@@ -24,16 +24,44 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from src.shared import get_logger
-from src.shared.database import get_db_session
+from src.shared.database import get_db_session, _current_user_id
 
 logger = get_logger("tenant_context")
 
 
 class TenantContextMiddleware(BaseHTTPMiddleware):
-    """Middleware that propagates the authenticated user_id to request.state.
+    """Middleware that extracts user_id from the JWT Authorization header and
+    stores it in the _current_user_id ContextVar so that every get_db_session()
+    call within this request automatically sets the RLS GUC.
+    """
 
-    It does NOT set the RLS GUC here — that must happen inside the route's
-    own database session.  Use the get_db_with_tenant() dependency for that.
+    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+        # Extract user_id from JWT without full verification (signature checked
+        # by the auth dependency on each route).
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+            try:
+                import jwt as _jwt
+                claims = _jwt.decode(token, options={"verify_signature": False})
+                user_id = claims.get("sub")
+                if user_id:
+                    request.state.user_id = user_id
+                    token_ctx = _current_user_id.set(user_id)
+                    try:
+                        return await call_next(request)
+                    finally:
+                        _current_user_id.reset(token_ctx)
+            except Exception:
+                pass  # Malformed token; auth dependency will reject the request.
+
+        return await call_next(request)
+
+
+class TenantContextMiddleware(BaseHTTPMiddleware):
+    """Middleware that extracts the user_id from the JWT Authorization header
+    and stores it on request.state.user_id so that get_db_with_tenant() can
+    propagate it into the database session's RLS GUC.
     """
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
@@ -41,13 +69,21 @@ class TenantContextMiddleware(BaseHTTPMiddleware):
         if request.url.path in ["/health", "/ready", "/metrics"]:
             return await call_next(request)
 
-        # Skip for auth endpoints (login, refresh, signup)
-        if request.url.path.startswith("/api/v1/auth/"):
-            return await call_next(request)
+        # Extract user_id from JWT without full verification (middleware only
+        # needs the sub claim for GUC propagation; auth routes verify properly).
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+            try:
+                # Decode without verification (signature checked by auth dependency).
+                import jwt as _jwt
+                claims = _jwt.decode(token, options={"verify_signature": False})
+                user_id = claims.get("sub")
+                if user_id:
+                    request.state.user_id = user_id
+            except Exception:
+                pass  # If decode fails, leave user_id unset; auth dependency will reject.
 
-        # user_id may be set on request.state by the FastAPI auth dependency
-        # before middleware runs (depends on FastAPI's execution order).
-        # We do NOT open a database session here — the route handles that.
         return await call_next(request)
 
 

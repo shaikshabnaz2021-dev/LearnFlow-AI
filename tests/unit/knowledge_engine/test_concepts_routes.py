@@ -69,7 +69,7 @@ class TestListConcepts:
                 "src.api.routes.concepts.ConceptRepository",
                 return_value=mock_repo_instance,
             ),
-            patch("src.api.routes.concepts.get_db_session") as mock_db,
+            patch("src.api.routes.concepts.get_db_session_for_user") as mock_db,
         ):
             mock_db.return_value.__aenter__ = AsyncMock(return_value=AsyncMock())
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -100,7 +100,7 @@ class TestGetConcept:
                 "src.api.routes.concepts.ConceptRepository",
                 return_value=mock_repo_instance,
             ),
-            patch("src.api.routes.concepts.get_db_session") as mock_db,
+            patch("src.api.routes.concepts.get_db_session_for_user") as mock_db,
         ):
             mock_db.return_value.__aenter__ = AsyncMock(return_value=AsyncMock())
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -124,7 +124,7 @@ class TestGetConceptMastery:
                 "src.api.routes.concepts.ConceptRepository",
                 return_value=mock_repo_instance,
             ),
-            patch("src.api.routes.concepts.get_db_session") as mock_db,
+            patch("src.api.routes.concepts.get_db_session_for_user") as mock_db,
         ):
             mock_db.return_value.__aenter__ = AsyncMock(return_value=AsyncMock())
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -152,7 +152,7 @@ class TestGetConceptMastery:
                 "src.api.routes.concepts.ConceptRepository",
                 return_value=mock_repo_instance,
             ),
-            patch("src.api.routes.concepts.get_db_session") as mock_db,
+            patch("src.api.routes.concepts.get_db_session_for_user") as mock_db,
         ):
             mock_db.return_value.__aenter__ = AsyncMock(return_value=AsyncMock())
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)

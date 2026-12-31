@@ -38,7 +38,7 @@ from src.infrastructure.repositories.plan_repository import (
     StudyPlanRepository,
 )
 from src.shared import get_logger
-from src.shared.database import get_db_session
+from src.shared.database import get_db_session, get_db_session_for_user
 
 router = APIRouter(prefix="/plans", tags=["Study Coach"])
 logger = get_logger("plans")
@@ -46,13 +46,13 @@ logger = get_logger("plans")
 
 async def get_plan_service() -> PlanService:
     """Get plan service instance with dependencies."""
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         yield PlanService(session)
 
 
 async def get_focus_service() -> FocusSessionService:
     """Get focus session service instance."""
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         yield FocusSessionService()
 
 
@@ -69,7 +69,7 @@ async def create_study_plan(
 ) -> StudyPlanResponse:
     logger.info("Study plan creation requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         plan_repo = StudyPlanRepository(session)
 
         plan = StudyPlan(
@@ -116,7 +116,7 @@ async def list_study_plans(
 ) -> StudyPlanListResponse:
     logger.debug("Study plans list requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         plan_repo = StudyPlanRepository(session)
         plans, pagination = await plan_repo.list_paginated(
             user_id=UUID(current_user_id),
@@ -143,7 +143,7 @@ async def get_today_plan(
 ) -> TodayPlanResponse:
     logger.debug("Today's plan requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         card_repo = MemoryCardRepository(session)
 
         due_cards = await card_repo.list_due_cards(UUID(current_user_id), limit=50)
@@ -184,7 +184,7 @@ async def start_focus_session(
 ) -> FocusSessionResponse:
     logger.info("Focus session start requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         focus_repo = FocusSessionRepository(session)
         item = None
         if session_data.plan_item_id:
@@ -233,7 +233,7 @@ async def list_focus_sessions(
 ) -> FocusSessionListResponse:
     logger.debug("Focus sessions list requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         focus_repo = FocusSessionRepository(session)
         sessions, pagination = await focus_repo.list_by_user(
             user_id=UUID(current_user_id),
@@ -258,7 +258,7 @@ async def get_session_stats(
 ) -> SessionStatsResponse:
     logger.debug("Session stats requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         focus_repo = FocusSessionRepository(session)
         stats = await focus_repo.get_session_stats(UUID(current_user_id))
 
@@ -283,7 +283,7 @@ async def get_focus_session(
 ) -> FocusSessionResponse:
     logger.debug("Focus session requested", session_id=session_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         focus_repo = FocusSessionRepository(session)
         focus_session = await focus_repo.get_by_id(UUID(session_id), UUID(current_user_id))
         if not focus_session:
@@ -305,7 +305,7 @@ async def end_focus_session(
 ) -> FocusSessionResponse:
     logger.info("Focus session end requested", session_id=session_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         focus_repo = FocusSessionRepository(session)
         metrics = update_data.metrics or {}
         actual_duration = update_data.actual_duration_minutes
@@ -342,7 +342,7 @@ async def get_study_plan(
 ) -> StudyPlanResponse:
     logger.debug("Study plan requested", user_id=current_user_id, plan_id=plan_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         plan_repo = StudyPlanRepository(session)
         plan = await plan_repo.get_with_items(UUID(plan_id), UUID(current_user_id))
         if not plan:
@@ -364,7 +364,7 @@ async def update_study_plan(
 ) -> StudyPlanResponse:
     logger.info("Study plan update requested", user_id=current_user_id, plan_id=plan_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         plan_repo = StudyPlanRepository(session)
         plan = await plan_repo.get_by_id(UUID(plan_id), UUID(current_user_id))
         if not plan:
@@ -392,7 +392,7 @@ async def delete_study_plan(
 ) -> None:
     logger.warning("Study plan deletion requested", user_id=current_user_id, plan_id=plan_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         plan_repo = StudyPlanRepository(session)
         plan = await plan_repo.get_by_id(UUID(plan_id), UUID(current_user_id))
         if not plan:
@@ -422,7 +422,7 @@ async def add_plan_item(
             detail="plan_id in body must match URL",
         )
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         plan_repo = StudyPlanRepository(session)
         plan = await plan_repo.get_by_id(UUID(plan_id), UUID(current_user_id))
         if not plan:
@@ -462,7 +462,7 @@ async def list_plan_items(
 ) -> PlanItemListResponse:
     logger.debug("Plan items list requested", user_id=current_user_id, plan_id=plan_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         item_repo = PlanItemRepository(session)
         items = await item_repo.list_by_plan(UUID(plan_id), UUID(current_user_id))
 
@@ -485,7 +485,7 @@ async def update_plan_item(
 ) -> PlanItemResponse:
     logger.info("Plan item update requested", user_id=current_user_id, item_id=item_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         item_repo = PlanItemRepository(session)
         item = await item_repo.get_by_id(UUID(item_id), UUID(current_user_id))
         if not item:
@@ -521,7 +521,7 @@ async def delete_plan_item(
 ) -> None:
     logger.warning("Plan item deletion requested", item_id=item_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         item_repo = PlanItemRepository(session)
         item = await item_repo.get_by_id(UUID(item_id), UUID(current_user_id))
         if not item:
@@ -544,7 +544,7 @@ async def propose_reschedule(
 ) -> RescheduleProposalResponse:
     logger.info("Reschedule proposal requested", user_id=current_user_id, plan_id=plan_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         plan_repo = StudyPlanRepository(session)
         plan = await plan_repo.get_with_items(UUID(plan_id), UUID(current_user_id))
         if not plan:
@@ -658,7 +658,7 @@ async def apply_reschedule(
 ) -> dict:
     logger.info("Reschedule application requested", user_id=current_user_id, plan_id=plan_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         item_repo = PlanItemRepository(session)
         new_times = {
             UUID(item_id): datetime.fromisoformat(start_str)
@@ -683,7 +683,7 @@ async def export_plan_ics(
 ) -> dict:
     logger.info("Plan export requested", user_id=current_user_id, plan_id=plan_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         plan_repo = StudyPlanRepository(session)
         plan = await plan_repo.get_with_items(UUID(plan_id), UUID(current_user_id))
         if not plan:

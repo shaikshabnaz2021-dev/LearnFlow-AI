@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from src.application.services.qa_service import QAService
 from src.infrastructure.auth.cognito import get_current_user_id
 from src.shared import get_logger
-from src.shared.database import get_db_session
+from src.shared.database import get_db_session, get_db_session_for_user
 from src.shared.exceptions import (
     AuthenticationError,
     ProviderUnavailableError,
@@ -110,7 +110,7 @@ async def ask(
     await _check_ask_quota(UUID(current_user_id))
 
     try:
-        async with get_db_session() as session:
+        async with get_db_session_for_user(current_user_id) as session:
             service = QAService(session=session)
             result = await service.ask(
                 question=question,

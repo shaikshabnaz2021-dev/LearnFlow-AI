@@ -1,5 +1,6 @@
 # LearnFlow AI - Sources Routes
 # Knowledge Bank API endpoints
+import json
 
 from uuid import UUID
 
@@ -33,7 +34,7 @@ from src.infrastructure.repositories.job_repository import JobRepository
 from src.infrastructure.repositories.source_repository import SourceRepository
 from src.infrastructure.storage.s3_client import S3Client
 from src.shared import get_logger
-from src.shared.database import get_db_session
+from src.shared.database import get_db_session, get_db_session_for_user
 from src.shared.exceptions import NotFoundError
 
 router = APIRouter(prefix="/sources", tags=["Sources"])
@@ -42,7 +43,7 @@ logger = get_logger("sources")
 
 async def get_source_service() -> SourceService:
     """Get source service instance with dependencies."""
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         source_repo = SourceRepository(session)
         job_repo = JobRepository(session)
         s3_client = S3Client()
@@ -52,13 +53,13 @@ async def get_source_service() -> SourceService:
 
 async def get_search_service() -> SourceSearchService:
     """Get search service instance."""
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         yield SourceSearchService(session)
 
 
 async def get_db():
     """Get database session."""
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         yield session
 
 
@@ -178,8 +179,6 @@ async def create_source(
             )
         # Parse metadata for page_id or database_id
         try:
-            import json
-
             meta = json.loads(metadata)
             if not meta.get("page_id") and not meta.get("database_id"):
                 raise HTTPException(
@@ -210,7 +209,7 @@ async def create_source(
         file_content = await file.read()
         file_name = file.filename
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         source_repo = SourceRepository(session)
         job_repo = JobRepository(session)
         s3_client = S3Client()
@@ -284,7 +283,7 @@ async def list_sources(
     if status:
         filters["status"] = status
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         source_repo = SourceRepository(session)
         sources, pagination = await source_repo.list_paginated(
             user_id=UUID(current_user_id),
@@ -373,7 +372,7 @@ async def get_source(
     """Get detailed source information."""
     logger.debug("Source detail requested", user_id=current_user_id, source_id=str(source_id))
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         source_repo = SourceRepository(session)
         source = await source_repo.get_by_id(source_id, UUID(current_user_id))
         if not source:
@@ -414,7 +413,7 @@ async def update_source(
     """Update source metadata (title, metadata, language)."""
     logger.info("Source update requested", user_id=current_user_id, source_id=str(source_id))
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         source_repo = SourceRepository(session)
         job_repo = JobRepository(session)
         s3_client = S3Client()
@@ -447,7 +446,7 @@ async def delete_source(
     """
     logger.warning("Source deletion requested", user_id=current_user_id, source_id=str(source_id))
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         source_repo = SourceRepository(session)
         job_repo = JobRepository(session)
         s3_client = S3Client()
@@ -470,7 +469,7 @@ async def get_source_status(
     """Get source import job status."""
     logger.debug("Source status requested", user_id=current_user_id, source_id=str(source_id))
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         source_repo = SourceRepository(session)
         job_repo = JobRepository(session)
         s3_client = S3Client()
@@ -503,7 +502,7 @@ async def list_source_chunks(
     """List chunks for a source with pagination."""
     logger.debug("Source chunks requested", user_id=current_user_id, source_id=str(source_id))
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         source_repo = SourceRepository(session)
         chunks, pagination = await source_repo.list_chunks_paginated(
             source_id=source_id,
@@ -536,7 +535,7 @@ async def get_source_notes(
     from src.infrastructure.repositories.note_repository import NoteRepository
     from src.infrastructure.repositories.source_repository import SourceRepository
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         source_repo = SourceRepository(session)
         source = await source_repo.get_by_id(source_id, UUID(current_user_id))
         if source is None or source.user_id != UUID(current_user_id):
@@ -586,7 +585,7 @@ async def regenerate_source_notes(
     from src.infrastructure.repositories.job_repository import JobRepository
     from src.infrastructure.repositories.source_repository import SourceRepository
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         svc = KnowledgeService(
             session=session,
             source_repo=SourceRepository(session),
@@ -617,7 +616,7 @@ async def get_source_concepts(
     from src.infrastructure.repositories.concept_repository import ConceptRepository
     from src.infrastructure.repositories.source_repository import SourceRepository
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         source_repo = SourceRepository(session)
         source = await source_repo.get_by_id(source_id, UUID(current_user_id))
         if source is None or source.user_id != UUID(current_user_id):
@@ -672,7 +671,7 @@ async def retry_source_import(
     from src.infrastructure.repositories.job_repository import JobRepository
     from src.infrastructure.repositories.source_repository import SourceRepository
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         svc = KnowledgeService(
             session=session,
             source_repo=SourceRepository(session),

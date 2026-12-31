@@ -18,11 +18,11 @@ def database(monkeypatch):
     db = AsyncMock()
 
     @asynccontextmanager
-    async def connect():
+    async def connect(*a, **k):
         yield db
 
-    monkeypatch.setattr(sessions, "get_db_session", connect)
-    monkeypatch.setattr(plans, "get_db_session", connect)
+    monkeypatch.setattr(sessions, "get_db_session_for_user", connect)
+    monkeypatch.setattr(plans, "get_db_session_for_user", connect)
     return db
 
 

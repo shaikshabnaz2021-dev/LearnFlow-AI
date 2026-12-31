@@ -16,28 +16,58 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Create the RLS policy function
+    # Create a null-safe helper to retrieve the current user UUID from the GUC.
+    # Inline expressions in USING clauses can call this safely; empty or missing
+    # settings return NULL which causes the policy to deny the row.
+    op.execute("""
+        CREATE OR REPLACE FUNCTION rls_safe_user_id() RETURNS uuid AS $func$
+        DECLARE
+            v_setting text;
+        BEGIN
+            v_setting := current_setting('app.current_user_id', true);
+            IF v_setting IS NULL OR v_setting = '' THEN
+                RETURN NULL;
+            END IF;
+            RETURN v_setting::uuid;
+        EXCEPTION WHEN others THEN
+            RETURN NULL;
+        END;
+        $func$ LANGUAGE plpgsql SECURITY INVOKER;
+    """)
+
+    # Keep the old function name for any legacy callers.
     op.execute("""
         CREATE OR REPLACE FUNCTION rls_user_policy() RETURNS boolean AS $$
         BEGIN
-            RETURN current_setting('app.current_user_id', true)::uuid = user_id;
+            RETURN rls_safe_user_id() = user_id;
         END;
-        $$ LANGUAGE plpgsql SECURITY DEFINER;
+        $$ LANGUAGE plpgsql SECURITY INVOKER;
     """)
 
-    # Enable RLS on all user-owned tables
-    user_tables = [
-        'users', 'subscriptions', 'usage_meters', 'sources', 'source_chunks',
+    # Enable RLS on all user-owned tables (all except users use user_id FK column)
+    user_id_tables = [
+        'subscriptions', 'usage_meters', 'sources', 'source_chunks',
         'concepts', 'notes', 'memory_cards', 'review_logs', 'study_plans',
         'plan_items', 'focus_sessions', 'application_exercises', 'exercise_attempts',
         'analytics_events', 'concept_mastery_snapshots', 'jobs', 'integration_tokens',
         'consent_records', 'audit_logs', 'deletion_certificates'
     ]
 
-    for table in user_tables:
+    for table in user_id_tables:
         op.execute(f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY')
         op.execute(f'ALTER TABLE {table} FORCE ROW LEVEL SECURITY')
-        op.execute(f'CREATE POLICY user_isolation ON {table} FOR ALL USING (rls_user_policy())')
+        op.execute(
+            f"CREATE POLICY user_isolation ON {table} FOR ALL USING "
+            f"(rls_safe_user_id() = user_id)"
+        )
+
+    # The users table uses 'id' not 'user_id'
+    op.execute('ALTER TABLE users ENABLE ROW LEVEL SECURITY')
+    op.execute('ALTER TABLE users FORCE ROW LEVEL SECURITY')
+    op.execute(
+        "CREATE POLICY user_isolation ON users FOR ALL USING "
+        "(rls_safe_user_id() = id)"
+    )
 
     # Create helper functions for tenant context management
     op.execute("""

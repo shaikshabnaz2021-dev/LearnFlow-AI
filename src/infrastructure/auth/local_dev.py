@@ -22,7 +22,7 @@ import jwt
 
 from src.shared import DuplicateResourceError, InvalidCredentialsError, get_logger
 from src.shared.config import settings
-from src.shared.database import get_db_session
+from src.shared.database import get_db_session_for_user
 from src.shared.exceptions import TokenRevokedError
 
 logger = get_logger("local_dev_auth")
@@ -143,7 +143,8 @@ class LocalDevAuth:
 
         from src.infrastructure.database.models import User
 
-        async with get_db_session() as session:
+        # get_db_session_for_user sets app.current_user_id for RLS on the users table.
+        async with get_db_session_for_user(user_id) as session:
             existing = await session.execute(select(User).where(User.email == email))
             if existing.scalar_one_or_none() is not None:
                 raise DuplicateResourceError("User", "email")

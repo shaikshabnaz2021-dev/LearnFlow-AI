@@ -30,7 +30,7 @@ from src.infrastructure.repositories.memory_repository import (
 )
 from src.infrastructure.repositories.source_repository import SourceRepository
 from src.shared import get_logger
-from src.shared.database import get_db_session
+from src.shared.database import get_db_session, get_db_session_for_user
 
 router = APIRouter(prefix="/analytics", tags=["Learning Analytics"])
 logger = get_logger("analytics")
@@ -48,7 +48,7 @@ async def get_dashboard(
     """Get core analytics dashboard with key metrics."""
     logger.debug("Analytics dashboard requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         card_repo = MemoryCardRepository(session)
         review_repo = ReviewLogRepository(session)
         source_repo = SourceRepository(session)
@@ -153,7 +153,7 @@ async def get_review_history(
     """Get review history with daily stats."""
     logger.debug("Review history requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         review_repo = ReviewLogRepository(session)
         _reviews, pagination = await review_repo.list_by_user(
             user_id=UUID(current_user_id),
@@ -230,8 +230,9 @@ async def get_learning_history(
     """Get learning session history with pagination."""
     logger.debug("Learning history requested", user_id=current_user_id, limit=limit, offset=offset)
 
-    async with get_db_session() as session:
-        from sqlalchemy import text
+    async with get_db_session_for_user(current_user_id) as session:
+        from sqlalchemy import select, func, text
+        from src.infrastructure.database.models import FocusSession, MemoryCard, ReviewLog, Source
 
         uid = UUID(current_user_id)
 
@@ -303,8 +304,9 @@ async def get_streaks(
     """Get user's learning streak data."""
     logger.debug("Streak data requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
-        from sqlalchemy import text
+    async with get_db_session_for_user(current_user_id) as session:
+        from sqlalchemy import text, func
+        from datetime import date, timedelta
 
         uid = UUID(current_user_id)
 
@@ -376,9 +378,7 @@ async def get_recall_trends(
     """Get recall rate trends over the specified number of days."""
     logger.debug("Recall trends requested", user_id=current_user_id, days=days)
 
-    async with get_db_session() as session:
-        from datetime import timedelta
-
+    async with get_db_session_for_user(current_user_id) as session:
         from sqlalchemy import text
 
         uid = UUID(current_user_id)
@@ -426,8 +426,9 @@ async def get_mastery_summary(
     """Get mastery summary across topics."""
     logger.debug("Mastery summary requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
-        from sqlalchemy import text
+    async with get_db_session_for_user(current_user_id) as session:
+        from sqlalchemy import text, func, select
+        from src.infrastructure.database.models import Source, Concept, MemoryCard, ConceptMasterySnapshot
 
         uid = UUID(current_user_id)
 
@@ -484,9 +485,8 @@ async def get_memory_card_stats(
     """Get memory card counts by status."""
     logger.debug("Memory card stats requested", user_id=current_user_id)
 
-    async with get_db_session() as session:
-        from sqlalchemy import func, select
-
+    async with get_db_session_for_user(current_user_id) as session:
+        from sqlalchemy import select, func
         from src.infrastructure.database.models import MemoryCard
 
         uid = UUID(current_user_id)
