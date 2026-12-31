@@ -28,7 +28,7 @@ from src.infrastructure.repositories.memory_repository import (
     ReviewLogRepository,
 )
 from src.shared import get_logger
-from src.shared.database import get_db_session
+from src.shared.database import get_db_session, get_db_session_for_user
 
 router = APIRouter(prefix="/exercises", tags=["Application Coach (P1+P2)"])
 logger = get_logger("exercises")
@@ -737,7 +737,7 @@ async def evaluate_free_recall(
     uid = UUID(current_user_id)
 
     # Get the card
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         card_repo = MemoryCardRepository(session)
         card = await card_repo.get_by_id(request_data.card_id, uid)
         if not card:

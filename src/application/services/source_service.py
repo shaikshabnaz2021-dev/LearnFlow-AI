@@ -272,6 +272,7 @@ class SourceService:
 
     async def _create_import_job(self, source: Source, source_type: str) -> Job:
         """Create import job for source processing."""
+        import time as _time
         # Determine job type based on source type
         job_type_map = {
             "youtube": "ingest_extract",
@@ -282,10 +283,12 @@ class SourceService:
             "markdown": "ingest_extract",
         }
 
+        job_type = job_type_map.get(source_type, "ingest_extract")
         job = Job(
             user_id=source.user_id,
-            job_type=job_type_map.get(source_type, "ingest_extract"),
+            job_type=job_type,
             status="queued",
+            idempotency_key=f"{job_type}:{source.id}:{int(_time.time())}",
             payload={
                 "source_id": str(source.id),
                 "source_type": source.type,

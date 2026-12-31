@@ -10,7 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from src.infrastructure.auth.cognito import get_current_user_id
 from src.infrastructure.repositories.concept_repository import ConceptRepository
 from src.shared import get_logger
-from src.shared.database import get_db_session
+from src.shared.database import get_db_session, get_db_session_for_user
 from src.shared.exceptions import AuthenticationError, NotFoundError, ValidationError
 
 router = APIRouter(prefix="/concepts", tags=["Concepts"])
@@ -87,7 +87,7 @@ async def list_concepts(
             ],
         )
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         repo = ConceptRepository(session)
         concepts, pagination = await repo.list_paginated(
             user_id=UUID(current_user_id),
@@ -109,7 +109,7 @@ async def get_concept(
     current_user_id: str = Depends(get_current_user_id_dependency),
 ) -> dict:
     """Return a single concept owned by the authenticated user."""
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         repo = ConceptRepository(session)
         concept = await repo.get_by_id(concept_id, UUID(current_user_id))
 
@@ -132,7 +132,7 @@ async def get_concept_mastery(
     When P1 analytics pipeline is built, compute trend from two most recent snapshots
     or add a trend column updated by the worker.
     """
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         concept_repo = ConceptRepository(session)
         concept = await concept_repo.get_by_id(concept_id, UUID(current_user_id))
         if concept is None:
@@ -165,7 +165,7 @@ async def get_concept_sources(
     current_user_id: str = Depends(get_current_user_id_dependency),
 ) -> dict:
     """Return paginated concept_source_links with chunk content preview and source title."""
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         repo = ConceptRepository(session)
         concept = await repo.get_by_id(concept_id, UUID(current_user_id))
         if concept is None:
@@ -222,7 +222,7 @@ async def create_memory_card_from_concept(
             ],
         )
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(current_user_id) as session:
         repo = ConceptRepository(session)
         concept = await repo.get_by_id(concept_id, UUID(current_user_id))
         if concept is None:
