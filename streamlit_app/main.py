@@ -111,7 +111,7 @@ page = st.navigation(
             help="FSRS-scheduled review session: rate recall and finish the due queue.",
         ),
         st.Page(
-            "app_pages/study_coach.py",
+            "app_pages/study_plan.py",
             title="Study coach",
             icon=":material/event_note:",
             url_path="study_plan",
@@ -176,7 +176,7 @@ render_sidebar(
 )
 
 # Dashboard renders its own header via render_header(); other pages keep their title.
-if page.url_path != "dashboard":
+if page.url_path not in ("", "dashboard"):
     st.title(page.title, icon=page.icon)
 
 page.run()

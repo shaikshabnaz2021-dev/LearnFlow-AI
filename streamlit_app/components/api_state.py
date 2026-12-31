@@ -17,6 +17,10 @@ from streamlit_app.api import unreachable_alert
 # Error messages that indicate a network-layer failure rather than an
 # HTTP status-code response from the API itself.
 _NETWORK_ERROR_SIGNALS = (
+    "WinError",
+    "Errno",
+    "timed out",
+    "offline",
     "ConnectError",
     "ConnectTimeout",
     "ReadTimeout",
@@ -28,39 +32,39 @@ _NETWORK_ERROR_SIGNALS = (
 
 
 def _is_network_error(error: str) -> bool:
-    """Return True when *error* looks like a network/transport failure.
-
-    Only returns True when an explicit network-signal string is matched.
-    The fallback is False so that any string not in _NETWORK_ERROR_SIGNALS
-    (including un-normalised error messages) is treated as a compact inline
-    error rather than the misleading "API unreachable — start the stack" banner.
-    Previously this used ``or not error.startswith("HTTP ")`` which inverted
-    the logic: any string that wasn't prefixed "HTTP " was incorrectly
-    classified as a network error.
-    """
+    """Only explicit transport signals indicate an offline service."""
     return any(sig in error for sig in _NETWORK_ERROR_SIGNALS)
 
 
 def render_error(error: str, label: str = "") -> None:
-    """Render an appropriate error message based on the error type.
-
-    - Network/transport errors (connection refused, timeout, etc.) show the
-      generic ``unreachable_alert`` with start-the-stack instructions.
-    - HTTP status-code errors (4xx/5xx responses the API actually returned)
-      show a compact inline error so the message is accurate — e.g., a 403
-      response from ``/auth/me`` is "HTTP 403", not "API unreachable".
-    """
+    """Show safe recovery text, keeping transport details out of the UI."""
     if label:
         st.caption(f"⚠️ {label}")
-
-    if _is_network_error(error):
+    if error in (
+        "The learning service could not be reached",
+        "The memory service could not be reached",
+    ):
+        st.error(f"{error}. Please try again.")
+    elif _is_network_error(error):
         unreachable_alert(error)
+    elif error.startswith("HTTP 403"):
+        st.error("Access denied. You do not have permission to view this resource (HTTP 403).")
+    elif error.startswith("HTTP 401"):
+        st.error("Please sign in to access this resource (HTTP 401).")
     else:
-        # The API responded but with a non-success status code.
-        st.error(
-            f"The API returned an error: **{error}**. Check the system status page for details.",
-            icon="⚠️",
-        )
+        status = error.removeprefix("HTTP ").partition(" ")[0] if error.startswith("HTTP ") else ""
+        detail = f" (HTTP {status})" if status.isdigit() and status != "200" else ""
+        st.error(f"The learning service could not complete this request{detail}. Please try again.")
+
+
+def render_request_error(result: dict, label: str) -> None:
+    """Use the response status even when a transport exception has no message."""
+    status = result.get("status_code")
+    if status is None:
+        st.caption(f"⚠️ {label}")
+        unreachable_alert(result.get("error") or "")
+    else:
+        render_error(f"HTTP {status}", label)
 
 
 def render_empty(message: str) -> None:

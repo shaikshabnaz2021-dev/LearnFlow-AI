@@ -1,0 +1,12 @@
+[server]
+port = 8502
+address = "0.0.0.0"
+headless = true
+enableCORS = false
+
+[theme]
+primaryColor = "#00236F"
+backgroundColor = "#f8fafc"
+secondaryBackgroundColor = "#f1f5f9"
+textColor = "#0B1C30"
+font = "sans serif"

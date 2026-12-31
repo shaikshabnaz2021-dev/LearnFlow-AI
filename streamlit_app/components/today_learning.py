@@ -12,9 +12,11 @@ limitation is clearly labelled.
 
 from __future__ import annotations
 
+from html import escape
+
 import streamlit as st
 
-from streamlit_app.api import api_base_url, get_endpoint
+from streamlit_app import api
 from streamlit_app.components.api_state import render_empty, render_error
 
 
@@ -26,7 +28,7 @@ def render_today_learning() -> None:
         # Query parameter uses a dash-prefix convention ("-created_at"), not
         # "field:direction" colon syntax.  Rely on the server default and
         # sort client-side as a belt-and-suspenders guarantee.
-        result = get_endpoint(api_base_url(), "/sources?limit=5")
+        result = api.get_endpoint(api.api_base_url(), "/sources?limit=5")
 
     # Header
     st.markdown(
@@ -52,6 +54,7 @@ def render_today_learning() -> None:
         render_empty(
             "No learning topic selected yet. Import a source from the Knowledge Bank to begin."
         )
+        st.page_link("app_pages/knowledge_bank.py", label="Import your first source")
         return
 
     # Sort client-side by created_at descending so the most-recently-imported
@@ -82,12 +85,12 @@ def render_today_learning() -> None:
         )
 
         # Topic title
-        st.markdown(f'<p class="lf-display">{title}</p>', unsafe_allow_html=True)
+        st.markdown(f'<p class="lf-display">{escape(title)}</p>', unsafe_allow_html=True)
 
         if description and description != title:
             st.markdown(
                 f'<p style="color: var(--lf-on-surface-variant); font-size:14px; '
-                f'margin-bottom:12px;">{description}</p>',
+                f'margin-bottom:12px;">{escape(description)}</p>',
                 unsafe_allow_html=True,
             )
 
@@ -101,10 +104,10 @@ def render_today_learning() -> None:
         # Action buttons
         btn_col1, btn_col2 = st.columns([1, 1])
         with btn_col1:
-            if st.button("▶ Start Learning", type="primary", use_container_width=True):
-                st.switch_page("app_pages/study_coach.py")
+            if st.button("▶ Start Learning", type="primary", width="stretch"):
+                st.switch_page("app_pages/todays_learning.py")
         with btn_col2:
-            if st.button("⇄ Switch Topic", use_container_width=True):
+            if st.button("⇄ Switch Topic", width="stretch"):
                 st.switch_page("app_pages/todays_learning.py")
 
     # Show all sources as "previous topics" if more than one was returned

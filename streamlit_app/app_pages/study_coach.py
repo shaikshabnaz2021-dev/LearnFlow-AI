@@ -4,8 +4,10 @@ from html import escape
 
 import streamlit as st
 
+from streamlit_app import api
 from streamlit_app.coach import Advice, Today, coach_api
 from streamlit_app.components.api_state import render_empty
+from streamlit_app.components.learning_plan import plan_items, render_schedule
 from streamlit_app.components.revision_session import mastery_label
 from streamlit_app.learning import LearningError
 
@@ -172,3 +174,15 @@ with st.skeleton(height=440), st.spinner("Loading your study advice…"):
             f"{error}. Check your connection or try again.", title="Could not load study advice"
         )
         st.button("Try again", icon=":material/refresh:")
+
+# The schedule is independent of advice and can still be available without a topic.
+if not client.development:
+    st.subheader("Today's study plan")
+    with st.skeleton(height=100):
+        schedule = api.get_endpoint(api.api_base_url(), "/plans/today")
+    if schedule["ok"]:
+        render_schedule(plan_items(schedule.get("data")))
+    elif schedule.get("status_code") == 403:
+        st.warning("Access denied. You do not have permission to view this study plan.")
+    else:
+        st.caption("Today's study plan is unavailable.")

@@ -30,11 +30,12 @@ from streamlit_app.components.learning_progress import render_learning_progress
 from streamlit_app.components.memory_vault import render_memory_vault
 from streamlit_app.components.recommended_methods import render_recommended_methods
 from streamlit_app.components.session_preview import render_session_preview
-from streamlit_app.components.smart_revision import render_smart_revision
+from streamlit_app.components.smart_revision import due_count, render_smart_revision
 from streamlit_app.components.today_learning import render_today_learning
 
 # Header — full width
-render_header()
+due_result = get_endpoint(api_base_url(), "/memory/cards/due")
+render_header(queue_synced=due_count(due_result) is not None)
 
 st.divider()
 
@@ -55,7 +56,7 @@ with col_primary:
 with col_rail:
     render_learning_progress()
     st.markdown('<div class="lf-spacer"></div>', unsafe_allow_html=True)
-    render_smart_revision()
+    render_smart_revision(due_result)
     st.markdown('<div class="lf-spacer"></div>', unsafe_allow_html=True)
     render_memory_vault()
     st.markdown('<div class="lf-spacer"></div>', unsafe_allow_html=True)

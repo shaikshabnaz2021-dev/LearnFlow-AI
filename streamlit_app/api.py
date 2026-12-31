@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-from contextlib import suppress
 from typing import Any
 
 import httpx
@@ -42,7 +41,7 @@ def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]
         response = _http_client().get(url, headers=headers)
     except httpx.RemoteProtocolError:
         # Stale keep-alive connection — clear the cached client and retry once.
-        st.cache_resource.clear()
+        _http_client.clear()
         try:
             response = _http_client().get(url, headers=headers)
         except httpx.HTTPError as error:
@@ -74,25 +73,34 @@ def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]
     return {"ok": True, "status_code": 200, "data": data, "error": None}
 
 
+class _FetchFailed(Exception):
+    """Carry the failure envelope out of cache_data without caching it."""
+
+    def __init__(self, result: dict[str, Any]) -> None:
+        self.result = result
+
+
 @st.cache_data(ttl=30)
 def _get_endpoint_cached(base_url: str, path: str) -> dict[str, Any]:
-    """Cached fetch — only called when we know the endpoint is reachable."""
-    return _fetch(base_url.rstrip("/") + path)
+    result = _fetch(base_url.rstrip("/") + path)
+    if not result["ok"]:
+        raise _FetchFailed(result)
+    return result
 
 
 def get_endpoint(base_url: str, path: str) -> dict[str, Any]:
-    """GET an endpoint and return a result envelope.
+    """Cache successful public reads only. Never share bearer-authenticated data."""
+    headers = api_auth_headers()
+    if headers:
+        return _fetch(base_url.rstrip("/") + path, headers=headers)
+    try:
+        return _get_endpoint_cached(base_url, path)
+    except _FetchFailed as failure:
+        return failure.result
 
-    Successful responses are cached for 30 s. Error responses bypass the cache
-    so a transient failure (timeout, connection reset) doesn't poison subsequent
-    requests for the full TTL.
-    """
-    # Probe without cache first to check reachability, then use cached path.
-    result = _fetch(base_url.rstrip("/") + path)
-    if not result["ok"]:
-        return result
-    # Success — return via the cached function so repeated renders are cheap.
-    return _get_endpoint_cached(base_url, path)
+
+# Preserve the public refresh API while limiting invalidation to endpoint reads.
+get_endpoint.clear = _get_endpoint_cached.clear
 
 
 def api_auth_headers() -> dict[str, str]:
@@ -122,10 +130,24 @@ def patch_endpoint(base_url: str, path: str, payload: dict[str, Any]) -> dict[st
     return _mutate("PATCH", base_url, path, payload)
 
 
-def _mutate(method: str, base_url: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+def import_source(base_url: str, title: str, url: str) -> dict[str, Any]:
+    """The source import route accepts form fields, unlike JSON mutations."""
+    fields = {"source_type": "web", "title": title, "original_url": url}
+    return _mutate("POST", base_url, "/sources", fields, form=True)
+
+
+def _mutate(
+    method: str, base_url: str, path: str, payload: dict[str, Any], *, form: bool = False
+) -> dict[str, Any]:
     url = base_url.rstrip("/") + path
     try:
-        response = _http_client().request(method, url, json=payload, headers=api_auth_headers())
+        response = _http_client().request(
+            method,
+            url,
+            headers=api_auth_headers(),
+            data=payload if form else None,
+            json=None if form else payload,
+        )
     except httpx.HTTPError as error:
         return {"ok": False, "status_code": None, "data": None, "error": str(error)}
     if response.status_code not in (200, 201):
@@ -149,9 +171,4 @@ def _mutate(method: str, base_url: str, path: str, payload: dict[str, Any]) -> d
 
 def unreachable_alert(error: str) -> None:
     """Render the standard offline notice shown when the API cannot be reached."""
-    st.error(
-        "Start the API stack first, for example "
-        "`docker compose up -d postgres redis localstack api`, then refresh this page.",
-        title="API unreachable",
-    )
-    st.caption(f"Last connection error: {error}")
+    st.error("Could not connect to the learning service. Please try again.")
