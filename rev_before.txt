@@ -1,0 +1,16 @@
+﻿python : Python was not found; run without 
+arguments to install from the Microsoft 
+Store, or disable this shortcut from 
+Settings > Apps > Advanced app settings > 
+App execution aliases.
+At line:1 char:78
++ ... ntegration; python -m pytest 
+tests/unit/streamlit_app/test_revision.p ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified:  
+   (Python was not ...cution aliases.:Strin  
+  g) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandE 
+   rror
+ 

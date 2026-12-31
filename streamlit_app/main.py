@@ -11,6 +11,8 @@ for _path in (str(_REPO_ROOT), str(_APP_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+from streamlit_app.api import api_base_url, get_learner_endpoint  # noqa: E402
+from streamlit_app.components.authentication import render_authentication  # noqa: E402
 from streamlit_app.components.sidebar import render_sidebar  # noqa: E402
 from streamlit_app.theme.styles import get_global_css  # noqa: E402
 
@@ -26,6 +28,22 @@ st.markdown(get_global_css(), unsafe_allow_html=True)
 
 if "api_base_override" not in st.session_state:
     st.session_state.api_base_override = ""
+
+if not st.session_state.get("access_token"):
+    render_authentication()
+    st.stop()
+
+session = get_learner_endpoint(api_base_url(), "/auth/me")
+if session.get("status_code") == 401:
+    st.session_state.pop("access_token", None)
+    st.session_state.pop("refresh_token", None)
+    st.session_state.pop("auth_email", None)
+    st.info("Your session has expired. Please sign in again.")
+    render_authentication()
+    st.stop()
+if not session["ok"]:
+    st.error("Couldn't verify your session with the learning service. Please refresh to retry.")
+    st.stop()
 
 page = st.navigation(
     [

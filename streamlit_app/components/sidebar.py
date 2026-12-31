@@ -75,6 +75,13 @@ def render_sidebar(*, show_due: bool = True) -> None:
             unsafe_allow_html=True,
         )
 
+        st.caption(st.session_state.get("auth_email", "Signed in"))
+        if st.button("Sign out", width="stretch"):
+            st.session_state.pop("access_token", None)
+            st.session_state.pop("refresh_token", None)
+            st.session_state.pop("auth_email", None)
+            st.rerun()
+
         # FSRS due-card count — shown as a contextual nudge below the brand.
         # Badge uses design token vars instead of hardcoded hex.
         due = _due_count() if show_due else 0

@@ -299,6 +299,8 @@ class TestLocalDevAuthFlow:
         )
         assert tokens["access_token"]
         assert session.add.called
+        tenant_context = session.execute.await_args_list[0]
+        assert "app.current_user_id" in str(tenant_context.args[0])
 
         login_tokens = asyncio.run(provider.initiate_auth(USER_EMAIL, PASSWORD))
         assert login_tokens["access_token"]
@@ -326,6 +328,23 @@ class TestLocalDevAuthFlow:
 
         existing = object()
         provider, _ = self._make_provider(monkeypatch, existing_user=existing)
+        with pytest.raises(DuplicateResourceError):
+            asyncio.run(provider.sign_up(USER_EMAIL, PASSWORD, None))
+
+    def test_duplicate_email_integrity_error_maps_to_duplicate_resource(self, monkeypatch):
+        from sqlalchemy.exc import IntegrityError
+
+        import src.infrastructure.auth.local_dev as local_dev_module
+        from src.shared.exceptions import DuplicateResourceError
+
+        provider, _ = self._make_provider(monkeypatch)
+        duplicate = Exception('duplicate key violates constraint "uk_users_email"')
+        duplicate.sqlstate = "23505"
+        integrity_error = IntegrityError("insert", {}, duplicate)
+        ctx = _async_ctx(_db_session_mock())
+        ctx.__aexit__ = AsyncMock(side_effect=integrity_error)
+        monkeypatch.setattr(local_dev_module, "get_db_session", lambda: ctx)
+
         with pytest.raises(DuplicateResourceError):
             asyncio.run(provider.sign_up(USER_EMAIL, PASSWORD, None))
 
