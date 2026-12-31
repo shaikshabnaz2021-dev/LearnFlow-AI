@@ -39,6 +39,15 @@ def upgrade() -> None:
         op.execute(f'ALTER TABLE {table} FORCE ROW LEVEL SECURITY')
         op.execute(f'CREATE POLICY user_isolation ON {table} FOR ALL USING (rls_user_policy())')
 
+    # The users table uses 'id' as its primary key (not 'user_id'), so the generic
+    # rls_user_policy() which references 'user_id' column would fail.
+    # Drop and recreate the policy on users to use 'id' instead.
+    op.execute("DROP POLICY IF EXISTS user_isolation ON users")
+    op.execute(
+        "CREATE POLICY user_isolation ON users FOR ALL USING "
+        "(current_setting('app.current_user_id', true)::uuid = id)"
+    )
+
     # Create helper functions for tenant context management
     op.execute("""
         CREATE OR REPLACE FUNCTION set_tenant_context(p_user_id uuid)
