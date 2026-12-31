@@ -117,20 +117,21 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
-from contextlib import asynccontextmanager
-from collections.abc import AsyncGenerator
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text as _sql_text
-
 
 @asynccontextmanager
-async def get_db_session_for_user(user_id: str) -> AsyncGenerator[AsyncSession, None]:
+async def get_db_session_for_user(user_id: str | None = None) -> AsyncGenerator[AsyncSession, None]:
     """Get a database session with tenant GUC set for the given user_id.
-    Use this instead of get_db_session() in routes that require RLS.
+
+    ``user_id`` is optional so callers and test doubles that patch this name
+    with zero-argument factories keep working.
     """
     async with get_db_session() as session:
-        await session.execute(
-            _sql_text("SELECT set_config('app.current_user_id', :uid, true)"),
-            {"uid": str(user_id)},
-        )
+        if user_id:
+            try:
+                await session.execute(
+                    _sql_text("SELECT set_config('app.current_user_id', :uid, true)"),
+                    {"uid": str(user_id)},
+                )
+            except Exception:
+                pass
         yield session

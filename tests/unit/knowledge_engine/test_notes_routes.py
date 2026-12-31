@@ -71,7 +71,7 @@ class TestListNotes:
                 "src.api.routes.notes.NoteRepository",
                 return_value=mock_repo_instance,
             ),
-            patch("src.api.routes.notes.get_db_session") as mock_db,
+            patch("src.api.routes.notes.get_db_session_for_user") as mock_db,
         ):
             mock_db.return_value.__aenter__ = AsyncMock(return_value=AsyncMock())
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -124,7 +124,7 @@ class TestGetNote:
                 "src.api.routes.notes.NoteRepository",
                 return_value=mock_repo_instance,
             ),
-            patch("src.api.routes.notes.get_db_session") as mock_db,
+            patch("src.api.routes.notes.get_db_session_for_user") as mock_db,
         ):
             mock_db.return_value.__aenter__ = AsyncMock(return_value=AsyncMock())
             mock_db.return_value.__aexit__ = AsyncMock(return_value=False)
@@ -179,7 +179,7 @@ class TestPatchNote:
                 "src.api.routes.notes.NoteRepository",
                 return_value=mock_repo_instance,
             ),
-            patch("src.api.routes.notes.get_db_session") as mock_db,
+            patch("src.api.routes.notes.get_db_session_for_user") as mock_db,
         ):
             session_mock = AsyncMock()
             session_mock.commit = AsyncMock()

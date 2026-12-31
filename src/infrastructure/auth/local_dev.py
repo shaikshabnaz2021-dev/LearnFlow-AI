@@ -22,7 +22,7 @@ import jwt
 
 from src.shared import DuplicateResourceError, InvalidCredentialsError, get_logger
 from src.shared.config import settings
-from src.shared.database import get_db_session
+from src.shared.database import get_db_session_for_user
 from src.shared.exceptions import TokenRevokedError
 
 logger = get_logger("local_dev_auth")
@@ -139,24 +139,15 @@ class LocalDevAuth:
         attrs = attributes or {}
         user_id = str(uuid.uuid4())
 
-        from sqlalchemy import select, text
+        from sqlalchemy import select
 
         from src.infrastructure.database.models import User
 
-        async with get_db_session() as session:
+        # get_db_session_for_user sets app.current_user_id for RLS on the users table.
+        async with get_db_session_for_user(user_id) as session:
             existing = await session.execute(select(User).where(User.email == email))
             if existing.scalar_one_or_none() is not None:
                 raise DuplicateResourceError("User", "email")
-            # Set the RLS context variable to the new user's id before insert.
-            # The rls_user_policy() function references the column `user_id` on each
-            # table that has it. The `users` table only has `id`, so the INSERT would
-            # trigger the policy on the users table itself only if RLS is enforced per
-            # row; we set the session variable so the policy evaluates correctly on
-            # other tables and the users-table INSERT proceeds via BYPASSRLS on the
-            # superuser, or here via setting app.current_user_id = new user_id.
-            await session.execute(
-                text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id}
-            )
             session.add(
                 User(
                     id=uuid.UUID(user_id),

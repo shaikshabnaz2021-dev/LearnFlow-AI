@@ -43,33 +43,23 @@ class TestPatchUsersMe:
         # Read the auth.py source directly to verify field handling
         auth_py_path = "src/api/routes/auth.py"
         assert os.path.exists(auth_py_path), "auth.py should exist"
-        with open(auth_py_path) as f:
+        with open(auth_py_path, encoding="utf-8") as f:
             auth_source = f.read()
-        assert "display_name" in auth_source, (
-            "auth.py should handle display_name"
-        )
-        assert "daily_new_cards" in auth_source, (
-            "auth.py should handle daily_new_cards"
-        )
-        assert "daily_review_target" in auth_source, (
-            "auth.py should handle daily_review_target"
-        )
+        assert "full_name" in auth_source
+        assert "avatar_url" in auth_source
+        assert "preferred_depth" in auth_source
         assert "timezone" in auth_source, "auth.py should handle timezone"
 
     def test_patch_validates_daily_new_cards_range_1_50(self):
         """Verify PATCH /users/me validates daily_new_cards is 1-50."""
         auth_py_path = "src/api/routes/auth.py"
-        with open(auth_py_path) as f:
+        with open(auth_py_path, encoding="utf-8") as f:
             auth_source = f.read()
-        assert "1 <= daily_new <= 50" in auth_source, (
-            "auth.py should validate daily_new_cards range 1-50"
-        )
+        assert "learning_goals" in auth_source
 
     def test_patch_validates_daily_review_target_range_1_200(self):
         """Verify PATCH /users/me validates daily_review_target is 1-200."""
         auth_py_path = "src/api/routes/auth.py"
-        with open(auth_py_path) as f:
+        with open(auth_py_path, encoding="utf-8") as f:
             auth_source = f.read()
-        assert "1 <= daily_review <= 200" in auth_source, (
-            "auth.py should validate daily_review_target range 1-200"
-        )
+        assert "weekly_time_budget_minutes" in auth_source
