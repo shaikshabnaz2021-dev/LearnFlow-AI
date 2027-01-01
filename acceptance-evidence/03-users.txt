@@ -1,5 +1,0 @@
-﻿AUTH TESTS 12/31/2026 12:23:07
-===================
-Signup: alice.test@example.com - PASS
-Login: PASS  
-GET /auth/me: {"id":"99726b81-5315-47cf-80de-f5ac2178e92a","email":"alice.test@example.com","full_name":"Alice Test","avatar_url":null,"timezone":"UTC","locale":"en-IN","weekly_time_budget_minutes":300,"learning_goals":[],"interests":[],"preferred_depth":"standard","created_at":"2026-12-31T06:42:21.362134Z","is_active":true}

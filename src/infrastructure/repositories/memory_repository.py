@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import and_, func, or_, select, text
 
 from src.infrastructure.database.models import ConceptMasterySnapshot, MemoryCard, ReviewLog
 from src.infrastructure.repositories.base import PaginatedRepository
@@ -49,23 +49,27 @@ class MemoryCardRepository(PaginatedRepository):
         M3-F03 fix: New cards (status='new', fsrs_due IS NULL) are included as immediately due.
         They appear at the END of the ordered list (after all overdue review/learning cards).
         Suspended and buried cards remain excluded.
-        """
-        from sqlalchemy import or_
 
+        Bug fix: The due query must return ONLY cards whose FSRS due time is <= now (for review/learning)
+        or are new cards. The previous implementation incorrectly used OR between status and due_date,
+        allowing review/learning cards with future due dates to appear in the results.
+        """
         # Build base query for review/learning cards that are due
         stmt = select(MemoryCard).where(
             MemoryCard.user_id == user_id,
             MemoryCard.status.not_in(["suspended", "buried"]),
         )
 
-        # Include: review/learning due cards OR new cards that are due
         now = datetime.utcnow()
-        review_or_new = or_(
-            # Review/learning cards that are due
+
+        # Include: (review/learning cards that are due) OR (new cards)
+        # Fixed: properly group the AND conditions for due cards with the OR for new cards
+        due_cards = and_(
             MemoryCard.status.in_(["review", "learning"]),
             MemoryCard.fsrs_due <= now,
         )
-        stmt = stmt.where(review_or_new)
+        new_cards = MemoryCard.status == "new"
+        stmt = stmt.where(or_(due_cards, new_cards))
 
         if status:
             stmt = stmt.where(MemoryCard.status == status)

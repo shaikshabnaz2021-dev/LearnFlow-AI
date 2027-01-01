@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import select, update, text
 
 from src.infrastructure.database.models import Job, OutboxEvent, ProcessedEvent
 from src.infrastructure.repositories.base import PaginatedRepository
@@ -42,12 +42,20 @@ class JobRepository(PaginatedRepository[Job]):
         return result.scalar_one_or_none()
 
     async def get_latest_for_source(self, source_id: UUID) -> Job | None:
-        """Get latest job for a source."""
+        """Get latest job for a source using exact JSON path matching.
+
+        Uses jsonb ->> 'source_id' for exact string matching instead of
+        JSONB containment to prevent false matches when source_id appears
+        in other JSON values (e.g., in a user_id field or nested structure).
+        """
         from src.infrastructure.database.models import Job
 
+        # Exact JSON path match: payload->>'source_id' = 'uuid-string'
+        # This ensures we match only on the explicit source_id key, not
+        # any occurrence of the same string value elsewhere in the JSON.
         stmt = (
             select(Job)
-            .where(Job.payload.contains({"source_id": str(source_id)}))
+            .where(text("(payload->>'source_id')::text = :sid")).bindparams(sid=str(source_id))
             .order_by(Job.created_at.desc())
             .limit(1)
         )

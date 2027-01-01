@@ -1,0 +1,12 @@
+This is a test source document for E2E chain validation.
+
+LearnFlow AI is a personal AI learning and memory companion.
+
+Key concepts:
+1. Source ingestion converts uploaded documents into chunks.
+2. Notes are generated from ingested content using LLM.
+3. Concepts are extracted from notes for spaced repetition.
+4. Memory cards are created from concepts using FSRS algorithm.
+5. Users review cards with Again/Good ratings to schedule future reviews.
+
+This document has enough content to test the full E2E chain: signup, source upload, ingestion, notes, concepts, cards, FSRS review cycle.

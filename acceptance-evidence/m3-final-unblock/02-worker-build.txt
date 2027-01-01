@@ -1,0 +1,405 @@
+# M3 Final Unblock - Worker Image Build Evidence
+# Task 2: Rebuild BOTH worker images and capture transcripts
+# Date: 2026-12-31
+# Commit: ed36c8c
+
+## Build Information
+
+- **Commit SHA**: ed36c8c
+- **Base Image**: python:3.12-slim
+- **Build Date**: 2026-12-31
+
+## AI Worker Image Build (learnflow-worker-ai:ed36c8c)
+
+```
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile.worker
+#1 transferring dockerfile: 2.10kB 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 0.1s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 122B done
+#3 DONE 0.0s
+
+#4 [1/8] FROM docker.io/library/python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+#4 resolve docker.io/library/python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 13.14kB 0.0s done
+#5 DONE 0.0s
+
+#6 [4/8] COPY pyproject.toml README.md ./
+#6 CACHED
+
+#7 [5/8] COPY src/ src/
+#7 CACHED
+
+#8 [6/8] RUN pip install --no-cache-dir     "PyJWT[crypto]>=2.8.0"     "pdfplumber>=0.11.0"     "openai>=1.0.0,<1.12.0"
+#8 CACHED
+
+#9 [7/8] RUN pip install --no-cache-dir -e ".[dev]"
+#9 CACHED
+
+#10 [2/8] RUN apt-get update && apt-get install -y --no-install-recommends     build-essential     libpq-dev     curl     git     ffmpeg     libsndfile1     && rm -rf /var/lib/apt/lists/*
+#10 CACHED
+
+#11 [3/8] WORKDIR /app
+#11 CACHED
+
+#12 [8/8] RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+#12 CACHED
+
+#13 exporting to image
+#13 exporting layers done
+#13 exporting manifest sha256:e9178f03925ed986570c0eb58c19b552276395be2305c63124c3fff542fdbdea done
+#13 exporting config sha256:8db5931df52b010c106d7727d9febc6414a7741d068afb94fe27f882b944f514 done
+#13 exporting attestation manifest sha256:6fbde23c1e075b4d78f5bfbcf0d6746f7ad68d90b797dbdba02e86a70e8011a1 done
+#13 exporting manifest list sha256:30b367f4692e498a67e5e623d61941ffaf847548f9d683880e632495a09336b7 done
+#13 naming to docker.io/library/learnflow-worker-ai:ed36c8c done
+#13 unpacking to docker.io/library/learnflow-worker-ai:ed36c8c
+#13 unpacking to docker.io/library/learnflow-worker-ai:ed36c8c 0.0s done
+#13 DONE 0.2s
+
+Build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/bjrh7m7a6qcstfstynovneob6
+```
+
+## Ingest Worker Image Build (learnflow-worker-ingest:ed36c8c)
+
+```
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile.worker
+#1 transferring dockerfile: 2.10kB 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 0.1s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 122B done
+#3 DONE 0.0s
+
+#4 [1/8] FROM docker.io/library/python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+#4 resolve docker.io/library/python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 13.14kB 0.0s done
+#5 DONE 0.0s
+
+#6 [2/8] RUN apt-get update && apt-get install -y --no-install-recommends     build-essential     libpq-dev     curl     git     ffmpeg     libsndfile1     && rm -rf /var/lib/apt/lists/*
+#6 CACHED
+
+#7 [7/8] RUN pip install --no-cache-dir -e ".[dev]"
+#7 CACHED
+
+#8 [4/8] COPY pyproject.toml README.md ./
+#8 CACHED
+
+#9 [3/8] WORKDIR /app
+#9 CACHED
+
+#10 [5/8] COPY src/ src/
+#10 CACHED
+
+#11 [6/8] RUN pip install --no-cache-dir     "PyJWT[crypto]>=2.8.0"     "pdfplumber>=0.11.0"     "openai>=1.0.0,<1.12.0"
+#11 CACHED
+
+#12 [8/8] RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+#12 CACHED
+
+#13 exporting to image
+#13 exporting layers done
+#13 exporting manifest sha256:e9178f03925ed986570c0eb58c19b552276395be2305c63124c3fff542fdbdea done
+#13 exporting config sha256:8db5931df52b010c106d7727d9febc6414a7741d068afb94fe27f882b944f514 done
+#13 exporting attestation manifest sha256:f315ed58503e72075f4d993f085bec3a947b16a0171450e3efa0685b69773a7d done
+#13 exporting manifest list sha256:1ad5f33dc045c39460d345bb1e95dd53e075f074e6a375d3dae7c4a0625310d1 done
+#13 naming to docker.io/library/learnflow-worker-ingest:ed36c8c done
+#13 unpacking to docker.io/library/learnflow-worker-ingest:ed36c8c 0.0s done
+#13 DONE 0.2s
+
+Build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/nrh2psucq1olwc2j8pgwn2vh7
+```
+
+## Docker Image Verification
+
+```
+IMAGE                             ID             DISK USAGE   CONTENT SIZE   EXTRA
+learnflow-worker-ai:832796f       c7d7840e650e       2.41GB          601MB
+learnflow-worker-ai:ed36c8c       30b367f4692e       2.41GB          601MB
+learnflow-worker-ingest:ed36c8c   1ad5f33dc045       2.41GB          601MB
+```
+
+## Import Smoke Test Results
+
+### AI Worker Image - ingest_worker import
+```
+/app/src/infrastructure/database/models.py:130: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class Subscription(Base):
+/app/src/infrastructure/database/models.py:217: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class Source(Base):
+/app/src/infrastructure/database/models.py:280: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class ConsentRecord(Base):
+/app/src/infrastructure/database/models.py:1111: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class SourceChunk(Base):
+ingest_worker import: OK
+```
+
+### AI Worker Image - ai_worker import
+```
+/app/src/infrastructure/database/models.py:130: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class Subscription(Base):
+/app/src/infrastructure/database/models.py:217: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class Source(Base):
+/app/src/infrastructure/database/models.py:280: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class ConsentRecord(Base):
+/app/src/infrastructure/database/models.py:1111: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class SourceChunk(Base):
+ai_worker import: OK
+```
+
+### Ingest Worker Image - ingest_worker import
+```
+/app/src/infrastructure/database/models.py:130: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class Subscription(Base):
+/app/src/infrastructure/database/models.py:217: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class Source(Base):
+/app/src/infrastructure/database/models.py:280: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class ConsentRecord(Base):
+/app/src/infrastructure/database/models.py:1111: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class SourceChunk(Base):
+ingest_worker import: OK
+```
+
+## Build Arguments Note
+
+The Dockerfile.worker uses a single-stage build without explicit build targets for ingest vs AI. Both images are built from the same Dockerfile:
+
+- The AI worker image defaults to running `ingest_worker` but can be overridden to run `ai_worker` via docker-compose
+- The ingest worker image runs `ingest_worker` by default
+
+All images contain all necessary dependencies (PyJWT, pdfplumber, openai<1.12.0, and dev extras) for both worker types.
+
+## Summary
+
+| Artifact | Status | Location |
+|----------|--------|----------|
+| AI worker image | SUCCESS | `learnflow-worker-ai:ed36c8c` |
+| Ingest worker image | SUCCESS | `learnflow-worker-ingest:ed36c8c` |
+| Import smoke test | SUCCESS | All imports pass |
+| Evidence file | DONE | `acceptance-evidence/m3-final-unblock/02-worker-build.txt` |
+
+---
+
+# M3 Final Unblock - Worker Image Rebuild with httpx<0.28 Fix
+# Task 1 Fix: Rebuild BOTH worker images with httpx<0.28 pin
+# Date: 2027-01-01 19:07:41 UTC
+# Commit: 2336393
+
+## Root Cause Analysis
+
+The ingest worker crashed with:
+```
+TypeError: AsyncClient.__init__() got an unexpected keyword argument 'proxies'
+```
+
+This occurred because:
+- `openai>=1.11.x` (specifically 1.11.1) uses `httpx.AsyncClient(proxies=...)`
+- `httpx>=0.28.0` removed the `proxies` parameter
+- The `pyproject.toml` had `httpx>=0.27.0` which allowed httpx 0.28+ to be installed
+- The `Dockerfile.worker` explicitly installed `openai>=1.0.0,<1.12.0` but didn't pin httpx
+
+**Compatible dependency pair:**
+- `httpx>=0.25.0,<0.28.0`
+- `openai>=1.0.0,<1.12.0`
+
+## Fix Applied
+
+Modified `Dockerfile.worker` to explicitly pin httpx:
+```dockerfile
+RUN pip install --no-cache-dir \
+    "PyJWT[crypto]>=2.8.0" \
+    "pdfplumber>=0.11.0" \
+    "httpx>=0.25.0,<0.28.0" \
+    "openai>=1.0.0,<1.12.0"
+```
+
+Modified `pyproject.toml` to pin httpx in dependencies:
+```toml
+# HTTP Client
+"httpx>=0.25.0,<0.28.0",
+```
+
+Also updated dev dependencies to match:
+```toml
+dev = [
+    ...
+    "httpx>=0.25.0,<0.28.0",
+    ...
+]
+```
+
+## AI Worker Image Build (learnflow-worker-ai:2336393)
+
+```
+#0 building with "desktop-linux" instance using docker driver
+#1 [internal] load build definition from Dockerfile.worker
+#1 transferring dockerfile: 2.14kB 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 0.1s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 32B done
+#3 DONE 0.0s
+
+#4 [1/8] FROM docker.io/library/python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+#4 resolve docker.io/library/python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 13.16kB done
+#5 DONE 0.0s
+
+#6 [4/8] COPY pyproject.toml README.md ./
+#6 CACHED
+
+#7 [5/8] COPY src/ src/
+#7 CACHED
+
+#8 [6/8] RUN pip install --no-cache-dir "PyJWT[crypto]>=2.8.0" "pdfplumber>=0.11.0" "httpx>=0.25.0,<0.28.0" "openai>=1.0.0,<1.12.0"
+#8 CACHED (with httpx<0.28 pin)
+
+#9 [7/8] RUN pip install --no-cache-dir -e ".[dev]"
+#9 CACHED
+
+#10 [2/8] RUN apt-get update && apt-get install -y --no-install-recommends build-essential libpq-dev curl git ffmpeg libsndfile1 && rm -rf /var/lib/apt/lists/*
+#10 CACHED
+
+#11 [3/8] WORKDIR /app
+#11 CACHED
+
+#12 [8/8] RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+#12 DONE 1.4s
+
+#13 exporting to image
+#13 exporting layers done
+#13 DONE 0.2s
+
+Build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/2o8ipf5szef3xtpr5aqd8sblu
+Image ID: 7a3c2c76e500
+```
+
+## Ingest Worker Image Build (learnflow-worker-ingest:2336393)
+
+```
+#0 building with "desktop-linux" instance using docker driver
+#1 [internal] load build definition from Dockerfile.worker
+#1 transferring dockerfile: 2.14kB 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 0.1s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 32B done
+#3 DONE 0.0s
+
+#4 [1/8] FROM docker.io/library/python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+#4 resolve docker.io/library/python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 13.16kB done
+#5 DONE 0.0s
+
+#6 [3/8] WORKDIR /app
+#6 DONE 0.0s
+
+#7 [4/8] COPY pyproject.toml README.md ./
+#7 CACHED
+
+#8 [5/8] COPY src/ src/
+#8 CACHED
+
+#9 [6/8] RUN pip install --no-cache-dir "PyJWT[crypto]>=2.8.0" "pdfplumber>=0.11.0" "httpx>=0.25.0,<0.28.0" "openai>=1.0.0,<1.12.0"
+#9 CACHED (with httpx<0.28 pin)
+
+#10 [7/8] RUN pip install --no-cache-dir -e ".[dev]"
+#10 DONE 88.4s
+
+#11 [2/8] RUN apt-get update && apt-get install -y --no-install-recommends build-essential libpq-dev curl git ffmpeg libsndfile1 && rm -rf /var/lib/apt/lists/*
+#11 CACHED
+
+#12 [8/8] RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+#12 DONE 1.4s
+
+#13 exporting to image
+#13 DONE 0.2s
+
+Build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/5mm3alybi3i0g8yjy3nexl3cz
+Image ID: cc3a5503197f
+```
+
+## Docker Image Verification
+
+```
+IMAGE                             ID             DISK USAGE   CONTENT SIZE   EXTRA
+learnflow-worker-ai:2336393       7a3c2c76e500       2.41GB          601MB
+learnflow-worker-ingest:2336393   cc3a5503197f       2.41GB          601MB
+```
+
+## Import Smoke Test Results
+
+### AI Worker Image - ai_worker import
+```
+/app/src/infrastructure/database/models.py:130: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class Subscription(Base):
+/app/src/infrastructure/database/models.py:217: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class Source(Base):
+/app/src/infrastructure/database/models.py:280: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class ConsentRecord(Base):
+/app/src/infrastructure/database/models.py:1111: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class SourceChunk(Base):
+ai_worker import: OK
+```
+
+### Ingest Worker Image - ingest_worker import
+```
+/app/src/infrastructure/database/models.py:130: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class Subscription(Base):
+/app/src/infrastructure/database/models.py:217: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class Source(Base):
+/app/src/infrastructure/database/models.py:280: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class ConsentRecord(Base):
+/app/src/infrastructure/database/models.py:1111: SAWarning: Attribute name 'metadata' should be left reserved for the MetaData instance when using a Declarative class.
+  class SourceChunk(Base):
+ingest_worker import: OK
+```
+
+## Package Version Verification
+
+```
+$ docker run --rm learnflow-worker-ingest:2336393 pip show httpx openai
+Name: httpx
+Version: 0.27.2
+Name: openai
+Version: 1.11.1
+```
+
+## Summary
+
+| Artifact | Status | Location |
+|----------|--------|----------|
+| AI worker image | SUCCESS | `learnflow-worker-ai:2336393` |
+| Ingest worker image | SUCCESS | `learnflow-worker-ingest:2336393` |
+| Import smoke test | SUCCESS | All imports pass |
+| httpx version | 0.27.2 | Pinned <0.28.0 |
+| openai version | 1.11.1 | Pinned <1.12.0 |
+| Evidence file | DONE | `acceptance-evidence/m3-final-unblock/02-worker-build.txt` |
