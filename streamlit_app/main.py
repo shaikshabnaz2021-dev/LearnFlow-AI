@@ -1,7 +1,9 @@
 """LearnFlow AI — Streamlit entrypoint."""
 
 import sys
+from hashlib import sha256
 from pathlib import Path
+from time import monotonic
 
 import streamlit as st
 
@@ -30,20 +32,28 @@ if "api_base_override" not in st.session_state:
     st.session_state.api_base_override = ""
 
 if not st.session_state.get("access_token"):
+    st.session_state.pop("_session_check", None)
     render_authentication()
     st.stop()
 
-session = get_learner_endpoint(api_base_url(), "/auth/me")
-if session.get("status_code") == 401:
-    st.session_state.pop("access_token", None)
-    st.session_state.pop("refresh_token", None)
-    st.session_state.pop("auth_email", None)
-    st.info("Your session has expired. Please sign in again.")
-    render_authentication()
-    st.stop()
-if not session["ok"]:
-    st.error("Couldn't verify your session with the learning service. Please refresh to retry.")
-    st.stop()
+# A form submit and its result can trigger several reruns against the same
+# 10/minute auth budget. Keep only a short-lived verification in this tab.
+identity = (api_base_url(), sha256(st.session_state.access_token.encode()).digest())
+checked, valid_until = st.session_state.get("_session_check", (None, 0))
+if checked != identity or monotonic() >= valid_until:
+    st.session_state.pop("_session_check", None)
+    session = get_learner_endpoint(api_base_url(), "/auth/me")
+    if session.get("status_code") == 401:
+        st.session_state.pop("access_token", None)
+        st.session_state.pop("refresh_token", None)
+        st.session_state.pop("auth_email", None)
+        st.info("Your session has expired. Please sign in again.")
+        render_authentication()
+        st.stop()
+    if not session["ok"]:
+        st.error("Couldn't verify your session with the learning service. Please refresh to retry.")
+        st.stop()
+    st.session_state._session_check = (identity, monotonic() + 15)
 
 page = st.navigation(
     [
@@ -85,6 +95,14 @@ page = st.navigation(
             icon=":material/replay:",
             url_path="smart_revision",
             help="FSRS-scheduled review session: rate recall and finish the due queue.",
+        ),
+        st.Page(
+            "app_pages/memory_coach.py",
+            visibility="hidden",
+            title="Memory coach",
+            icon=":material/psychology:",
+            url_path="memory_coach",
+            help="Due review cards and spaced-repetition statistics for today.",
         ),
         st.Page(
             "app_pages/active_recall_coach.py",
@@ -158,14 +176,6 @@ page = st.navigation(
             help="Ask questions grounded in your imported sources with inline citations.",
         ),
         st.Page(
-            "app_pages/memory_coach.py",
-            visibility="hidden",
-            title="Memory coach",
-            icon=":material/psychology:",
-            url_path="memory_coach",
-            help="Due review cards and spaced-repetition statistics for today.",
-        ),
-        st.Page(
             "app_pages/system_status.py",
             visibility="hidden",
             title="System status",
@@ -182,17 +192,10 @@ page = st.navigation(
 
 # Sidebar brand header, FSRS due-card badge, and Any Topic Any Day CTA block.
 # Navigation links are auto-rendered by st.navigation(position="sidebar") above.
-render_sidebar(
-    show_due=page.url_path
-    not in (
-        "todays_learning",
-        "active_recall_coach",
-        "learning_history",
-        "memory_analytics",
-        "profile_settings",
-        "subscription_billing",
-    )
-)
+# Each of these screens renders its own due-card counts, so the sidebar badge
+# (and its extra API read) is suppressed there.
+_SIDEBAR_DUE_EXEMPT = {"todays_learning", "memory_vault", "smart_revision"}
+render_sidebar(show_due=page.url_path not in _SIDEBAR_DUE_EXEMPT)
 
 # Dashboard renders its own header via render_header(); other pages keep their title.
 if page.url_path not in ("", "dashboard"):

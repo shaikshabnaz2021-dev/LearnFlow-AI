@@ -1,0 +1,77 @@
+Start 2026-12-31T15:14:22.525Z Playwright 1.66.0
+POST auth/signup 201
+GET auth/me 200
+Learner e6667674-972b-4bab-a91a-38efd16d51f6
+POST plans 201
+POST sources 201
+Imported Cursor pagination and filtering 9be2df26-bfc8-4f12-8d9d-797e9bc97b54 queued
+POST sessions/start-topic 200
+POST sources 201
+Imported Tenant isolation in PostgreSQL f6b7c2bb-590f-461c-9f83-935281605324 queued
+POST sessions/start-topic 200
+POST plans/4b762da5-9657-43ec-addc-3a57bfc2dab4/items 201
+POST plans/4b762da5-9657-43ec-addc-3a57bfc2dab4/items 201
+POST memory/cards 201
+43de4725-3c17-427f-b7a6-6ae187134a01 new Why use cursor pagination for a changing collection?
+POST memory/cards 201
+8e86a317-eb85-4e9b-ba46-65581d75d1c7 new What does row-level security protect?
+POST memory/cards 201
+37cccad4-6fc9-4262-a084-8e7b4f211266 new What does the limit parameter control?
+POST memory/cards 201
+b618770c-c227-4115-aa1b-470f9398c2cb new Why set the user context with SET LOCAL?
+POST memory/cards 201
+577cad6e-07b7-4a04-8d2a-d9c3687f9986 new What does a pagination cursor store?
+GET memory/cards/due 200
+Due before browser submission 5
+Chrome 159.0.8154.113
+PASS 1 Browser login and authenticated dashboard, one Smart Revision link
+todays-learning-desktop.png 1440x1058
+todays-learning-tablet.png 768x1058
+todays-learning-mobile.png 375x1743
+PASS 2 Today shows active topic, two activities and due cards
+knowledge-bank-desktop.png 1440x960
+knowledge-bank-tablet.png 768x1024
+knowledge-bank-mobile.png 375x812
+PASS 3 Knowledge Bank lists both live imports, expanded source metadata
+memory-vault-desktop.png 1440x960
+memory-vault-tablet.png 768x1024
+memory-vault-mobile.png 375x1156
+PASS 4 Vault lists cards from both topics
+smart-revision-desktop.png 1440x960
+smart-revision-tablet.png 768x1257
+smart-revision-mobile.png 375x1356
+PASS 5 Smart Revision shows the due queue and reveals the answer
+Submitting through browser: Cursor pagination avoids offset drift when records are inserted or deleted during a request.
+psychology_alt Active Recall Coach Recall the answer in your own words before checking the key points. Card 1 of 5 Why use cursor pagination for a changing collection? Correct Score · 100% Good recall! You covered key points: inserted, avoids, offset... Mastery · Not yet assessed Key points hit inserted avoids offset drift when arrow_forward Next card
+active-recall-desktop.png 1440x960
+active-recall-tablet.png 768x1024
+active-recall-mobile.png 375x812
+Submitting through browser: Row-level security prevents one tenant from reading rows belonging to another tenant.
+psychology_alt Active Recall Coach Recall the answer in your own words before checking the key points. Card 2 of 5 What does row-level security protect? Correct Score · 100% Good recall! You covered key points: tenant, from, one... Mastery · Not yet assessed Key points hit tenant from one another reading arrow_forward Next card
+GET memory/cards/due 200
+After two submissions, total_due 3 returned items 5
+PASS 6 Two graded answers displayed, total_due reduced from five to three
+GET analytics/sessions/history 200
+History {"items":[{"id":"00000000-0000-0000-0000-000000000000","date":"2026-12-31","topic_name":"Cursor pagination and filtering","source_id":"9be2df26-bfc8-4f12-8d9d-797e9bc97b54","cards_reviewed":1,"correct_count":1,"accuracy_pct":100,"duration_minutes":0},{"id":"00000000-0000-0000-0000-000000000000","date":"2026-12-31","topic_name":"Tenant isolation in PostgreSQL","source_id":"f6b7c2bb-590f-461c-9f83-935281605324","cards_reviewed":1,"correct_count":1,"accuracy_pct":100,"duration_minutes":0}],"total":2,"limit":20,"offset":0}
+history-desktop.png 1440x1024
+history-tablet.png 768x1024
+history-mobile.png 375x1223
+PASS 7 History table, two topics with a real review each
+GET analytics/memory/cards/stats 200
+GET analytics/recall-trends?days=30 200
+GET analytics/mastery-summary 200
+Stats, trends and topics {"stats":{"total":5,"new":3,"learning":0,"review":2,"suspended":0},"trends":{"data":[{"date":"2026-12-31","recall_rate":1,"reviews":2}]},"summary":{"topics":[{"topic_name":"Cursor pagination and filtering","mastery_pct":null,"total_cards":3,"mature_cards":0,"young_cards":1,"new_cards":2},{"topic_name":"Tenant isolation in PostgreSQL","mastery_pct":null,"total_cards":2,"mature_cards":0,"young_cards":1,"new_cards":1}]}}
+analytics-desktop.png 1440x1278
+analytics-tablet.png 768x1278
+analytics-mobile.png 375x1576
+PASS 8 Analytics reports five cards, three new, two reviews and two topics
+Before edit LearnFlow Reader 300
+Save acknowledged by Streamlit
+Waiting for next auth window before hard reload (ms) 38909
+GET auth/me 200
+After reload and sign-in, form and GET agree e6667674-972b-4bab-a91a-38efd16d51f6 Database Reader 245
+profile-desktop.png 1440x960
+profile-tablet.png 768x1024
+profile-mobile.png 375x1109
+PASS 9 Profile name and weekly budget persisted through reload and sign-in
+Finished 2026-12-31T15:16:09.185Z 9 passed, 0 failed, 24 screenshots

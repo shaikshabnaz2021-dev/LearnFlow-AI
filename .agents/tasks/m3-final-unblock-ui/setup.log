@@ -1,0 +1,30 @@
+Initial shared API checks
+curl.exe --max-time 4 -isS http://127.0.0.1:8000/health
+curl: (28) Operation timed out after 4014 milliseconds with 0 bytes received
+curl.exe -sS --max-time 2 http://127.0.0.1:8000/health
+curl: (28) Operation timed out after 2002 milliseconds with 0 bytes received
+docker logs learnflow-api-new --tail 8 (startup excerpt)
+  File "/app/src/api/routes/auth.py", line 468
+SyntaxError: unterminated string literal (detected at line 468)
+git add streamlit_app/main.py
+git -c core.editor=true cherry-pick --continue
+[feat/m3-final-unblock-ui f4faf7e] fix(ui): LEARNFLOW-17 restore Smart Revision page registration lost in develop merge
+6 files changed, 177 insertions(+), 20 deletions(-)
+docker compose -p m3-track-c -f docker-compose.yml -f .agents/tasks/m3-final-unblock-ui/compose.yml run -d --no-deps --name m3-c-api -p 127.0.0.1:18003:8000 api
+3ce6cf6622feddad5de8fab3a787d756a07094d3f757015706450fb7260eabe7
+docker compose -p m3-track-c -f docker-compose.yml -f .agents/tasks/m3-final-unblock-ui/compose.yml run -d --no-deps --name m3-c-ui -p 127.0.0.1:18503:8501 streamlit
+4683aa3132d572f17658729778f435ade7dab8f7d5993e18b43612aef6f65bb4
+npm.cmd install --prefix .cache --cache .cache/npm --no-audit --no-fund playwright-core@1.66.0
+added 1 package in 9s
+docker logs m3-c-api (selected development diagnostics before fixes)
+2026-12-31T15:06:33.780911Z POST /api/v1/memory/cards 500 f39e5fb2db5943e3
+NameError: name 'current_user_id' is not defined. Did you mean: 'get_current_user_id'?
+2026-12-31T15:07:44.373035Z GET /api/v1/auth/me 429 7c89c505ebb0409e
+2026-12-31T15:07:45.634684Z GET /api/v1/auth/me 429 6ba0adca24a04b8a
+2026-12-31T15:08:48.399580Z POST /api/v1/plans 500 b016180abc964257
+sqlalchemy.exc.StatementError: (builtins.TypeError) Object of type WeeklyAvailabilityCreate is not JSON serializable
+docker restart m3-c-api (after API edits, repeated for final validation)
+m3-c-api
+docker stop m3-c-ui m3-c-api
+m3-c-ui
+m3-c-api

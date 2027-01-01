@@ -49,6 +49,8 @@ def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]
     except httpx.HTTPError as error:
         return {"ok": False, "status_code": None, "data": None, "error": str(error)}
     if response.status_code != 200:
+        if response.status_code == 401 and headers:
+            st.session_state.pop("_session_check", None)
         # Retain the API's problem detail for private reads that distinguish
         # a missing resource from a missing endpoint (e.g. OD-2).
         problem = {}
@@ -160,6 +162,8 @@ def _mutate(
     except httpx.HTTPError as error:
         return {"ok": False, "status_code": None, "data": None, "error": str(error)}
     if response.status_code not in (200, 201, 202):
+        if response.status_code == 401:
+            st.session_state.pop("_session_check", None)
         problem = {}
         if response.status_code in (400, 409, 422, 429, 503):
             try:
