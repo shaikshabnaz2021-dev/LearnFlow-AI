@@ -25,7 +25,7 @@ from src.infrastructure.database.models import ConceptSourceLink, Job
 from src.infrastructure.repositories.concept_repository import ConceptRepository
 from src.infrastructure.repositories.note_repository import NoteRepository
 from src.infrastructure.repositories.source_repository import SourceRepository
-from src.shared import get_db_session, get_logger
+from src.shared import get_db_session, get_db_session_for_user, get_logger
 from src.shared.config import get_settings
 from src.skills.generate_concepts.extractor import ConceptExtractor
 from src.skills.generate_notes.extractor import NotesGenerator
@@ -64,7 +64,7 @@ async def _process_generate_notes(job) -> dict:
     logger.info("Processing generate_notes job", job_id=str(job.id), source_id=source_id_str)
 
     # Load source and chunks
-    async with get_db_session() as session:
+    async with get_db_session_for_user(user_id_str) as session:
         source_repo = SourceRepository(session)
         source = await source_repo.get_by_id(source_id, user_id)
         if source is None:
@@ -75,7 +75,7 @@ async def _process_generate_notes(job) -> dict:
         raise ValueError(f"No chunks found for source {source_id_str}")
 
     # Contract 5.1.6 idempotency: skip if note already exists and force_regenerate is false
-    async with get_db_session() as session:
+    async with get_db_session_for_user(user_id_str) as session:
         note_repo = NoteRepository(session)
         existing = await note_repo.get_current_for_source(source_id, user_id)
 
@@ -133,7 +133,7 @@ async def _process_generate_notes(job) -> dict:
         "citations": output.get("citations", {}),
     }
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(user_id_str) as session:
         note_repo = NoteRepository(session)
         note = await note_repo.create(note_data, user_id)
         await session.commit()
@@ -169,7 +169,7 @@ async def _process_generate_concepts(job) -> dict:
     logger.info("Processing generate_concepts job", job_id=str(job.id), source_id=source_id_str)
 
     # Load source and chunks
-    async with get_db_session() as session:
+    async with get_db_session_for_user(user_id_str) as session:
         source_repo = SourceRepository(session)
         source = await source_repo.get_by_id(source_id, user_id)
         if source is None:
@@ -218,7 +218,7 @@ async def _process_generate_concepts(job) -> dict:
     concepts_created = 0
     concepts_skipped = 0
 
-    async with get_db_session() as session:
+    async with get_db_session_for_user(user_id_str) as session:
         concept_repo = ConceptRepository(session)
 
         for c in concepts_list:
@@ -347,52 +347,56 @@ async def _process_job(job) -> None:
     """Route a single job to its handler and update its status in the DB."""
     job_type = job.job_type
     handler = _JOB_HANDLERS.get(job_type)
+    user_id_str = job.payload.get("user_id")
 
     if handler is None:
         logger.warning("No handler for job type; skipping", job_type=job_type, job_id=str(job.id))
-        async with get_db_session() as session:
-            await session.execute(
-                update(Job)
-                .where(Job.id == job.id)
-                .values(
-                    status="failed",
-                    error_message=f"No handler registered for job_type '{job_type}'",
+        if user_id_str:
+            async with get_db_session_for_user(user_id_str) as session:
+                await session.execute(
+                    update(Job)
+                    .where(Job.id == job.id)
+                    .values(
+                        status="failed",
+                        error_message=f"No handler registered for job_type '{job_type}'",
+                    )
                 )
-            )
-            await session.commit()
+                await session.commit()
         return
 
     try:
         result = await handler(job)
-        async with get_db_session() as session:
-            await session.execute(
-                update(Job).where(Job.id == job.id).values(status="completed", result=result)
-            )
-            await session.commit()
+        if user_id_str:
+            async with get_db_session_for_user(user_id_str) as session:
+                await session.execute(
+                    update(Job).where(Job.id == job.id).values(status="completed", result=result)
+                )
+                await session.commit()
         logger.info("Job completed", job_id=str(job.id), job_type=job_type)
 
     except Exception as exc:
         logger.error("Job handler raised exception", job_id=str(job.id), error=str(exc))
-        async with get_db_session() as session:
-            # Reload attempt count
-            row = (await session.execute(select(Job).where(Job.id == job.id))).scalar_one_or_none()
-            if row is None:
-                return
+        if user_id_str:
+            async with get_db_session_for_user(user_id_str) as session:
+                # Reload attempt count
+                row = (await session.execute(select(Job).where(Job.id == job.id))).scalar_one_or_none()
+                if row is None:
+                    return
 
-            new_attempt = (row.attempt or 0) + 1
-            new_status = "dead_letter" if new_attempt >= (row.max_attempts or 3) else "queued"
-            await session.execute(
-                update(Job)
-                .where(Job.id == job.id)
-                .values(
-                    status=new_status,
-                    attempt=new_attempt,
-                    error_message=str(exc),
-                    locked_by=None,
-                    locked_at=None,
+                new_attempt = (row.attempt or 0) + 1
+                new_status = "dead_letter" if new_attempt >= (row.max_attempts or 3) else "queued"
+                await session.execute(
+                    update(Job)
+                    .where(Job.id == job.id)
+                    .values(
+                        status=new_status,
+                        attempt=new_attempt,
+                        error_message=str(exc),
+                        locked_by=None,
+                        locked_at=None,
+                    )
                 )
-            )
-            await session.commit()
+                await session.commit()
 
 
 async def _poll_db() -> list:

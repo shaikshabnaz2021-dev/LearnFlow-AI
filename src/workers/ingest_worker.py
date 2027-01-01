@@ -15,7 +15,7 @@ from src.infrastructure.database.models import Embedding, Job, SourceChunk
 from src.infrastructure.queue.sqs_client import SQSClient
 from src.infrastructure.repositories.job_repository import JobRepository
 from src.infrastructure.repositories.source_repository import SourceRepository
-from src.shared import get_db_session, get_logger, settings
+from src.shared import get_db_session, get_db_session_for_user, get_logger, settings
 from src.shared.exceptions import ConflictError, ValidationError
 from src.skills.chunk_text.extractor import TextChunker
 from src.skills.embed_text.extractor import TextEmbedder
@@ -80,7 +80,7 @@ class IngestWorker:
         logger.info("Extracting content", source_id=source_id, type=source_type)
 
         # Get source from database
-        async with get_db_session() as session:
+        async with get_db_session_for_user(str(job.user_id)) as session:
             source_repo = SourceRepository(session)
             source = await source_repo.get_by_id(UUID(source_id), job.user_id)
 
@@ -141,7 +141,7 @@ class IngestWorker:
             raise ValueError("No content extracted from source")
 
         # Update source status
-        async with get_db_session() as session:
+        async with get_db_session_for_user(str(job.user_id)) as session:
             source_repo = SourceRepository(session)
             await source_repo.update_status(
                 UUID(source_id),
@@ -167,7 +167,7 @@ class IngestWorker:
         await self._store_chunks(source_id, job.user_id, all_chunks)
 
         # Update source with chunk count
-        async with get_db_session() as session:
+        async with get_db_session_for_user(str(job.user_id)) as session:
             source_repo = SourceRepository(session)
             await source_repo.update_chunk_count(source_id, len(all_chunks))
             await source_repo.update_status(UUID(source_id), "embedding")
@@ -195,7 +195,7 @@ class IngestWorker:
         logger.info("Generating embeddings", source_id=source_id)
 
         # Get chunks for source
-        async with get_db_session() as session:
+        async with get_db_session_for_user(str(job.user_id)) as session:
             source_repo = SourceRepository(session)
             chunks, _ = await source_repo.list_chunks_paginated(UUID(source_id), limit=10000)
 
@@ -238,7 +238,7 @@ class IngestWorker:
         await self._store_embeddings(source_id, job.user_id, embeddings, embed_result["model_id"])
 
         # Update source status to ready
-        async with get_db_session() as session:
+        async with get_db_session_for_user(str(job.user_id)) as session:
             source_repo = SourceRepository(session)
             await source_repo.update_status(
                 UUID(source_id), "ready", completed_at=dt.datetime.utcnow()
@@ -371,7 +371,7 @@ async def _process_ingest_job(worker: IngestWorker, job) -> None:
     try:
         result = await worker.process_job(job)
 
-        async with get_db_session() as session:
+        async with get_db_session_for_user(str(job.user_id)) as session:
             await session.execute(
                 update(Job).where(Job.id == job.id).values(status="completed", result=result)
             )
@@ -385,7 +385,7 @@ async def _process_ingest_job(worker: IngestWorker, job) -> None:
 
     except Exception as exc:
         logger.error("Ingest job handler raised exception", job_id=str(job.id), error=str(exc))
-        async with get_db_session() as session:
+        async with get_db_session_for_user(str(job.user_id)) as session:
             from sqlalchemy import select as sa_select
 
             from src.infrastructure.database.models import Source
