@@ -1,7 +1,6 @@
 # LearnFlow AI - Sources Routes
 # Knowledge Bank API endpoints
 import json
-
 from uuid import UUID
 
 from fastapi import (
@@ -34,14 +33,16 @@ from src.infrastructure.repositories.job_repository import JobRepository
 from src.infrastructure.repositories.source_repository import SourceRepository
 from src.infrastructure.storage.s3_client import S3Client
 from src.shared import get_logger
-from src.shared.database import get_db_session, get_db_session_for_user
+from src.shared.database import get_db_session_for_user
 from src.shared.exceptions import NotFoundError
 
 router = APIRouter(prefix="/sources", tags=["Sources"])
 logger = get_logger("sources")
 
 
-async def get_source_service() -> SourceService:
+async def get_source_service(
+    current_user_id: str = Depends(get_current_user_id),
+) -> SourceService:
     """Get source service instance with dependencies."""
     async with get_db_session_for_user(current_user_id) as session:
         source_repo = SourceRepository(session)
@@ -51,13 +52,17 @@ async def get_source_service() -> SourceService:
         yield SourceService(session, source_repo, job_repo, s3_client, sqs_client)
 
 
-async def get_search_service() -> SourceSearchService:
+async def get_search_service(
+    current_user_id: str = Depends(get_current_user_id),
+) -> SourceSearchService:
     """Get search service instance."""
     async with get_db_session_for_user(current_user_id) as session:
         yield SourceSearchService(session)
 
 
-async def get_db():
+async def get_db(
+    current_user_id: str = Depends(get_current_user_id),
+):
     """Get database session."""
     async with get_db_session_for_user(current_user_id) as session:
         yield session

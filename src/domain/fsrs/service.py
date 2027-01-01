@@ -33,34 +33,34 @@ class FSRSParameters:
     w: tuple[float, ...] = (
         0.40255,  # w[0]  - new card: initial stability for Again
         1.18385,  # w[1]  - new card: initial stability for Hard
-        3.173,    # w[2]  - new card: initial stability for Good
-        15.69105, # w[3]  - new card: initial stability for Easy
-        7.1949,   # w[4]  - new card: initial difficulty for Again
-        0.5345,   # w[5]  - new card: initial difficulty for Hard
-        1.4835,   # w[6]  - new card: initial difficulty for Good
-        0.0234,   # w[7]  - new card: initial difficulty for Easy
-        1.549,    # w[8]  - learning Again stability
-        0.1192,   # w[9]  - learning Hard stability
-        1.0194,   # w[10] - learning Good stability
-        1.8491,   # w[11] - learning Easy stability
-        0.11,     # w[12] - learning Again difficulty delta
+        3.173,  # w[2]  - new card: initial stability for Good
+        15.69105,  # w[3]  - new card: initial stability for Easy
+        7.1949,  # w[4]  - new card: initial difficulty for Again
+        0.5345,  # w[5]  - new card: initial difficulty for Hard
+        1.4835,  # w[6]  - new card: initial difficulty for Good
+        0.0234,  # w[7]  - new card: initial difficulty for Easy
+        1.549,  # w[8]  - learning Again stability
+        0.1192,  # w[9]  - learning Hard stability
+        1.0194,  # w[10] - learning Good stability
+        1.8491,  # w[11] - learning Easy stability
+        0.11,  # w[12] - learning Again difficulty delta
         0.29605,  # w[13] - learning Hard difficulty delta
-        2.3695,   # w[14] - learning Good difficulty delta
-        0.2315,   # w[15] - learning Easy difficulty delta
-        2.5898,   # w[16] - review lapse: stability multiplier base
-        0.5594,   # w[17] - review lapse: stability exponent
-        0.6621,   # w[18] - review lapse: difficulty exponent
-        0.11,     # w[19] - review lapse: retrievability exponent
-        0.1,      # w[20] - review Hard: stability growth multiplier
-        0.9,      # w[21] - review Good: stability growth multiplier
-        2.9,      # w[22] - review Easy: stability growth multiplier
-        0.29,     # w[23] - review Again: difficulty increase
-        0.0,      # w[24] - review Hard: difficulty increase
-        -0.29,    # w[25] - review Good: difficulty decrease
-        -0.72,    # w[26] - review Easy: difficulty decrease
-        0.21,     # w[27] - relearning: stability base multiplier
-        0.1,      # w[28] - relearning: difficulty exponent
-        0.11,     # w[29] - relearning: difficulty increase
+        2.3695,  # w[14] - learning Good difficulty delta
+        0.2315,  # w[15] - learning Easy difficulty delta
+        2.5898,  # w[16] - review lapse: stability multiplier base
+        0.5594,  # w[17] - review lapse: stability exponent
+        0.6621,  # w[18] - review lapse: difficulty exponent
+        0.11,  # w[19] - review lapse: retrievability exponent
+        0.1,  # w[20] - review Hard: stability growth multiplier
+        0.9,  # w[21] - review Good: stability growth multiplier
+        2.9,  # w[22] - review Easy: stability growth multiplier
+        0.29,  # w[23] - review Again: difficulty increase
+        0.0,  # w[24] - review Hard: difficulty increase
+        -0.29,  # w[25] - review Good: difficulty decrease
+        -0.72,  # w[26] - review Easy: difficulty decrease
+        0.21,  # w[27] - relearning: stability base multiplier
+        0.1,  # w[28] - relearning: difficulty exponent
+        0.11,  # w[29] - relearning: difficulty increase
     )
 
 
@@ -288,6 +288,7 @@ class FSRSService:
         # FSRS v5 formula: I = S * (-ln(R_target) / ln(0.9 + 1)) where R_target = 0.9
         # Compute: -ln(0.9) / ln(1.9)
         import math
+
         ratio = -math.log(R_target) / math.log(0.9 + 1)  # = -ln(0.9) / ln(1.9)
         interval = stability * ratio
         return max(0, round(interval))
@@ -361,7 +362,13 @@ class FSRSService:
         """Calculate difficulty during relearning phase."""
         return min(10, difficulty + self.w[29])
 
-    def review_card(self, state: FSRSState, rating: int, now: datetime | None = None, last_review_date: datetime | None = None) -> FSRSReview:
+    def review_card(
+        self,
+        state: FSRSState,
+        rating: int,
+        now: datetime | None = None,
+        last_review_date: datetime | None = None,
+    ) -> FSRSReview:
         """Process a card review and return new state.
         This is the main deterministic FSRS function.
 
@@ -376,6 +383,7 @@ class FSRSService:
         NOTE: elapsed_days MUST be derived from last_review_date, not from due date.
         The FSRS algorithm requires the actual time since the last review, not the
         time since the card was scheduled as due.
+
         """
         now = now or datetime.utcnow()
 
@@ -582,16 +590,18 @@ class FSRSService:
             stability=card.fsrs_stability / 1000.0,  # Stored as ms * 1000
             difficulty=card.fsrs_difficulty,
             due=card.fsrs_due,
-            last_review_date=(
-                lambda v: v if isinstance(v, datetime) else None
-            )(getattr(card, 'fsrs_last_review', None)),
+            last_review_date=(lambda v: v if isinstance(v, datetime) else None)(
+                getattr(card, "fsrs_last_review", None)
+            ),
             reps=card.fsrs_reps,
             lapses=card.fsrs_lapses,
             state=_status_to_state.get(card.status, self.NEW),
             fsrs_scheduled_days=card.fsrs_scheduled_days,
         )
 
-    def apply_review_to_card(self, card, review: FSRSReview, last_review_date: datetime | None = None) -> None:
+    def apply_review_to_card(
+        self, card, review: FSRSReview, last_review_date: datetime | None = None
+    ) -> None:
         """Apply review result to database card."""
         card.fsrs_stability = int(review.stability * 1000)  # Store as ms * 1000
         card.fsrs_difficulty = max(0, min(10, round(review.difficulty)))

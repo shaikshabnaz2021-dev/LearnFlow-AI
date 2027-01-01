@@ -35,9 +35,7 @@ def _hash_password(password: str, salt: bytes | None = None) -> str:
     """Return ``salt:dk`` hex encoding of a PBKDF2-SHA256 password hash."""
     if salt is None:
         salt = secrets.token_bytes(16)
-    derived = hashlib.pbkdf2_hmac(
-        "sha256", password.encode("utf-8"), salt, _PBKDF2_ITERATIONS
-    )
+    derived = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, _PBKDF2_ITERATIONS)
     return f"{salt.hex()}:{derived.hex()}"
 
 
@@ -184,12 +182,8 @@ class LocalDevAuth:
     async def forgot_password(self, email: str) -> None:
         raise NotImplementedError("Password reset requires Cognito (local dev mode)")
 
-    async def confirm_forgot_password(
-        self, email: str, code: str, password: str
-    ) -> dict[str, Any]:
+    async def confirm_forgot_password(self, email: str, code: str, password: str) -> dict[str, Any]:
         raise NotImplementedError("Password reset requires Cognito (local dev mode)")
 
-    async def verify_user_attributes(
-        self, email: str, attributes: dict[str, Any]
-    ) -> None:
+    async def verify_user_attributes(self, email: str, attributes: dict[str, Any]) -> None:
         raise NotImplementedError("Email verification requires Cognito (local dev mode)")

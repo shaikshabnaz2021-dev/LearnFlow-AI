@@ -258,6 +258,7 @@ class IngestWorker:
         async with get_db_session() as session:
             # Remove any existing chunks for this source to make retries idempotent
             from sqlalchemy import delete as sa_delete
+
             await session.execute(
                 sa_delete(SourceChunk).where(
                     SourceChunk.source_id == source_id,
@@ -311,9 +312,7 @@ class IngestWorker:
                 # UniqueViolationError on a retried embed job.
                 from sqlalchemy import delete as sa_delete
 
-                await session.execute(
-                    sa_delete(Embedding).where(Embedding.chunk_id == chunk.id)
-                )
+                await session.execute(sa_delete(Embedding).where(Embedding.chunk_id == chunk.id))
                 session.add(embedding)
 
                 # Update chunk with embedding_id

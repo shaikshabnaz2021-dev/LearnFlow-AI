@@ -54,7 +54,12 @@ class TextEmbedder:
             texts = [chunk["content"] for chunk in valid_chunks]
 
             # Call ModelGateway for batch embedding
-            logger.info("Requesting embeddings from ModelGateway", count=len(texts), model=model_id, provider=provider)
+            logger.info(
+                "Requesting embeddings from ModelGateway",
+                count=len(texts),
+                model=model_id,
+                provider=provider,
+            )
             embeddings = await self.model_gateway.embed_batch(
                 texts=texts,
                 model=model_id,

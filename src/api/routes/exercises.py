@@ -20,7 +20,7 @@ from src.api.schemas.exercises import (
 )
 from src.application.services.exercise_service import ExerciseService
 from src.domain.fsrs.service import get_fsrs_service
-from src.infrastructure.database.models import MemoryCard, ReviewLog
+from src.infrastructure.database.models import ExerciseAttempt, MemoryCard, ReviewLog
 from src.infrastructure.feature_flags.service import get_feature_flag_service
 from src.infrastructure.repositories.memory_repository import (
     ConceptMasteryRepository,
@@ -28,7 +28,7 @@ from src.infrastructure.repositories.memory_repository import (
     ReviewLogRepository,
 )
 from src.shared import get_logger
-from src.shared.database import get_db_session, get_db_session_for_user
+from src.shared.database import get_db_session_for_user
 
 router = APIRouter(prefix="/exercises", tags=["Application Coach (P1+P2)"])
 logger = get_logger("exercises")

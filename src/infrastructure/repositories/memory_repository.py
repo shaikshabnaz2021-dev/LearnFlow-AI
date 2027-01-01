@@ -1,7 +1,7 @@
 # LearnFlow AI - Memory Card Repository
 # Repository for Memory Coach data with RLS enforcement
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -88,10 +88,10 @@ class MemoryCardRepository(PaginatedRepository):
             new_cards = [c for c in cards if c.status == "new"]
 
             # Apply limit to new cards
-            new_cards = new_cards[:self.new_card_limit]
+            new_cards = new_cards[: self.new_card_limit]
 
             # Reorder: review cards first, then new cards
-            cards = review_cards + new_cards[:limit - len(review_cards)]
+            cards = review_cards + new_cards[: limit - len(review_cards)]
 
         return cards
 
@@ -111,9 +111,7 @@ class MemoryCardRepository(PaginatedRepository):
         )
         # Count: review/learning due cards OR new cards
         stmt = stmt.where(
-            text(
-                "(status IN ('review', 'learning') AND fsrs_due <= now()) OR status = 'new'"
-            )
+            text("(status IN ('review', 'learning') AND fsrs_due <= now()) OR status = 'new'")
         )
         result = await self.session.execute(stmt)
         return result.scalar() or 0
@@ -201,6 +199,7 @@ class MemoryCardRepository(PaginatedRepository):
             new_due: New due date
             scheduled_days: Days until next review
             last_review_date: When the review was actually submitted
+
         """
         from sqlalchemy import update
 
@@ -249,7 +248,8 @@ class MemoryCardRepository(PaginatedRepository):
 
         Returns dict with card, review_log, and mastery_updated keys.
         """
-        from sqlalchemy import update, select
+        from sqlalchemy import update
+
         from src.shared import get_logger
 
         logger = get_logger("memory")
@@ -310,9 +310,7 @@ class MemoryCardRepository(PaginatedRepository):
                 WHERE user_id = :uid AND card_id = :cid
                 """
             )
-            stats_result = await self.session.execute(
-                stats_stmt, {"uid": user_id, "cid": card_id}
-            )
+            stats_result = await self.session.execute(stats_stmt, {"uid": user_id, "cid": card_id})
             row = stats_result.fetchone()
             total_reviews = row[0] or 0
             successful_reviews = row[1] or 0
@@ -418,9 +416,7 @@ class ReviewLogRepository(PaginatedRepository):
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
-    async def count_reviews_for_concept(
-        self, user_id: UUID, concept_id: UUID
-    ) -> tuple[int, int]:
+    async def count_reviews_for_concept(self, user_id: UUID, concept_id: UUID) -> tuple[int, int]:
         """Return (total, successful) reviews for all cards linked to concept_id."""
         stmt = text(
             """
@@ -445,6 +441,7 @@ class ReviewLogRepository(PaginatedRepository):
 
         Returns:
             Dict with total_reviews, successful_reviews, avg_rating
+
         """
         from sqlalchemy import func
 

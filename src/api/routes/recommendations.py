@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict
 from src.api.routes.auth import get_current_user_id_dependency as get_current_user_id
 from src.api.routes.sessions import resolve_topic
 from src.shared import get_logger
-from src.shared.database import get_db_session, get_db_session_for_user
+from src.shared.database import get_db_session_for_user
 
 router = APIRouter(prefix="/recommendations", tags=["Recommendations"])
 logger = get_logger("recommendations")

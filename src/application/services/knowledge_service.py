@@ -4,7 +4,7 @@
 import time
 from uuid import UUID
 
-from sqlalchemy import select, update, text
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.infrastructure.database.models import Job, Source

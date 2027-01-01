@@ -431,8 +431,7 @@ async def get_review_stats(
     async with get_db_session_for_user(current_user_id) as session:
         review_repo = ReviewLogRepository(session)
         stats = await review_repo.get_review_stats(
-            UUID(current_user_id),
-            UUID(topic_id) if topic_id else None
+            UUID(current_user_id), UUID(topic_id) if topic_id else None
         )
 
     return ReviewStatsResponse(

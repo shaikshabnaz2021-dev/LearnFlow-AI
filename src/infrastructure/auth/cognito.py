@@ -25,6 +25,11 @@ from src.shared.exceptions import (
     ValidationError,
 )
 
+# Forward reference for LocalDevAuth
+try:
+    from src.infrastructure.auth.local_dev import LocalDevAuth
+except ImportError:
+    LocalDevAuth = None  # type: ignore[assignment,misc]
 
 logger = get_logger("cognito")
 
@@ -141,17 +146,15 @@ class CognitoAuth:
             if not value
         ]
         if missing:
-            raise ConfigurationError(
-                "Cognito is not configured; missing: " + ", ".join(missing)
-            )
+            raise ConfigurationError("Cognito is not configured; missing: " + ", ".join(missing))
 
     def _secret_hash(self, username: str) -> str:
         """Cognito SECRET_HASH for a confidential client (RFC 2104 HMAC-SHA256)."""
-        message = f"{username}{self.client_id}".encode("utf-8")
+        message = f"{username}{self.client_id}".encode()
         digest = hmac.new(self.client_secret.encode("utf-8"), message, hashlib.sha256).digest()
         return base64.b64encode(digest).decode("ascii")
 
-    def _boto_client(self):  # noqa: ANN202 - boto3 client type is dynamic
+    def _boto_client(self):
         """Create a cognito-idp SDK client (boto3 is a declared dependency)."""
         import boto3
 
@@ -300,7 +303,7 @@ class CognitoAuth:
 
         try:
             client.sign_up(**params)
-        except Exception as e:  # noqa: BLE001 - botocore ClientError mapping
+        except Exception as e:
             name = getattr(e, "response", {}).get("Error", {}).get("Code", "")
             if name == "UsernameExistsException":
                 raise DuplicateResourceError("User", "email") from e
@@ -335,9 +338,7 @@ class CognitoAuth:
             params["SecretHash"] = self._secret_hash(email)
         self._boto_client().forgot_password(**params)
 
-    async def confirm_forgot_password(
-        self, email: str, code: str, password: str
-    ) -> dict[str, Any]:
+    async def confirm_forgot_password(self, email: str, code: str, password: str) -> dict[str, Any]:
         """Confirm the Cognito ForgotPassword flow and authenticate."""
         self._require_client_config()
         params: dict[str, Any] = {
@@ -350,24 +351,19 @@ class CognitoAuth:
             params["SecretHash"] = self._secret_hash(email)
         try:
             self._boto_client().confirm_forgot_password(**params)
-        except Exception as e:  # noqa: BLE001 - botocore ClientError mapping
+        except Exception as e:
             name = getattr(e, "response", {}).get("Error", {}).get("Code", "")
-            raise AuthenticationError(
-                f"Cognito password reset failed: {name or e!s}"
-            ) from e
+            raise AuthenticationError(f"Cognito password reset failed: {name or e!s}") from e
         return await self.initiate_auth(email, password)
 
-    async def verify_user_attributes(
-        self, email: str, attributes: dict[str, Any]
-    ) -> None:
+    async def verify_user_attributes(self, email: str, attributes: dict[str, Any]) -> None:
         """Email verification is performed through the Cognito hosted UI."""
         raise NotImplementedError("Email verification uses the Cognito hosted UI")
 
 
-
 # Global instance
 _cognito_auth: CognitoAuth | None = None
-_local_dev_auth: "LocalDevAuth | None" = None  # type: ignore[name-defined]
+_local_dev_auth: LocalDevAuth | None = None
 
 
 def get_cognito_auth() -> "CognitoAuth | LocalDevAuth":
@@ -400,9 +396,7 @@ def validate_auth_configuration() -> None:
     local_mode = bool(settings.AUTH_LOCAL_DEV_MODE)
 
     if local_mode and environment == "production":
-        raise ConfigurationError(
-            "AUTH_LOCAL_DEV_MODE must be disabled in production environments"
-        )
+        raise ConfigurationError("AUTH_LOCAL_DEV_MODE must be disabled in production environments")
 
     if environment == "production":
         missing = [
@@ -416,15 +410,13 @@ def validate_auth_configuration() -> None:
         ]
         if missing:
             raise ConfigurationError(
-                "Authentication is not configured for production; missing: "
-                + ", ".join(missing)
+                "Authentication is not configured for production; missing: " + ", ".join(missing)
             )
     elif local_mode:
         logger.warning(
             "AUTH_LOCAL_DEV_MODE is active: signup/login use the local "
             "development auth provider, not AWS Cognito"
         )
-
 
 
 # Dependency for FastAPI

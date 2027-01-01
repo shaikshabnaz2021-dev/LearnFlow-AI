@@ -117,7 +117,6 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
-
 @asynccontextmanager
 async def get_db_session_for_user(user_id: str | None = None) -> AsyncGenerator[AsyncSession, None]:
     """Get a database session with tenant GUC set for the given user_id.

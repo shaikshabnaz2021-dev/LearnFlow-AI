@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select, update, text
+from sqlalchemy import select, text, update
 
 from src.infrastructure.database.models import Job, OutboxEvent, ProcessedEvent
 from src.infrastructure.repositories.base import PaginatedRepository
@@ -55,7 +55,8 @@ class JobRepository(PaginatedRepository[Job]):
         # any occurrence of the same string value elsewhere in the JSON.
         stmt = (
             select(Job)
-            .where(text("(payload->>'source_id')::text = :sid")).bindparams(sid=str(source_id))
+            .where(text("(payload->>'source_id')::text = :sid"))
+            .bindparams(sid=str(source_id))
             .order_by(Job.created_at.desc())
             .limit(1)
         )

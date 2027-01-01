@@ -291,7 +291,9 @@ class OllamaProvider(ModelProvider):
 
         except httpx.HTTPStatusError as e:
             logger.error("Ollama HTTP error", status=e.response.status_code)
-            raise ProviderUnavailableError(f"Ollama error (HTTP {e.response.status_code}): {e.response.text}")
+            raise ProviderUnavailableError(
+                f"Ollama error (HTTP {e.response.status_code}): {e.response.text}"
+            )
         except Exception as e:
             logger.error("Ollama error", error=str(e))
             raise ProviderUnavailableError(f"Ollama error: {e!s}")
@@ -383,7 +385,11 @@ class GeminiProvider(ModelProvider):
                 else:
                     user_messages.append(msg["content"])
 
-            full_prompt = f"{system_prompt}\n\n{' '.join(user_messages)}" if system_prompt else "\n".join(user_messages)
+            full_prompt = (
+                f"{system_prompt}\n\n{' '.join(user_messages)}"
+                if system_prompt
+                else "\n".join(user_messages)
+            )
 
             response = await gemini_model.generate_content_async(
                 full_prompt,
@@ -398,7 +404,11 @@ class GeminiProvider(ModelProvider):
             # Extract text content
             content = ""
             if response.candidates and response.candidates[0].content:
-                content = response.candidates[0].content.parts[0].text if response.candidates[0].content.parts else ""
+                content = (
+                    response.candidates[0].content.parts[0].text
+                    if response.candidates[0].content.parts
+                    else ""
+                )
 
             # Estimate tokens (Gemini doesn't return exact counts in all cases)
             input_tokens = len(full_prompt) // 4  # rough estimate
@@ -411,7 +421,9 @@ class GeminiProvider(ModelProvider):
                 output_tokens=output_tokens,
                 latency_ms=latency_ms,
                 cost_usd=self.estimate_cost(model, input_tokens, output_tokens),
-                finish_reason=response.candidates[0].finish_reason.name if response.candidates else "stop",
+                finish_reason=response.candidates[0].finish_reason.name
+                if response.candidates
+                else "stop",
             )
 
         except Exception as e:
@@ -438,7 +450,11 @@ class GeminiProvider(ModelProvider):
                 else:
                     user_messages.append(msg["content"])
 
-            full_prompt = f"{system_prompt}\n\n{' '.join(user_messages)}" if system_prompt else "\n".join(user_messages)
+            full_prompt = (
+                f"{system_prompt}\n\n{' '.join(user_messages)}"
+                if system_prompt
+                else "\n".join(user_messages)
+            )
 
             stream = await gemini_model.generate_content_async(
                 full_prompt,
@@ -538,7 +554,9 @@ class ModelGateway:
             logger.info("Gemini provider initialized")
 
         if not self.providers:
-            raise ConfigurationError("No model providers configured. Set OPENAI_API_KEY, OLLAMA_BASE_URL, or GEMINI_API_KEY.")
+            raise ConfigurationError(
+                "No model providers configured. Set OPENAI_API_KEY, OLLAMA_BASE_URL, or GEMINI_API_KEY."
+            )
 
     def _resolve_model(self, capability: str) -> tuple[str, str]:
         """Resolve capability to provider and model based on settings."""
@@ -547,12 +565,14 @@ class ModelGateway:
             provider_name = settings.LLM_PROVIDER
             if provider_name == "ollama":
                 return "ollama", settings.OLLAMA_MODEL
-            elif provider_name == "gemini":
+            if provider_name == "gemini":
                 if not settings.GEMINI_ENABLED or not settings.GEMINI_API_KEY:
-                    logger.warning("Gemini requested but not enabled/configured, falling back to Ollama")
+                    logger.warning(
+                        "Gemini requested but not enabled/configured, falling back to Ollama"
+                    )
                     return "ollama", settings.OLLAMA_MODEL
                 return "gemini", settings.GEMINI_MODEL
-            elif provider_name == "openai":
+            if provider_name == "openai":
                 if not settings.OPENAI_API_KEY:
                     logger.warning("OpenAI requested but not configured, falling back to Ollama")
                     return "ollama", settings.OLLAMA_MODEL
@@ -561,9 +581,11 @@ class ModelGateway:
             provider_name = settings.EMBEDDING_PROVIDER
             if provider_name == "ollama":
                 return "ollama", settings.OLLAMA_EMBED_MODEL
-            elif provider_name == "openai":
+            if provider_name == "openai":
                 if not settings.OPENAI_API_KEY:
-                    logger.warning("OpenAI embeddings requested but not configured, falling back to Ollama")
+                    logger.warning(
+                        "OpenAI embeddings requested but not configured, falling back to Ollama"
+                    )
                     return "ollama", settings.OLLAMA_EMBED_MODEL
                 return "openai", settings.OPENAI_EMBEDDING_MODEL
 
@@ -676,7 +698,11 @@ class ModelGateway:
     def estimate_cost(self, capability: str, input_tokens: int, output_tokens: int = 0) -> float:
         """Estimate cost for a capability."""
         _, model = self._resolve_model(capability)
-        provider_name = settings.LLM_PROVIDER if capability.startswith("text-gen") else settings.EMBEDDING_PROVIDER
+        provider_name = (
+            settings.LLM_PROVIDER
+            if capability.startswith("text-gen")
+            else settings.EMBEDDING_PROVIDER
+        )
         provider = self._get_provider(provider_name)
         return provider.estimate_cost(model, input_tokens, output_tokens)
 

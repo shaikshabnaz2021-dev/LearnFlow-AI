@@ -273,6 +273,7 @@ class SourceService:
     async def _create_import_job(self, source: Source, source_type: str) -> Job:
         """Create import job for source processing."""
         import time as _time
+
         # Determine job type based on source type
         job_type_map = {
             "youtube": "ingest_extract",

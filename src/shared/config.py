@@ -72,8 +72,12 @@ class Settings(BaseSettings):
 
     # Provider Selection
     # Independent selectors for generation and embedding providers
-    LLM_PROVIDER: str = Field(default="ollama", description="Generation provider: ollama|openai|gemini")
-    EMBEDDING_PROVIDER: str = Field(default="ollama", description="Embedding provider: ollama|openai")
+    LLM_PROVIDER: str = Field(
+        default="ollama", description="Generation provider: ollama|openai|gemini"
+    )
+    EMBEDDING_PROVIDER: str = Field(
+        default="ollama", description="Embedding provider: ollama|openai"
+    )
 
     # OpenAI (optional cloud provider)
     OPENAI_API_KEY: str | None = None
@@ -83,12 +87,18 @@ class Settings(BaseSettings):
     OPENAI_EMBEDDING_DIMENSIONS: int = 1536
 
     # Ollama (local provider - default for both generation and embeddings)
-    OLLAMA_BASE_URL: str = Field(default="http://host.docker.internal:11434", description="Ollama API base URL")
+    OLLAMA_BASE_URL: str = Field(
+        default="http://host.docker.internal:11434", description="Ollama API base URL"
+    )
     OLLAMA_MODEL: str = Field(default="qwen2.5:3b", description="Ollama generation model")
-    OLLAMA_EMBED_MODEL: str = Field(default="nomic-embed-text", description="Ollama embedding model")
+    OLLAMA_EMBED_MODEL: str = Field(
+        default="nomic-embed-text", description="Ollama embedding model"
+    )
 
     # Gemini (optional cloud provider - requires explicit enable)
-    GEMINI_ENABLED: bool = Field(default=False, description="Enable Gemini provider (requires API key)")
+    GEMINI_ENABLED: bool = Field(
+        default=False, description="Enable Gemini provider (requires API key)"
+    )
     GEMINI_API_KEY: str | None = None
     GEMINI_MODEL: str = Field(default="gemini-1.5-flash", description="Gemini generation model")
 
