@@ -590,8 +590,10 @@ class FSRSService:
             stability=card.fsrs_stability / 1000.0,  # Stored as ms * 1000
             difficulty=card.fsrs_difficulty,
             due=card.fsrs_due,
-            last_review_date=(lambda v: v if isinstance(v, datetime) else None)(
+            last_review_date=(
                 getattr(card, "fsrs_last_review", None)
+                if isinstance(getattr(card, "fsrs_last_review", None), datetime)
+                else None
             ),
             reps=card.fsrs_reps,
             lapses=card.fsrs_lapses,

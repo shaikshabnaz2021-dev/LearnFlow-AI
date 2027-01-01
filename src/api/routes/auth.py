@@ -633,3 +633,4 @@ async def delete_account(
 async def logout() -> dict:
     """Logout endpoint - client should remove tokens."""
     return {"message": "Logged out successfully. Please remove tokens from client storage."}
+

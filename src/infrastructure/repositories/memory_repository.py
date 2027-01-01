@@ -208,17 +208,14 @@ class MemoryCardRepository(PaginatedRepository):
         # Derive status from FSRS output:
         # - state 0 (new), 1 (learning), 3 (relearning) → status = "learning"
         # - state 2 (review) with interval >= 1 → status = "review"
-        if scheduled_days >= 1:
-            new_status = "review"
-        else:
-            new_status = "learning"
+        new_status = "review" if scheduled_days >= 1 else "learning"
 
         stmt = (
             update(MemoryCard)
             .where(MemoryCard.id == card_id, MemoryCard.user_id == user_id)
             .values(
                 fsrs_stability=new_stability,
-                fsrs_difficulty=max(0, min(10, round(new_difficulty))),
+                fsrs_difficulty=max(0, min(10, new_difficulty)),
                 fsrs_due=new_due,
                 fsrs_last_review=now,
                 fsrs_reps=MemoryCard.fsrs_reps + 1,

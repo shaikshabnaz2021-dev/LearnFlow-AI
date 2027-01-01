@@ -23,6 +23,7 @@ class LearnFlowError(Exception):
         status_code: int = 500,
         details: dict[str, Any] | None = None,
         validation_errors: list[dict[str, Any]] | None = None,
+        **kwargs: Any,
     ):
         self.message = message
         self.error_code = error_code
