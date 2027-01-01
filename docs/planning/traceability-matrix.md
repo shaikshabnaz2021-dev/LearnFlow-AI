@@ -121,3 +121,16 @@ Codex status values: `Not started` â†’ `Mock-build` â†’ `API-wired` â†’ `Screens
 | Subscription & Billing (dev mode) | UI: streamlit_app/app_pages/subscription_billing.py Â· API: GET /api/v1/auth/me/limits (501 path recorded) Â· Tests: tests/unit/streamlit_app/test_billing.py |
 | FSRS scheduling | API: POST /api/v1/memory/cards/{id}/review Â· DB: memory_cards.fsrs_* + fsrs_scheduled_days (migration 015) Â· Tests: tests/unit/m3/test_m3_acceptance.py (rating/lapse/null-vs-zero/cross-topic) |
 | RLS tenant isolation | DB: migration 010 (inline rls_safe_user_id() policies; users keyed on id) Â· Tests: cross-tenant 404 cases in tests/unit/m3 and live evidence |
+
+## M3 Final Unblock Pass — traceability additions (2027-01-01)
+| Item | Value |
+| --- | --- |
+| Milestone ticket | LEARNFLOW-17 (In Progress until integrated live acceptance passes) |
+| Backend branch/PR | `feat/m3-final-unblock-backend` — PR #34 — worker dependency pins + both worker image rebuilds, exact-JSON source-status matching with tenant filtering, `/users/me` alias (MEDIUM-4), due-queue future-card filter fix, retry idempotency + LearnFlowError fix, live retry/dead-letter evidence, Alembic graph proof with OD-6 migration 013 left unapplied by this pass |
+| UI branch/PR | `feat/m3-final-unblock-ui` — PR #35 — Smart Revision registration restore (f4faf7e), live API connectivity fixes, fixture-free authenticated Playwright (9/9 checks), 24 populated screenshots at 1440/768/375 |
+| UI evidence | `.agents/tasks/m3-final-unblock-ui/{report.md, playwright.log, requests.log, persistence.log, verification.log, screenshots/}` |
+| Backend evidence | `acceptance-evidence/m3-final-unblock/` (this pass) and `acceptance-evidence/prior-wave/` (provenance-labeled prior-wave outputs) |
+| Consolidated report | `docs/reports/m3-final-unblock-evidence.md` |
+| Design review (Track B) | `docs/reviews/m3-final-unblock/stitch-consistency-review.md` — Figma promotion remains pending per ADR-011 gate; no new design features introduced |
+| Prior merged PRs | #30 (backend closure), #31 (UI/API integration), #32 (acceptance evidence package) |
+| Merge gates | PRs #34/#35 open; merging, OD-6 shared-DB application, and deployment require explicit user approval |
