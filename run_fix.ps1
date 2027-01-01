@@ -1,0 +1,1 @@
+& "C:\Users\admin\.local\bin\python3.12" fix_auth_newlines.py
