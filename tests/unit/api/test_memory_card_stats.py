@@ -18,7 +18,7 @@ async def test_memory_card_stats_count_statuses(monkeypatch):
     async def database_session():
         yield session
 
-    monkeypatch.setattr(memory, "get_db_session", database_session)
+    monkeypatch.setattr(memory, "get_db_session_for_user", database_session)
     user_id = str(uuid4())
     result = await memory.get_memory_card_stats(MagicMock(), user_id)
 

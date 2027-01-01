@@ -6,7 +6,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import text as sql_text, update as sql_update
+from sqlalchemy import text as sql_text
+from sqlalchemy import update as sql_update
 
 from src.api.schemas.auth import (
     EmailVerificationRequest,
@@ -370,8 +371,7 @@ async def update_profile(
     update_data: UserProfileUpdateRequest,
     user_id: str = Depends(get_current_user_id_dependency),
 ) -> UserProfileResponse:
-    """Update only the supplied profile fields, including nested study preferences.
-
+    """Update only the supplied profile fields, including nested study preferences."""
     from src.infrastructure.database.models import User
 
     logger.info("Profile update requested", user_id=user_id)
@@ -633,4 +633,3 @@ async def delete_account(
 async def logout() -> dict:
     """Logout endpoint - client should remove tokens."""
     return {"message": "Logged out successfully. Please remove tokens from client storage."}
-
