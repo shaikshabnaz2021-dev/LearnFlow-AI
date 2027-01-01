@@ -142,20 +142,27 @@ class LocalDevAuth:
         from src.infrastructure.database.models import User
 
         # get_db_session_for_user sets app.current_user_id for RLS on the users table.
-        async with get_db_session_for_user(user_id) as session:
-            existing = await session.execute(select(User).where(User.email == email))
-            if existing.scalar_one_or_none() is not None:
-                raise DuplicateResourceError("User", "email")
-            session.add(
-                User(
-                    id=uuid.UUID(user_id),
-                    email=email,
-                    full_name=attrs.get("full_name"),
-                    timezone=attrs.get("timezone") or "UTC",
-                    locale=attrs.get("locale") or "en-IN",
-                    weekly_time_budget_minutes=attrs.get("weekly_time_budget_minutes", 300),
+        from sqlalchemy.exc import IntegrityError as _IntegrityError
+
+        try:
+            async with get_db_session_for_user(user_id) as session:
+                existing = await session.execute(select(User).where(User.email == email))
+                if existing.scalar_one_or_none() is not None:
+                    raise DuplicateResourceError("User", "email")
+                session.add(
+                    User(
+                        id=uuid.UUID(user_id),
+                        email=email,
+                        full_name=attrs.get("full_name"),
+                        timezone=attrs.get("timezone") or "UTC",
+                        locale=attrs.get("locale") or "en-IN",
+                        weekly_time_budget_minutes=attrs.get("weekly_time_budget_minutes", 300),
+                    )
                 )
-            )
+        except _IntegrityError as exc:
+            if getattr(exc.orig, "sqlstate", None) == "23505" or "uk_users_email" in str(exc):
+                raise DuplicateResourceError("User", "email")
+            raise
 
         self._users[email] = {"user_id": user_id, "password": _hash_password(password)}
         logger.info("Local dev signup completed", email=email)
