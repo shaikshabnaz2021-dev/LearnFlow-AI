@@ -1,7 +1,7 @@
 # LearnFlow AI - Analytics Routes
 # Learning Analytics API endpoints
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -30,7 +30,7 @@ from src.infrastructure.repositories.memory_repository import (
 )
 from src.infrastructure.repositories.source_repository import SourceRepository
 from src.shared import get_logger
-from src.shared.database import get_db_session, get_db_session_for_user
+from src.shared.database import get_db_session_for_user
 
 router = APIRouter(prefix="/analytics", tags=["Learning Analytics"])
 logger = get_logger("analytics")
@@ -231,8 +231,7 @@ async def get_learning_history(
     logger.debug("Learning history requested", user_id=current_user_id, limit=limit, offset=offset)
 
     async with get_db_session_for_user(current_user_id) as session:
-        from sqlalchemy import select, func, text
-        from src.infrastructure.database.models import FocusSession, MemoryCard, ReviewLog, Source
+        from sqlalchemy import text
 
         uid = UUID(current_user_id)
 
@@ -305,8 +304,7 @@ async def get_streaks(
     logger.debug("Streak data requested", user_id=current_user_id)
 
     async with get_db_session_for_user(current_user_id) as session:
-        from sqlalchemy import text, func
-        from datetime import date, timedelta
+        from sqlalchemy import text
 
         uid = UUID(current_user_id)
 
@@ -427,8 +425,7 @@ async def get_mastery_summary(
     logger.debug("Mastery summary requested", user_id=current_user_id)
 
     async with get_db_session_for_user(current_user_id) as session:
-        from sqlalchemy import text, func, select
-        from src.infrastructure.database.models import Source, Concept, MemoryCard, ConceptMasterySnapshot
+        from sqlalchemy import text
 
         uid = UUID(current_user_id)
 
@@ -486,7 +483,8 @@ async def get_memory_card_stats(
     logger.debug("Memory card stats requested", user_id=current_user_id)
 
     async with get_db_session_for_user(current_user_id) as session:
-        from sqlalchemy import select, func
+        from sqlalchemy import func, select
+
         from src.infrastructure.database.models import MemoryCard
 
         uid = UUID(current_user_id)

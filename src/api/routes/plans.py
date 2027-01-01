@@ -38,19 +38,21 @@ from src.infrastructure.repositories.plan_repository import (
     StudyPlanRepository,
 )
 from src.shared import get_logger
-from src.shared.database import get_db_session, get_db_session_for_user
+from src.shared.database import get_db_session_for_user
 
 router = APIRouter(prefix="/plans", tags=["Study Coach"])
 logger = get_logger("plans")
 
 
-async def get_plan_service() -> PlanService:
+async def get_plan_service(current_user_id: str = Depends(get_current_user_id)) -> PlanService:
     """Get plan service instance with dependencies."""
     async with get_db_session_for_user(current_user_id) as session:
         yield PlanService(session)
 
 
-async def get_focus_service() -> FocusSessionService:
+async def get_focus_service(
+    current_user_id: str = Depends(get_current_user_id),
+) -> FocusSessionService:
     """Get focus session service instance."""
     async with get_db_session_for_user(current_user_id) as session:
         yield FocusSessionService()
@@ -79,7 +81,7 @@ async def create_study_plan(
             goals=plan_data.goals or [],
             start_date=plan_data.start_date,
             end_date=plan_data.end_date,
-            weekly_availability=plan_data.weekly_availability or {},
+            weekly_availability=plan_data.weekly_availability.model_dump(mode="json"),
             session_duration_minutes=plan_data.session_duration_minutes or 30,
             status="active",
         )
@@ -729,6 +731,3 @@ def _generate_ics(plan) -> str:
 
     lines.append("END:VCALENDAR")
     return "\r\n".join(lines)
-
-
-
