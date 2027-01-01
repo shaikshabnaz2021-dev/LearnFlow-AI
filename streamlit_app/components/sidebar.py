@@ -27,6 +27,10 @@ def _due_count() -> int:
 
 _SIDEBAR_CSS = """
 <style>
+/* Keep the light sidebar label readable on the idle button. */
+.st-key-sidebar_sign_out button:not(:hover, :active) {
+    background-color: var(--lf-primary-container) !important;
+}
 /* Active page indicator: highlight the current nav link */
 [data-testid="stSidebarNav"] a[aria-current="page"] {
     background-color: var(--lf-primary-container) !important;
@@ -76,7 +80,7 @@ def render_sidebar(*, show_due: bool = True) -> None:
         )
 
         st.caption(st.session_state.get("auth_email", "Signed in"))
-        if st.button("Sign out", width="stretch"):
+        if st.button("Sign out", key="sidebar_sign_out", width="stretch"):
             st.session_state.pop("access_token", None)
             st.session_state.pop("refresh_token", None)
             st.session_state.pop("auth_email", None)
