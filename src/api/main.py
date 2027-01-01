@@ -28,6 +28,7 @@ from src.api.routes import (
     recommendations,
     sessions,
     sources,
+    users,
     visual,
     webhooks,
 )
@@ -176,6 +177,7 @@ def create_app() -> FastAPI:
     app.include_router(webhooks.router, prefix=settings.API_PREFIX)
     app.include_router(sessions.router, prefix=settings.API_PREFIX)
     app.include_router(recommendations.router, prefix=settings.API_PREFIX)
+    app.include_router(users.router, prefix=settings.API_PREFIX)
     # TODO: add jobs, admin routers
 
     return app

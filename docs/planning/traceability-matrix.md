@@ -103,3 +103,34 @@ Chain: `PRD FR-ID → Jira Epic/Story → Stitch export → Figma screen → API
 
 Stitch status values: `Not started` → `Exploration` → `Review` → `Figma-promoted` → `Figma-approved`
 Codex status values: `Not started` → `Mock-build` → `API-wired` → `Screenshot-verified` → `Complete`
+
+## M3 Live Acceptance — screen & API traceability additions (2026-12-31)
+
+| Chain item | Value |
+| --- | --- |
+| Milestone ticket | LEARNFLOW-17 (In Progress) — parent LEARNFLOW-3 |
+| Supersession | LEARNFLOW-24 → Done, superseded by LEARNFLOW-26 (Done) |
+| Backend PR | #30 fix/m3-functional-blockers @ d4ec6a5 |
+| UI PR | #31 fix/m3-ui-api-integration @ 973dc95 |
+| Evidence PR | #32 test/m3-live-acceptance @ 2189794 |
+| Dashboard screen | Stitch export: docs/ui-reference/stitch-dashboard/learnflow_ai_main_dashboard · Figma frame: pending promotion (ADR-011) · UI: streamlit_app dashboard components (PR #31 hardening) |
+| Active Recall Coach | Stitch export: pending (reuses Today's Learning pattern per ADR-011 exception) · Figma: pending · UI: streamlit_app/app_pages/active_recall*.py · API: POST /api/v1/exercises/free-recall/evaluate · DB: exercise_attempts, review_logs, concept_mastery_snapshots · Tests: tests/unit/api/test_recall_scoring.py, tests/unit/streamlit_app/test_recall.py |
+| Learning History | UI: streamlit_app/app_pages/learning_history.py · API: GET /api/v1/analytics/sessions/history · DB: focus_sessions, review_logs · Tests: tests/unit/streamlit_app/test_history.py |
+| Memory Analytics | UI: streamlit_app/app_pages/memory_analytics.py · API: GET /api/v1/analytics/recall-trends · DB: memory_cards, concept_mastery_snapshots · Tests: tests/unit/streamlit_app/test_analytics.py |
+| Profile & Settings | UI: streamlit_app/app_pages/profile_settings.py · API: GET/PATCH /api/v1/auth/me · DB: users (full_name, timezone, locale, weekly_time_budget_minutes, learning_goals, interests, preferred_depth) · Tests: tests/unit/m3/test_auth_fixes.py, tests/unit/streamlit_app/test_profile.py |
+| Subscription & Billing (dev mode) | UI: streamlit_app/app_pages/subscription_billing.py · API: GET /api/v1/auth/me/limits (501 path recorded) · Tests: tests/unit/streamlit_app/test_billing.py |
+| FSRS scheduling | API: POST /api/v1/memory/cards/{id}/review · DB: memory_cards.fsrs_* + fsrs_scheduled_days (migration 015) · Tests: tests/unit/m3/test_m3_acceptance.py (rating/lapse/null-vs-zero/cross-topic) |
+| RLS tenant isolation | DB: migration 010 (inline rls_safe_user_id() policies; users keyed on id) · Tests: cross-tenant 404 cases in tests/unit/m3 and live evidence |
+
+## M3 Final Unblock Pass � traceability additions (2027-01-01)
+| Item | Value |
+| --- | --- |
+| Milestone ticket | LEARNFLOW-17 (In Progress until integrated live acceptance passes) |
+| Backend branch/PR | `feat/m3-final-unblock-backend` � PR #34 � worker dependency pins + both worker image rebuilds, exact-JSON source-status matching with tenant filtering, `/users/me` alias (MEDIUM-4), due-queue future-card filter fix, retry idempotency + LearnFlowError fix, live retry/dead-letter evidence, Alembic graph proof with OD-6 migration 013 left unapplied by this pass |
+| UI branch/PR | `feat/m3-final-unblock-ui` � PR #35 � Smart Revision registration restore (f4faf7e), live API connectivity fixes, fixture-free authenticated Playwright (9/9 checks), 24 populated screenshots at 1440/768/375 |
+| UI evidence | `.agents/tasks/m3-final-unblock-ui/{report.md, playwright.log, requests.log, persistence.log, verification.log, screenshots/}` |
+| Backend evidence | `acceptance-evidence/m3-final-unblock/` (this pass) and `acceptance-evidence/prior-wave/` (provenance-labeled prior-wave outputs) |
+| Consolidated report | `docs/reports/m3-final-unblock-evidence.md` |
+| Design review (Track B) | `docs/reviews/m3-final-unblock/stitch-consistency-review.md` � Figma promotion remains pending per ADR-011 gate; no new design features introduced |
+| Prior merged PRs | #30 (backend closure), #31 (UI/API integration), #32 (acceptance evidence package) |
+| Merge gates | PRs #34/#35 open; merging, OD-6 shared-DB application, and deployment require explicit user approval |
