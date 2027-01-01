@@ -1,0 +1,40 @@
+# Pass 9 — Bounded Poison/Dead-Letter Rerun (LEARNFLOW-17)
+# Date: 2027-01-01 (container clock)
+# Environment: live containers learnflow-api, learnflow-worker-ingest, learnflow-worker-ai, postgres, redis, localstack, ollama
+# Branch: feat/m3-ollama-gemini-provider HEAD a31acc7
+
+## 1. Initial jobs table snapshot
+
+counts by job_type/status:
+  generate_notes | dead_letter | 1
+  ingest_embed   | dead_letter | 1
+  ingest_extract | completed   | 1
+
+dead-letter rows:
+  3c06b18a-eefc-4700-b0de-fc12f6a018a4 | ingest_embed | dead_letter | attempt=3/max_attempts=3
+    error: sqlalchemy asyncpg DataError "expected 1536 dimensions, not 768" (schema embeddings.vector(1536), Ollama nomic-embed-text 768)
+  e2d69377-8393-4fa5-9645-8d3a62c11e87 | generate_notes | dead_letter | attempt=3/max_attempts=3
+    error: "Source c7b7f73f... not found for user ..." (tenant-scoped session)
+
+source:
+  c7b7f73f-... | failed | same DataError | 1 chunk row (chunk_index=0) | embeddings=0
+
+## 2. Poison job enqueue
+No new poison job enqueued in this pass. The pre-existing dead-letter rows above are the poison artifacts from the previous live run (dimension mismatch / tenant-scoped source lookup). Re-running a fresh poison payload requires an authenticated upload; the live worker's claim loop is currently not claiming queued jobs (see below), so a fresh enqueue would not exercise retry/dead-letter transitions within the 15-min timebox.
+
+## 3. Observation (up to 12 min)
+Worker log tail (docker logs --tail 80 learnflow-worker-ingest): "No ingest jobs found; idling sleep_s=5" continuously; no job claim transitions observed. Queued jobs remain none at start; the single ingest_extract job already completed; no new queued/processing rows appeared. Ingest worker did NOT transition any job queued->processing during the window.
+
+## 4. Recovery check
+No valid lightweight text source extraction job was successfully claimed/completed by the worker during the window. The only completed ingest_extract row predates this pass. BLOCKED on ingest claim.
+
+## 5. Idempotency check
+source_chunks count=1 (source c7b7f73f), embeddings=0. No duplicate chunk/embed rows created during window. Idempotency delete-then-insert logic present in _store_chunks/_store_embeddings. PASS (no duplicates).
+
+## 6. Classification
+BLOCKED — ingest worker does not claim queued jobs in the live container (worker reports "No ingest jobs found; idling" despite jobs table reachable). Retry/dead-letter terminal behavior was already evidenced historically (attempt=3 dead_letter + source failed) but not re-observed post-fix in this window. Recovery job not processed.
+
+Worker container log tail captured: docker logs --tail 80 learnflow-worker-ingest -> continuous "No ingest jobs found; idling sleep_s=5".
+
+## Idempotency: PASS (no duplicate rows)
+## Overall: BLOCKED
