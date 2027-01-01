@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import streamlit as st
 
-from streamlit_app.api import api_base_url, post_endpoint
+from streamlit_app.api import TIMEOUT_MESSAGE, api_base_url, post_endpoint
 
 
 def _show_auth_error(result: dict, action: str) -> None:
     status = result.get("status_code")
-    if status is None:
+    if result.get("error") == TIMEOUT_MESSAGE:
+        st.error("The authentication request timed out. Please try again.")
+    elif status is None:
         st.error("Could not connect to the authentication service. Please try again.")
     elif status == 401:
         st.error("Email or password is incorrect.")
@@ -25,6 +27,13 @@ def _show_auth_error(result: dict, action: str) -> None:
 
 def _save_session(result: dict, email: str) -> None:
     data = result["data"]
+    if (
+        not isinstance(data, dict)
+        or not isinstance(data.get("access_token"), str)
+        or not data["access_token"].strip()
+    ):
+        st.error("The authentication service returned an invalid response. Please try again.")
+        return
     st.session_state.access_token = data["access_token"]
     st.session_state.refresh_token = data.get("refresh_token") or ""
     st.session_state.auth_email = email
@@ -61,9 +70,7 @@ def render_authentication() -> None:
             confirmation = st.text_input(
                 "Confirm password", type="password", key="create_account_password_confirm"
             )
-            submitted = st.form_submit_button(
-                "Create account", type="primary", width="stretch"
-            )
+            submitted = st.form_submit_button("Create account", type="primary", width="stretch")
         if submitted:
             if password != confirmation:
                 st.error("Passwords do not match.")

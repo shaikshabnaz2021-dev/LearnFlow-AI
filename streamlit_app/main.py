@@ -13,7 +13,7 @@ for _path in (str(_REPO_ROOT), str(_APP_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from streamlit_app.api import api_base_url, get_learner_endpoint  # noqa: E402
+from streamlit_app.api import TIMEOUT_MESSAGE, api_base_url, get_learner_endpoint  # noqa: E402
 from streamlit_app.components.authentication import render_authentication  # noqa: E402
 from streamlit_app.components.sidebar import render_sidebar  # noqa: E402
 from streamlit_app.theme.styles import get_global_css  # noqa: E402
@@ -42,7 +42,8 @@ identity = (api_base_url(), sha256(st.session_state.access_token.encode()).diges
 checked, valid_until = st.session_state.get("_session_check", (None, 0))
 if checked != identity or monotonic() >= valid_until:
     st.session_state.pop("_session_check", None)
-    session = get_learner_endpoint(api_base_url(), "/auth/me")
+    with st.spinner("Verifying your session…"):
+        session = get_learner_endpoint(api_base_url(), "/auth/me")
     if session.get("status_code") == 401:
         st.session_state.pop("access_token", None)
         st.session_state.pop("refresh_token", None)
@@ -51,7 +52,12 @@ if checked != identity or monotonic() >= valid_until:
         render_authentication()
         st.stop()
     if not session["ok"]:
-        st.error("Couldn't verify your session with the learning service. Please refresh to retry.")
+        if session.get("error") == TIMEOUT_MESSAGE:
+            st.error("Session verification timed out. Please refresh to retry.")
+        else:
+            st.error(
+                "Couldn't verify your session with the learning service. Please refresh to retry."
+            )
         st.stop()
     st.session_state._session_check = (identity, monotonic() + 15)
 

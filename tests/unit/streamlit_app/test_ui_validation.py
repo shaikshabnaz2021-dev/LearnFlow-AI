@@ -1,17 +1,15 @@
 """Regression coverage for the Streamlit validation report, with no live API writes."""
 
-from pathlib import Path
 from unittest.mock import Mock
 from urllib.parse import parse_qs
 
 import httpx
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from streamlit_app import api
+from tests.unit.streamlit_app.app_test_helpers import signed_in_app
 
 pytestmark = pytest.mark.unit
-APP = Path(__file__).resolve().parents[3] / "streamlit_app/main.py"
 ACTIVITY = {
     "title": "Practice equations",
     "item_type": "study",
@@ -48,7 +46,7 @@ def routes(monkeypatch):
 
 
 def screen(page=None):
-    app = AppTest.from_file(APP, default_timeout=15)
+    app = signed_in_app()
     if page:
         app.switch_page(f"app_pages/{page}.py")
     app.run()

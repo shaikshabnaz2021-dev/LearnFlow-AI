@@ -67,7 +67,7 @@ def parse[T: BaseModel](response: dict[str, Any], schema: type[T]) -> T:
     if not isinstance(response, dict) or not response.get("ok"):
         status = response.get("status_code") if isinstance(response, dict) else None
         if status is None:
-            raise VaultError("The memory service could not be reached")
+            raise VaultError(api.transport_message(response, "memory"))
         if status >= 400:
             raise VaultError(f"HTTP {status}")
         raise VaultError("Invalid service response")

@@ -55,7 +55,7 @@ def parse[T: BaseModel](response: dict[str, Any], schema: type[T]) -> T:
     if not isinstance(response, dict) or not response.get("ok"):
         status = response.get("status_code") if isinstance(response, dict) else None
         if status is None:
-            raise RevisionError("The memory service could not be reached")
+            raise RevisionError(api.transport_message(response, "memory"))
         if status >= 400:
             raise RevisionError(f"HTTP {status}")
         raise RevisionError("Invalid service response")

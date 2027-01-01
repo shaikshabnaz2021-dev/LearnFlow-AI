@@ -1,20 +1,18 @@
 """LEARNFLOW-25 — Study Coach requests, fixture boundaries and page reruns."""
 
 import json
-from pathlib import Path
 from unittest.mock import Mock, call
 from uuid import UUID
 
 import httpx
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from streamlit_app import api
 from streamlit_app.coach import coach_api
 from streamlit_app.learning import LearningError
+from tests.unit.streamlit_app.app_test_helpers import signed_in_app
 
 pytestmark = pytest.mark.unit
-APP = Path(__file__).resolve().parents[3] / "streamlit_app" / "main.py"
 FLAG = "LEARNFLOW_COACH_DEV_FIXTURES"
 BASE = "https://coach.invalid/api/v1"
 TODAY = "/sessions/today"
@@ -69,8 +67,7 @@ def isolate(monkeypatch):
 
 
 def screen():
-    app = AppTest.from_file(str(APP), default_timeout=10).run()
-    assert not app.exception
+    app = signed_in_app()
     app.switch_page("app_pages/study_coach.py").run()
     assert not app.exception
     return app

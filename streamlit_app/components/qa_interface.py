@@ -123,31 +123,22 @@ def _handle_ask_error(result: dict[str, Any]) -> None:
     error_code = data.get("error_code") if isinstance(data, dict) else None
     retry_after = data.get("retry_after") if isinstance(data, dict) else None
 
-    if type(retry_after) is not int or retry_after < 0:
-        retry_after = None
+    retry = (
+        f"Please try again in **{retry_after}s**."
+        if type(retry_after) is int and retry_after > 0
+        else "Please try again later."
+    )
 
     if status == 429 or error_code == "QUOTA_EXHAUSTED":
-        detail = (
-            data.get("detail", "Daily AI generation quota exhausted.")
-            if isinstance(data, dict)
-            else "Quota exhausted."
-        )
-        msg = f"**Quota reached.** {detail}"
-        if retry_after:
-            msg += f"\n\nYou can try again in **{retry_after // 3600:.0f}h {(retry_after % 3600) // 60:.0f}m**."
-        st.warning(msg, icon="⏳")
+        st.warning(f"**Quota reached.** {retry}", icon="⏳")
         return
 
-    if status == 503 or error_code == "PROVIDER_UNAVAILABLE":
-        detail = (
-            data.get("detail", "AI provider temporarily unavailable.")
-            if isinstance(data, dict)
-            else "Provider down."
-        )
-        msg = f"**AI provider unavailable.** {detail}"
-        if retry_after:
-            msg += f"\n\nPlease try again in **{retry_after}s**."
-        st.error(msg, icon="🔌")
+    if status == 503 or error_code in (
+        "PROVIDER_UNAVAILABLE",
+        "PROVIDER_ERROR",
+        "PROVIDER_AUTH_FAILED",
+    ):
+        st.error(f"**AI provider unavailable.** {retry}", icon="🔌")
         return
 
     render_request_error(result, "Could not get an answer")

@@ -1,11 +1,9 @@
 """LEARNFLOW-20 — authenticated reads, fixture boundaries and review flow."""
 
 from datetime import UTC, datetime
-from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from streamlit_app import api
 from streamlit_app.components.revision_session import mastery_label
@@ -17,10 +15,10 @@ from streamlit_app.revision import (
     revision_api,
 )
 from streamlit_app.revision_fixtures import FixtureAPI
+from tests.unit.streamlit_app.app_test_helpers import signed_in_app
 
 pytestmark = pytest.mark.unit
 FLAG = "LEARNFLOW_REVISION_DEV_FIXTURES"
-APP = Path(__file__).resolve().parents[3] / "streamlit_app" / "main.py"
 BASE = "https://memory.invalid/api/v1"
 CARD = {
     "id": "ffffffff-ffff-4fff-bfff-ffffffffffff",
@@ -40,8 +38,7 @@ def isolate(monkeypatch):
 
 
 def screen():
-    app = AppTest.from_file(str(APP), default_timeout=10).run()
-    assert not app.exception
+    app = signed_in_app()
     app.switch_page("app_pages/smart_revision.py").run()
     assert not app.exception
     return app

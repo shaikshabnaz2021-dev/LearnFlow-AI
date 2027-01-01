@@ -1,21 +1,19 @@
 """LEARNFLOW-36 billing adapter, rendering and fixture isolation."""
 
-from pathlib import Path
-
 import httpx
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from streamlit_app import api
 from streamlit_app.billing import Meter, billing_api
+from tests.unit.streamlit_app.app_test_helpers import signed_in_app
 
 FLAG = "LEARNFLOW_BILLING_DEV_FIXTURES"
-APP = Path(__file__).resolve().parents[3] / "streamlit_app/main.py"
 
 
 @pytest.fixture(autouse=True)
 def live_by_default(monkeypatch):
     monkeypatch.delenv(FLAG, raising=False)
+    monkeypatch.setattr("streamlit_app.components.sidebar._due_count", lambda: 0)
 
 
 @pytest.fixture
@@ -43,7 +41,7 @@ def responses(monkeypatch, payloads):
 
 
 def screen():
-    app = AppTest.from_file(APP, default_timeout=30)
+    app = signed_in_app()
     app.switch_page("app_pages/subscription_billing.py").run()
     assert not app.exception
     return app
@@ -161,7 +159,7 @@ def test_bad_quota_retry_and_plan_limits(responses):
 def test_profile_links_to_billing_in_same_session(monkeypatch):
     monkeypatch.setenv("LEARNFLOW_PROFILE_DEV_FIXTURES", "sample")
     monkeypatch.setenv(FLAG, "empty")
-    app = AppTest.from_file(APP, default_timeout=30)
+    app = signed_in_app()
     app.switch_page("app_pages/profile_settings.py").run()
     assert not app.exception
     link = next(link for link in app.main.page_link if link.label == "View subscription")

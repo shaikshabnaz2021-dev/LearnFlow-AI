@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from streamlit_app.api import api_base_url, get_endpoint
+from streamlit_app.api import get_endpoint
 from streamlit_app.components.concept_viewer import render_concepts_list
 
 # Optional source filter passed from the Knowledge Bank page

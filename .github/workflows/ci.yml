@@ -193,7 +193,6 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/learnflow_test
       REDIS_URL: redis://localhost:6379/0
       ENVIRONMENT: testing
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4

@@ -83,7 +83,9 @@ def render_smart_revision(due_result: dict[str, Any] | None = None) -> None:
                     st.metric(status.title(), count)
 
         stats = stats_result.get("data") if stats_result.get("ok") else None
-        if isinstance(stats, dict):
+        if not isinstance(stats, dict):
+            st.warning("Review statistics are unavailable.")
+        else:
             total = stats.get("total_reviews")
             average = stats.get("avg_rating")
             if (

@@ -13,6 +13,7 @@ from streamlit_app import api
 from streamlit_app.learning import LearningError
 from streamlit_app.recall import Evaluation, RecallSession, mastery_label, recall_api
 from streamlit_app.recall_fixtures import FixtureAPI
+from tests.unit.streamlit_app.app_test_helpers import signed_in_app
 
 FLAG = "LEARNFLOW_RECALL_DEV_FIXTURES"
 
@@ -20,6 +21,7 @@ FLAG = "LEARNFLOW_RECALL_DEV_FIXTURES"
 @pytest.fixture(autouse=True)
 def live_by_default(monkeypatch):
     monkeypatch.delenv(FLAG, raising=False)
+    monkeypatch.setattr("streamlit_app.components.sidebar._due_count", lambda: 0)
 
 
 @pytest.mark.parametrize("value", [None, "true", "Sample", "sample ", "error", "1"])
@@ -261,9 +263,7 @@ def test_due_question_can_retry_unscored_answer(monkeypatch):
 
     monkeypatch.setattr(api, "get_learner_endpoint", get)
     monkeypatch.setattr(api, "post_endpoint", post)
-    app = AppTest.from_file(
-        Path(__file__).resolve().parents[3] / "streamlit_app/main.py", default_timeout=30
-    )
+    app = signed_in_app()
     app.switch_page("app_pages/active_recall_coach.py").run()
     app.text_area[0].set_value(" x ")
     app.form_submit_button[0].click().run()

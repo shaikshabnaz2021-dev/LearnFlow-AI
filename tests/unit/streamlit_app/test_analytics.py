@@ -1,13 +1,11 @@
 """Tests for memory analytics."""
 
-from pathlib import Path
-
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from streamlit_app import api
 from streamlit_app.analytics import analytics_api
 from streamlit_app.analytics_fixtures import FixtureAPI
+from tests.unit.streamlit_app.app_test_helpers import signed_in_app
 
 FLAG = "LEARNFLOW_ANALYTICS_DEV_FIXTURES"
 
@@ -15,12 +13,11 @@ FLAG = "LEARNFLOW_ANALYTICS_DEV_FIXTURES"
 @pytest.fixture(autouse=True)
 def live_by_default(monkeypatch):
     monkeypatch.delenv(FLAG, raising=False)
+    monkeypatch.setattr("streamlit_app.components.sidebar._due_count", lambda: 0)
 
 
 def screen():
-    app = AppTest.from_file(
-        Path(__file__).resolve().parents[3] / "streamlit_app/main.py", default_timeout=30
-    )
+    app = signed_in_app()
     app.switch_page("app_pages/memory_analytics.py").run()
     assert not app.exception
     return app

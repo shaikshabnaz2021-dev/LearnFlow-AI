@@ -11,6 +11,7 @@ import streamlit as st
 DEFAULT_API_PREFIX = "/api/v1"
 DEFAULT_API_ROOT = "http://127.0.0.1:8080"
 REQUEST_TIMEOUT_SECONDS = 10.0
+TIMEOUT_MESSAGE = "The request timed out"
 
 
 def api_root_url() -> str:
@@ -36,6 +37,19 @@ def _http_client() -> httpx.Client:
     return httpx.Client(timeout=REQUEST_TIMEOUT_SECONDS, http2=False)
 
 
+def _transport_failure(error: httpx.HTTPError | httpx.InvalidURL) -> dict[str, Any]:
+    """Return a safe message even for timeouts with no exception text."""
+    message = TIMEOUT_MESSAGE if isinstance(error, httpx.TimeoutException) else "Service offline"
+    return {"ok": False, "status_code": None, "data": None, "error": message}
+
+
+def transport_message(response: object, service: str) -> str:
+    """Preserve timeouts without forwarding arbitrary exception text to the learner."""
+    if isinstance(response, dict) and response.get("error") == TIMEOUT_MESSAGE:
+        return TIMEOUT_MESSAGE
+    return f"The {service} service could not be reached"
+
+
 def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]:
     try:
         response = _http_client().get(url, headers=headers)
@@ -44,10 +58,10 @@ def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]
         _http_client.clear()
         try:
             response = _http_client().get(url, headers=headers)
-        except httpx.HTTPError as error:
-            return {"ok": False, "status_code": None, "data": None, "error": str(error)}
-    except httpx.HTTPError as error:
-        return {"ok": False, "status_code": None, "data": None, "error": str(error)}
+        except (httpx.HTTPError, httpx.InvalidURL) as error:
+            return _transport_failure(error)
+    except (httpx.HTTPError, httpx.InvalidURL) as error:
+        return _transport_failure(error)
     if response.status_code != 200:
         if response.status_code == 401 and headers:
             st.session_state.pop("_session_check", None)
@@ -159,13 +173,13 @@ def _mutate(
             data=payload if form else None,
             json=None if form else payload,
         )
-    except httpx.HTTPError as error:
-        return {"ok": False, "status_code": None, "data": None, "error": str(error)}
+    except (httpx.HTTPError, httpx.InvalidURL) as error:
+        return _transport_failure(error)
     if response.status_code not in (200, 201, 202):
         if response.status_code == 401:
             st.session_state.pop("_session_check", None)
         problem = {}
-        if response.status_code in (400, 409, 422, 429, 503):
+        if response.status_code in (400, 409, 422, 429, 502, 503):
             try:
                 body = response.json()
             except ValueError:
@@ -193,4 +207,7 @@ def _mutate(
 
 def unreachable_alert(error: str) -> None:
     """Render the standard offline notice shown when the API cannot be reached."""
-    st.error("Could not connect to the learning service. Please try again.")
+    if error == TIMEOUT_MESSAGE:
+        st.error(f"{TIMEOUT_MESSAGE}. Please try again.")
+    else:
+        st.error("Could not connect to the learning service. Please try again.")
