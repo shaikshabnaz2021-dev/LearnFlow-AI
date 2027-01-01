@@ -330,7 +330,7 @@ async def test_evaluator_review_effects(monkeypatch, answer):
     db.add = Mock()
 
     @asynccontextmanager
-    async def connect():
+    async def connect(user_id):
         yield db
 
     due = datetime.now(UTC)
@@ -348,7 +348,7 @@ async def test_evaluator_review_effects(monkeypatch, answer):
         status="new",
     )
     snapshot = AsyncMock()
-    monkeypatch.setattr(exercises, "get_db_session", connect)
+    monkeypatch.setattr(exercises, "get_db_session_for_user", connect)
     monkeypatch.setattr(exercises.MemoryCardRepository, "get_by_id", AsyncMock(return_value=item))
     monkeypatch.setattr(
         exercises.ReviewLogRepository, "count_reviews_for_concept", AsyncMock(return_value=(1, 1))

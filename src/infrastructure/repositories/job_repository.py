@@ -53,13 +53,10 @@ class JobRepository(PaginatedRepository[Job]):
         # Exact JSON path match: payload->>'source_id' = 'uuid-string'
         # This ensures we match only on the explicit source_id key, not
         # any occurrence of the same string value elsewhere in the JSON.
-        stmt = (
-            select(Job)
-            .where(text("(payload->>'source_id')::text = :sid"))
-            .bindparams(sid=str(source_id))
-            .order_by(Job.created_at.desc())
-            .limit(1)
+        stmt = select(Job).where(
+            text("(payload->>'source_id')::text = :sid").bindparams(sid=str(source_id))
         )
+        stmt = stmt.order_by(Job.created_at.desc()).limit(1)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 

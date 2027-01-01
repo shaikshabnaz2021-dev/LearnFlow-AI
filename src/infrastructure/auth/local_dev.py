@@ -139,10 +139,10 @@ class LocalDevAuth:
 
         from sqlalchemy import select
 
-        from src.infrastructure.database.models import User
-
         # get_db_session_for_user sets app.current_user_id for RLS on the users table.
         from sqlalchemy.exc import IntegrityError as _IntegrityError
+
+        from src.infrastructure.database.models import User
 
         try:
             async with get_db_session_for_user(user_id) as session:
