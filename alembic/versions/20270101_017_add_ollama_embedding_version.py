@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = '017_add_ollama_embedding_version'
-down_revision = '20261231_016_users_rls_policy'
+down_revision = '016_users_rls_policy'
 branch_labels = None
 depends_on = None
 

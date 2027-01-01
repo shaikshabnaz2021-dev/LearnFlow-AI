@@ -567,10 +567,10 @@ class ModelGateway:
                 return "ollama", settings.OLLAMA_MODEL
             if provider_name == "gemini":
                 if not settings.GEMINI_ENABLED or not settings.GEMINI_API_KEY:
-                    logger.warning(
-                        "Gemini requested but not enabled/configured, falling back to Ollama"
+                    raise ConfigurationError(
+                        "Provider 'gemini' requested but not enabled/configured "
+                        "(GEMINI_ENABLED=false or GEMINI_API_KEY unset). No fallback applied."
                     )
-                    return "ollama", settings.OLLAMA_MODEL
                 return "gemini", settings.GEMINI_MODEL
             if provider_name == "openai":
                 if not settings.OPENAI_API_KEY:
