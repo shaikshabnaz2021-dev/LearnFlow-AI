@@ -22,14 +22,14 @@ inputs:
     required: true
   model_id:
     type: string
-    description: "Embedding model identifier (e.g., text-embedding-3-small)"
+    description: "Embedding model identifier (e.g., nomic-embed-text, text-embedding-3-small)"
     required: false
-    default: "text-embedding-3-small"
+    default: "nomic-embed-text"
   dimensions:
     type: integer
     description: "Embedding dimensions"
     required: false
-    default: 1536
+    default: 768
 
 outputs:
   embeddings:

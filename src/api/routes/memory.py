@@ -418,14 +418,22 @@ async def list_reviews(
 )
 async def get_review_stats(
     request: Request,
+    topic_id: str | None = Query(None, description="Optional topic/source ID to scope stats"),
     current_user_id: str = Depends(get_current_user_id),
 ) -> ReviewStatsResponse:
-    """Get review statistics (streak, total reviews, etc.)."""
-    logger.debug("Review stats requested", user_id=current_user_id)
+    """Get review statistics (streak, total reviews, etc.).
+
+    When topic_id is provided, stats are scoped to cards from that source.
+    When omitted, stats are global across all topics.
+    """
+    logger.debug("Review stats requested", user_id=current_user_id, topic_id=topic_id)
 
     async with get_db_session_for_user(current_user_id) as session:
         review_repo = ReviewLogRepository(session)
-        stats = await review_repo.get_review_stats(UUID(current_user_id))
+        stats = await review_repo.get_review_stats(
+            UUID(current_user_id),
+            UUID(topic_id) if topic_id else None
+        )
 
     return ReviewStatsResponse(
         total_reviews=stats["total_reviews"],

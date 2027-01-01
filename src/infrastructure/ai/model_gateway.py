@@ -237,11 +237,19 @@ class OpenAIProvider(ModelProvider):
 
 
 class OllamaProvider(ModelProvider):
-    """Ollama local inference provider (optional)."""
+    """Ollama local inference provider."""
 
-    def __init__(self, base_url: str = "http://localhost:11434"):
+    def __init__(self, base_url: str = "http://host.docker.internal:11434"):
         self.base_url = base_url
         self.client = httpx.AsyncClient(base_url=base_url, timeout=120.0)
+
+    async def _health_check(self) -> bool:
+        """Check if Ollama is reachable."""
+        try:
+            response = await self.client.get("/api/tags", timeout=5.0)
+            return response.status_code == 200
+        except Exception:
+            return False
 
     async def complete(
         self,
@@ -283,7 +291,7 @@ class OllamaProvider(ModelProvider):
 
         except httpx.HTTPStatusError as e:
             logger.error("Ollama HTTP error", status=e.response.status_code)
-            raise ProviderUnavailableError(f"Ollama error: {e.response.text}")
+            raise ProviderUnavailableError(f"Ollama error (HTTP {e.response.status_code}): {e.response.text}")
         except Exception as e:
             logger.error("Ollama error", error=str(e))
             raise ProviderUnavailableError(f"Ollama error: {e!s}")
@@ -341,6 +349,152 @@ class OllamaProvider(ModelProvider):
         return 0.0  # Local inference
 
 
+class GeminiProvider(ModelProvider):
+    """Google Gemini API provider."""
+
+    def __init__(self, api_key: str):
+        import google.generativeai as genai
+
+        genai.configure(api_key=api_key)
+        self.client = genai
+        self._cost_cache: dict[str, dict] = {}
+
+    async def complete(
+        self,
+        messages: list[dict[str, str]],
+        model: str,
+        max_tokens: int = 4096,
+        temperature: float = 0.7,
+        stream: bool = False,
+        **kwargs,
+    ) -> ModelCallResult:
+        start = time.time()
+
+        try:
+            # Convert messages to Gemini format
+            gemini_model = self.client.GenerativeModel(model)
+
+            # Combine system and user messages
+            system_prompt = ""
+            user_messages = []
+            for msg in messages:
+                if msg["role"] == "system":
+                    system_prompt = msg["content"]
+                else:
+                    user_messages.append(msg["content"])
+
+            full_prompt = f"{system_prompt}\n\n{' '.join(user_messages)}" if system_prompt else "\n".join(user_messages)
+
+            response = await gemini_model.generate_content_async(
+                full_prompt,
+                generation_config={
+                    "max_output_tokens": max_tokens,
+                    "temperature": temperature,
+                },
+            )
+
+            latency_ms = int((time.time() - start) * 1000)
+
+            # Extract text content
+            content = ""
+            if response.candidates and response.candidates[0].content:
+                content = response.candidates[0].content.parts[0].text if response.candidates[0].content.parts else ""
+
+            # Estimate tokens (Gemini doesn't return exact counts in all cases)
+            input_tokens = len(full_prompt) // 4  # rough estimate
+            output_tokens = len(content) // 4
+
+            return ModelCallResult(
+                content=content,
+                model=model,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                latency_ms=latency_ms,
+                cost_usd=self.estimate_cost(model, input_tokens, output_tokens),
+                finish_reason=response.candidates[0].finish_reason.name if response.candidates else "stop",
+            )
+
+        except Exception as e:
+            logger.error("Gemini error", error=str(e))
+            # Don't log the API key
+            raise ProviderUnavailableError(f"Gemini error: {type(e).__name__}")
+
+    async def complete_stream(
+        self,
+        messages: list[dict[str, str]],
+        model: str,
+        max_tokens: int = 4096,
+        temperature: float = 0.7,
+        **kwargs,
+    ) -> AsyncGenerator[str, None]:
+        try:
+            gemini_model = self.client.GenerativeModel(model)
+
+            system_prompt = ""
+            user_messages = []
+            for msg in messages:
+                if msg["role"] == "system":
+                    system_prompt = msg["content"]
+                else:
+                    user_messages.append(msg["content"])
+
+            full_prompt = f"{system_prompt}\n\n{' '.join(user_messages)}" if system_prompt else "\n".join(user_messages)
+
+            stream = await gemini_model.generate_content_async(
+                full_prompt,
+                generation_config={
+                    "max_output_tokens": max_tokens,
+                    "temperature": temperature,
+                },
+                stream=True,
+            )
+
+            async for chunk in stream:
+                if chunk.candidates and chunk.candidates[0].content:
+                    for part in chunk.candidates[0].content.parts:
+                        if part.text:
+                            yield part.text
+
+        except Exception as e:
+            logger.error("Gemini streaming error", error=str(e))
+            raise ProviderUnavailableError(f"Gemini streaming error: {type(e).__name__}")
+
+    async def embed(
+        self,
+        texts: list[str],
+        model: str,
+        dimensions: int | None = None,
+    ) -> list[list[float]]:
+        # Gemini embeddings via embed_content
+        # Note: Gemini doesn't have a direct batch embed endpoint like OpenAI
+        # This is a placeholder - would need actual Gemini embedding model
+        embeddings = []
+        for text in texts:
+            try:
+                result = await self.client.embed_content_async(
+                    model=f"models/{model}",
+                    content=text,
+                )
+                embeddings.append(result["embedding"])
+            except Exception as e:
+                logger.error("Gemini embedding error", error=str(e))
+                raise ProviderUnavailableError(f"Gemini embedding error: {type(e).__name__}")
+        return embeddings
+
+    def estimate_cost(self, model: str, input_tokens: int, output_tokens: int = 0) -> float:
+        # Gemini pricing (approximate, per 1M tokens)
+        pricing = {
+            "gemini-1.5-flash": {"input": 0.075, "output": 0.30},
+            "gemini-1.5-pro": {"input": 3.50, "output": 10.50},
+            "gemini-1.0-pro": {"input": 0.50, "output": 1.50},
+            "embedding-001": {"input": 0.02, "output": 0},
+        }
+        model_pricing = pricing.get(model, pricing["gemini-1.5-flash"])
+        input_cost = (input_tokens / 1_000_000) * model_pricing["input"]
+        output_cost = (output_tokens / 1_000_000) * model_pricing["output"]
+        return input_cost + output_cost
+
+
 class ModelGateway:
     """Provider-neutral ModelGateway with:
     - Capability-based routing (not model-specific)
@@ -349,7 +503,7 @@ class ModelGateway:
     - Provider failover (future)
     """
 
-    # Capability profiles -> model mapping
+    # Capability profiles -> model mapping (will be dynamically resolved from settings)
     CAPABILITY_PROFILES: dict = {
         "text-gen/premium": {"provider": "openai", "model": "gpt-4o"},
         "text-gen/standard": {"provider": "openai", "model": "gpt-4o-mini"},
@@ -365,7 +519,7 @@ class ModelGateway:
 
     def _init_providers(self):
         """Initialize providers based on configuration."""
-        # OpenAI
+        # OpenAI (optional)
         if settings.OPENAI_API_KEY:
             self.providers["openai"] = OpenAIProvider(
                 api_key=settings.OPENAI_API_KEY,
@@ -373,26 +527,56 @@ class ModelGateway:
             )
             logger.info("OpenAI provider initialized")
 
-        # Ollama (optional)
+        # Ollama (default local provider)
         if settings.OLLAMA_BASE_URL:
             self.providers["ollama"] = OllamaProvider(settings.OLLAMA_BASE_URL)
-            logger.info("Ollama provider initialized")
+            logger.info("Ollama provider initialized", base_url=settings.OLLAMA_BASE_URL)
+
+        # Gemini (optional, only if explicitly enabled)
+        if settings.GEMINI_ENABLED and settings.GEMINI_API_KEY:
+            self.providers["gemini"] = GeminiProvider(settings.GEMINI_API_KEY)
+            logger.info("Gemini provider initialized")
 
         if not self.providers:
-            raise ConfigurationError("No model providers configured")
+            raise ConfigurationError("No model providers configured. Set OPENAI_API_KEY, OLLAMA_BASE_URL, or GEMINI_API_KEY.")
 
     def _resolve_model(self, capability: str) -> tuple[str, str]:
-        """Resolve capability to provider and model."""
+        """Resolve capability to provider and model based on settings."""
+        # Use settings to determine default provider
+        if capability.startswith("text-gen"):
+            provider_name = settings.LLM_PROVIDER
+            if provider_name == "ollama":
+                return "ollama", settings.OLLAMA_MODEL
+            elif provider_name == "gemini":
+                if not settings.GEMINI_ENABLED or not settings.GEMINI_API_KEY:
+                    logger.warning("Gemini requested but not enabled/configured, falling back to Ollama")
+                    return "ollama", settings.OLLAMA_MODEL
+                return "gemini", settings.GEMINI_MODEL
+            elif provider_name == "openai":
+                if not settings.OPENAI_API_KEY:
+                    logger.warning("OpenAI requested but not configured, falling back to Ollama")
+                    return "ollama", settings.OLLAMA_MODEL
+                return "openai", settings.OPENAI_DEFAULT_MODEL
+        elif capability.startswith("embedding"):
+            provider_name = settings.EMBEDDING_PROVIDER
+            if provider_name == "ollama":
+                return "ollama", settings.OLLAMA_EMBED_MODEL
+            elif provider_name == "openai":
+                if not settings.OPENAI_API_KEY:
+                    logger.warning("OpenAI embeddings requested but not configured, falling back to Ollama")
+                    return "ollama", settings.OLLAMA_EMBED_MODEL
+                return "openai", settings.OPENAI_EMBEDDING_MODEL
+
+        # Default fallback
         profile = self.CAPABILITY_PROFILES.get(capability)
         if not profile:
-            # Default to standard
             profile = self.CAPABILITY_PROFILES["text-gen/standard"]
         return profile["provider"], profile["model"]
 
     def _get_provider(self, provider_name: str) -> ModelProvider:
         provider = self.providers.get(provider_name)
         if not provider:
-            raise ConfigurationError(f"Provider '{provider_name}' not configured")
+            raise ConfigurationError(f"Provider '{provider_name}' not configured or unavailable")
         return provider
 
     async def complete(
@@ -484,13 +668,16 @@ class ModelGateway:
         dimensions: int | None = None,
     ) -> list[list[float]]:
         """Direct batch embedding with explicit model."""
-        provider = self._get_provider("openai")
+        # Use embedding provider from settings
+        provider_name = settings.EMBEDDING_PROVIDER
+        provider = self._get_provider(provider_name)
         return await provider.embed(texts, model, dimensions)
 
     def estimate_cost(self, capability: str, input_tokens: int, output_tokens: int = 0) -> float:
         """Estimate cost for a capability."""
         _, model = self._resolve_model(capability)
-        provider = self._get_provider(self.CAPABILITY_PROFILES[capability]["provider"])
+        provider_name = settings.LLM_PROVIDER if capability.startswith("text-gen") else settings.EMBEDDING_PROVIDER
+        provider = self._get_provider(provider_name)
         return provider.estimate_cost(model, input_tokens, output_tokens)
 
     def _log_call(

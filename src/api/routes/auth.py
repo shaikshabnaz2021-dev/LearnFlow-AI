@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import text as sql_text, update as sql_update
 
 from src.api.schemas.auth import (
     EmailVerificationRequest,

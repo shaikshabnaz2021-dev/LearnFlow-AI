@@ -103,13 +103,17 @@ async def _process_generate_notes(job) -> dict:
 
     # Invoke the NotesGenerator skill
     generator = NotesGenerator()
+    # Use LLM_PROVIDER to determine model
+    model_id = settings.OLLAMA_MODEL if settings.LLM_PROVIDER == "ollama" else (
+        settings.GEMINI_MODEL if settings.LLM_PROVIDER == "gemini" else settings.OPENAI_DEFAULT_MODEL
+    )
     output = await generator.generate(
         {
             "chunks": chunk_dicts,
             "source_title": source.title,
             "source_type": source.type,
             "style": "standard",
-            "model_id": settings.OPENAI_DEFAULT_MODEL,
+            "model_id": model_id,
         }
     )
 
@@ -183,16 +187,21 @@ async def _process_generate_concepts(job) -> dict:
 
     # Invoke the ConceptExtractor skill
     extractor = ConceptExtractor()
+    # Use LLM_PROVIDER to determine model
+    model_id = settings.OLLAMA_MODEL if settings.LLM_PROVIDER == "ollama" else (
+        settings.GEMINI_MODEL if settings.LLM_PROVIDER == "gemini" else settings.OPENAI_DEFAULT_MODEL
+    )
     output = await extractor.extract(
         {
             "chunks": chunk_dicts,
             "source_title": source.title,
             "source_type": source.type,
+            "model_id": model_id,
         }
     )
 
     concepts_list = output.get("concepts", [])
-    model_id = output.get("model_id", "gpt-4o-mini")
+    model_id = output.get("model_id", model_id)
 
     concepts_created = 0
     concepts_skipped = 0

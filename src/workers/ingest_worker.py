@@ -15,7 +15,7 @@ from src.infrastructure.database.models import Embedding, Job, SourceChunk
 from src.infrastructure.queue.sqs_client import SQSClient
 from src.infrastructure.repositories.job_repository import JobRepository
 from src.infrastructure.repositories.source_repository import SourceRepository
-from src.shared import get_db_session, get_logger
+from src.shared import get_db_session, get_logger, settings
 from src.shared.exceptions import ConflictError, ValidationError
 from src.skills.chunk_text.extractor import TextChunker
 from src.skills.embed_text.extractor import TextEmbedder
@@ -213,12 +213,22 @@ class IngestWorker:
                 }
             )
 
-        # Generate embeddings
+        # Generate embeddings - use provider from settings
+        provider = settings.EMBEDDING_PROVIDER
+        if provider == "ollama":
+            model_id = settings.OLLAMA_EMBED_MODEL
+            dimensions = 768  # nomic-embed-text is 768 dims
+        elif provider == "openai":
+            model_id = settings.OPENAI_EMBEDDING_MODEL
+            dimensions = settings.OPENAI_EMBEDDING_DIMENSIONS
+        else:
+            raise ValueError(f"Unknown embedding provider: {provider}")
+
         embed_result = await TextEmbedder().embed(
             {
                 "chunks": chunks_data,
-                "model_id": "text-embedding-3-small",
-                "dimensions": 1536,
+                "model_id": model_id,
+                "dimensions": dimensions,
             }
         )
 

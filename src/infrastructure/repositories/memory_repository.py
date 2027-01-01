@@ -436,8 +436,16 @@ class ReviewLogRepository(PaginatedRepository):
         row = result.one()
         return (int(row[0] or 0), int(row[1] or 0))
 
-    async def get_review_stats(self, user_id: UUID) -> dict:
-        """Get review statistics for user."""
+    async def get_review_stats(self, user_id: UUID, topic_id: UUID | None = None) -> dict:
+        """Get review statistics for user, optionally scoped to a topic (source).
+
+        Args:
+            user_id: The user ID
+            topic_id: Optional source ID to scope stats to a specific topic
+
+        Returns:
+            Dict with total_reviews, successful_reviews, avg_rating
+        """
         from sqlalchemy import func
 
         stmt = select(
@@ -445,6 +453,13 @@ class ReviewLogRepository(PaginatedRepository):
             func.count().filter(ReviewLog.rating >= 3).label("successful_reviews"),
             func.avg(ReviewLog.rating).label("avg_rating"),
         ).where(ReviewLog.user_id == user_id)
+
+        if topic_id is not None:
+            # Join with memory_cards and filter by source_id
+            stmt = stmt.join(MemoryCard, ReviewLog.card_id == MemoryCard.id).where(
+                MemoryCard.source_id == topic_id
+            )
+
         result = await self.session.execute(stmt)
         row = result.one()
         return {

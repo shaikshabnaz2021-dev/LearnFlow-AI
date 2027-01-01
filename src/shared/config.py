@@ -70,16 +70,27 @@ class Settings(BaseSettings):
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 30
 
-    # Model Gateway (OpenAI)
+    # Provider Selection
+    # Independent selectors for generation and embedding providers
+    LLM_PROVIDER: str = Field(default="ollama", description="Generation provider: ollama|openai|gemini")
+    EMBEDDING_PROVIDER: str = Field(default="ollama", description="Embedding provider: ollama|openai")
+
+    # OpenAI (optional cloud provider)
     OPENAI_API_KEY: str | None = None
     OPENAI_ORGANIZATION: str | None = None
     OPENAI_DEFAULT_MODEL: str = "gpt-4o-mini"
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
     OPENAI_EMBEDDING_DIMENSIONS: int = 1536
 
-    # Ollama (optional, for private inference)
-    OLLAMA_BASE_URL: str | None = None
-    OLLAMA_MODEL: str = "llama3.1:8b"
+    # Ollama (local provider - default for both generation and embeddings)
+    OLLAMA_BASE_URL: str = Field(default="http://host.docker.internal:11434", description="Ollama API base URL")
+    OLLAMA_MODEL: str = Field(default="qwen2.5:3b", description="Ollama generation model")
+    OLLAMA_EMBED_MODEL: str = Field(default="nomic-embed-text", description="Ollama embedding model")
+
+    # Gemini (optional cloud provider - requires explicit enable)
+    GEMINI_ENABLED: bool = Field(default=False, description="Enable Gemini provider (requires API key)")
+    GEMINI_API_KEY: str | None = None
+    GEMINI_MODEL: str = Field(default="gemini-1.5-flash", description="Gemini generation model")
 
     # S3
     S3_BUCKET_NAME: str | None = None
