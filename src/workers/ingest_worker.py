@@ -244,8 +244,16 @@ class IngestWorker:
         }
 
     async def _store_chunks(self, source_id: UUID, user_id: UUID, chunks: list[dict]) -> None:
-        """Store chunks in database."""
+        """Store chunks in database (idempotent: delete-by-source before insert)."""
         async with get_db_session() as session:
+            # Remove any existing chunks for this source to make retries idempotent
+            from sqlalchemy import delete as sa_delete
+            await session.execute(
+                sa_delete(SourceChunk).where(
+                    SourceChunk.source_id == source_id,
+                    SourceChunk.user_id == user_id,
+                )
+            )
             for chunk_data in chunks:
                 chunk = SourceChunk(
                     source_id=source_id,
@@ -287,6 +295,14 @@ class IngestWorker:
                     embedding=emb_data["embedding"],
                     model_id=emb_data["model_id"],
                     dimension=emb_data["dimension"],
+                )
+                # Upsert semantics: embeddings.chunk_id has a UNIQUE constraint, so
+                # delete any prior row for this chunk before inserting to avoid
+                # UniqueViolationError on a retried embed job.
+                from sqlalchemy import delete as sa_delete
+
+                await session.execute(
+                    sa_delete(Embedding).where(Embedding.chunk_id == chunk.id)
                 )
                 session.add(embedding)
 

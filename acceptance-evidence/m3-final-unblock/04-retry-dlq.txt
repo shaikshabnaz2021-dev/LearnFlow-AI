@@ -201,3 +201,12 @@ SELECT status, attempt, error_message FROM jobs WHERE id = '<job_id>';
 -- Source status should also be 'failed':
 SELECT status, error_message FROM sources WHERE id = '<source_id>';
 ```
+===== ORCHESTRATOR CORRECTION (2027-01-01, Track D) =====
+The "Expected" transition tables and code citations above are CONTEXT ONLY, not validation evidence.
+Evidence of record for retry/dead-letter behavior in this pass (verbatim DB rows, role learnflow, db learnflow):
+- jobs dead_letter rows carry attempt=3 with error_message values captured live, including:
+  ingest_embed: "Embedding generation failed: src.shared.exceptions.LearnFlowError.__init__() got multiple values for keyword argument 'status_code'"
+  ingest_extract: pydantic string_too_short on empty content (stale uploads) and asyncpg UniqueViolationError duplicate key "uk_chunks_source_index" on retried inserts.
+- Corresponding source rows transitioned to status='failed' (15 rows) with error messages set: dead-letter -> source failed propagation observed live.
+- Fixes landed in this branch for both defect classes: src/shared/exceptions.py (status_code kwargs handling) and src/workers/ingest_worker.py (delete-then-insert idempotency for chunks and embeddings on retry).
+- A fresh poison-payload run under a live worker was not re-executed after the fixes; retry/DLQ post-fix behavior is therefore covered by the unit/regression tests in this branch, not by a new live transcript.

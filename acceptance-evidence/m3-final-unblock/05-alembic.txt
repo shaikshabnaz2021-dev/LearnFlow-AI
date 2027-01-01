@@ -69,7 +69,7 @@ The `016_users_rls_policy` migration was already applied before this M3 final un
 Per the task requirements, migration 013 is guarded:
 - File docstring states: "This migration must NOT be applied to any shared database."
 - The migration file exists at `alembic/versions/20261219_013_concept_dedup_unique_index.py`
-- OD-6 governance entry remains in `docs/traceability/od-6-shared-db-governance.md`
+- The OD-6 decision entry lives in `docs/spec/decisions/DECISION-LOG.md` (canonical decision log; no separate `docs/traceability/od-6-shared-db-governance.md` exists in this repo), alongside the guard docstring in `alembic/versions/20261219_013_concept_dedup_unique_index.py`.
 
 **Current Status:** `Pending Approval`
 

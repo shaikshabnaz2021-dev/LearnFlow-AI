@@ -1,0 +1,19 @@
+﻿# M3 Final Unblock Pass — Findings
+**Wave:** m3-final-unblock **Date:** 2027-01-01 **Format:** `[SEV-n] finding — Evidence — Required correction — Owner`
+
+## Resolved this pass
+**[RESOLVED-U1]** Worker import crash from dependency matrix (openai/httpx2 then openai 1.11.1 vs httpx>=0.28 `AsyncClient(proxies=...)`) — Evidence: docker logs learnflow-worker-ingest-live traceback; pins in pyproject.toml + Dockerfile.worker (openai>=1.0.0,<1.12.0, httpx>=0.25,<0.28; repo has no lockfile) — Owner: Backend.
+**[RESOLVED-U2]** Worker job-claim path previously idle against populated queue — Evidence: orchestrator psql snapshots before/after (16-17 sources queued -> jobs processing/completed/dead_letter) showing workers claiming jobs after fixes — Owner: Backend.
+**[RESOLVED-U3]** Source-status JSON matching was containment-based — Evidence: src/infrastructure/repositories/job_repository.py, src/application/services/knowledge_service.py now use payload->>'source_id' equality under tenant-scoped sessions — Owner: Backend.
+**[RESOLVED-U4]** /users/me vs /auth/me PATCH mismatch (prior MEDIUM-4) — Evidence: src/api/routes/users.py alias + tests/cross_tenant/test_users_routes.py — Owner: Backend.
+**[RESOLVED-U5]** Due queue returned future-scheduled cards (Track C report) — Evidence: src/infrastructure/repositories/memory_repository.py predicate fix + tests/unit/test_due_cards_fix.py — Owner: Backend.
+**[RESOLVED-U6]** Dead-letter error path raised LearnFlowError status_code kwargs conflict; retried ingest writes non-idempotent — Evidence: jobs.error_message dead_letter rows; fixes in src/shared/exceptions.py and src/workers/ingest_worker.py — Owner: Backend.
+**[RESOLVED-U7]** Smart Revision page registration lost in develop merge — Evidence: commit f4faf7e on feat/m3-final-unblock-ui (carried from fix/m3-ui-integration 70986b8) — Owner: UI.
+
+## Open findings
+**[HIGH-U8]** Live ingestion-to-generation chain incomplete: embed + notes/concepts/memory-card generation and FSRS review cycle on generated cards NOT RUN — Evidence: acceptance-evidence/m3-final-unblock/03-e2e-chain.txt correction section; live stack OPENAI_API_KEY placeholder sk-test — Required correction: supply a valid model-provider credential or configure the local deterministic embedder/generator path, then rerun the chain and FSRS cycle live — Owner: Backend (LEARNFLOW-17).
+**[MEDIUM-U9]** Retry/dead-letter post-fix behavior validated by unit/regression tests only; no fresh live poison run after fixes — Evidence: 04-retry-dlq.txt correction section — Required correction: schedule one live poison rerun with the rebuilt worker image — Owner: Backend.
+**[MEDIUM-U10 (carried MEDIUM-B2)]** Figma promotion pending for the only Stitch export — Evidence: docs/ui-reference/ contains only stitch-dashboard/learnflow_ai_design_system.md — Required correction: run ADR-011 promotion review before M4 UI work consumes new screens — Owner: Track B + reviewer.
+**[MEDIUM-U11 (carried MEDIUM-2)]** get_review_stats() aggregates across all topics for a user — Evidence: docs/reviews/m3-final-corrections/findings.md MEDIUM-2 — Required correction: confirm acceptance or scope stats to active-topic sources — Owner: Backend (LEARNFLOW-32 residual).
+**[MEDIUM-U12]** OD-6/migration 013 is already applied on the long-lived local dev DB (chain 013->015->016 predates this pass) while its shared-DB application remains approval-gated — Evidence: acceptance-evidence/m3-final-unblock/05-alembic.txt — Required correction: record user acknowledgement of the local dev DB state; keep shared-DB application gated — Owner: Reviewer/user.
+**[LOW-U13]** Sidebar sign-out button low contrast on desktop (Track C observation, no redesign per frozen scope) — Evidence: .agents/tasks/m3-final-unblock-ui/report.md — Owner: Track B backlog.

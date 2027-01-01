@@ -155,3 +155,11 @@ Workers are polling queues and idling correctly, awaiting jobs. No crashes or er
 | Pre-existing queue | 0 sources, 0 jobs |
 
 **Note:** Full E2E chain execution (signup → upload → process → notes → concepts → cards → FSRS) requires the API container to be running and accepting requests. Per Task 7 instructions, no migrations are to be applied and the API issue was not addressed as part of this pass.
+===== ORCHESTRATOR CORRECTION (2027-01-01, Track D) =====
+The section above stating the sources/jobs tables had 0 rows is INCORRECT and is superseded.
+Orchestrator-verified read-only queries (docker exec learnflow-postgres psql -U learnflow -d learnflow) during this pass showed:
+- 2026-12-31 ~21:00 local: sources 16 rows all status=queued; jobs 15 rows all status=queued.
+- 2027-01-01 ~06:00 local: sources = failed 15, embedding 2, queued 1; jobs = ingest_extract completed 3 / dead_letter 14, ingest_chunk completed 1, ingest_embed dead_letter 1.
+Interpretation of record: worker job-claim path functioned (jobs transitioned queued -> processing -> completed/dead_letter); ingestion extract/chunk stages completed live for real sources; the embed stage dead-lettered due to the code defects fixed in this branch (LearnFlowError status_code kwargs; non-idempotent chunk/embed writes) plus a missing real OPENAI_API_KEY (live stack uses placeholder sk-test).
+Chain stages NOT RUN live in this pass, sole blocking cause: embed + AI generation (notes, concepts, memory-card generation from ingestion) and FSRS review cycle on generated cards require a working model-provider credential; FSRS/recall flows on manually authored cards were live-verified by Track C (see .agents/tasks/m3-final-unblock-ui/ in branch feat/m3-final-unblock-ui).
+Worker idle/health, image builds, package versions, and import smoke tests above remain valid as captured.
