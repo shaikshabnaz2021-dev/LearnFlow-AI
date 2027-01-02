@@ -1,0 +1,18 @@
+# Artifact 11 — Live AI pipeline E2E (no mocks)
+
+Status: NOT RUN this pass (Task 2)
+
+Reason: Authenticated end-to-end upload requires a valid user session token; no non-interactive
+credential path was available in this run without committing secrets. Ingest worker verified idle
+and healthy (no crash). Re-embed + validation (artifact 10) passed against real Ollama.
+Partial E2E evidence remains in acceptance-evidence/m3-ollama-provider/08-live-e2e-partial.txt.
+
+Per-stage table:
+| Stage | Status |
+| Authenticated upload | NOT RUN |
+| Extract/chunk | NOT RUN |
+| Embed (768) | NOT RUN (re-embed path validated separately) |
+| Notes/concepts | NOT RUN |
+| Memory cards/Active Recall/FSRS/analytics | NOT RUN |
+
+Verdict: NOT RUN
