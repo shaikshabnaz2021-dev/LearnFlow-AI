@@ -96,7 +96,11 @@ def test_queue_and_first_visit(routes):
     assert not any("queue synced" in m.value for m in app.main.markdown)
     routes["/memory/cards/due"] = ok({"items": [{}] * 50, "total_due": 132})
     routes["/memory/cards/due?limit=1"] = ok({"total_due": 132})
-    routes["/sessions/active-topic"] = {"ok": False, "status_code": 404}
+    routes["/sessions/active-topic"] = {
+        "ok": False,
+        "status_code": 404,
+        "problem": {"detail": "No active topic — import a source first"},
+    }
     routes["/sources?limit=100"] = ok({"items": [], "pagination": {}})
     app.run()
     assert any("queue synced" in m.value for m in app.main.markdown)
@@ -231,3 +235,79 @@ def test_ai_coach_schedule_is_independent_of_advice(routes, monkeypatch):
     app = screen("study_coach")
     assert "503" in app.main.error[0].value
     assert any(ACTIVITY["title"] in el.value for el in app.main.markdown)
+
+
+@pytest.mark.parametrize(
+    ("page", "path"),
+    [("knowledge_bank", "/sources"), ("notes", "/notes"), ("concepts", "/concepts")],
+)
+def test_invalid_collections_are_not_empty(routes, page, path):
+    routes[path] = ok({"items": [None]})
+    app = screen(page)
+    assert app.main.error
+    assert not app.main.info
+    routes[path] = ok({"items": []})
+    app.run()
+    assert not app.exception
+    assert app.main.info
+    assert not app.main.error
+
+
+def test_missing_topic_route_is_not_first_visit(routes):
+    routes["/sessions/active-topic"] = {
+        "ok": False,
+        "status_code": 404,
+        "problem": {"detail": "Not Found"},
+    }
+    routes["/memory/cards/due?limit=1"] = ok({"total_due": 0})
+    app = screen("todays_learning")
+    assert "HTTP 404" in app.main.error[0].value
+    assert not app.main.page_link
+
+
+def test_ready_source_distinguishes_generation_from_route_failure(routes):
+    routes["/sources"] = ok({"items": [{"id": "abc", "title": "Lesson", "status": "ready"}]})
+    routes["/sources/abc/notes"] = {
+        "ok": False,
+        "status_code": 404,
+        "problem": {"error_code": "RESOURCE_NOT_FOUND", "detail": "Note 'abc' not found"},
+    }
+    routes["/sources/abc/concepts"] = ok({"items": [{"id": "c", "name": "A concept"}]})
+    app = screen("knowledge_bank")
+    app.session_state["kb_source_abc"] = True
+    app.run()
+    assert not app.exception
+    assert not app.main.error
+    assert any("No notes generated" in m.value for m in app.main.info)
+    assert (
+        sum(call.args[0].endswith("/sources/abc/concepts") for call in api._fetch.call_args_list)
+        == 1
+    )
+    routes["/sources/abc/notes"]["problem"] = {"detail": "Not Found"}
+    routes["/concepts/c/mastery"] = {
+        "ok": False,
+        "status_code": 404,
+        "problem": {"error_code": "RESOURCE_NOT_FOUND", "detail": "Mastery data 'c' not found"},
+    }
+    routes["/concepts/c/sources"] = ok({"source_citations": []})
+    click(app, "View detail")
+    assert len(app.main.error) == 1
+    assert "HTTP 404" in app.main.error[0].value
+    assert any("No mastery data" in m.value for m in app.main.info)
+    routes["/concepts/c/mastery"]["problem"] = {"detail": "Not Found"}
+    app.run()
+    assert not app.exception
+    assert len(app.main.error) == 2
+
+
+def test_dashboard_recall_action_opens_registered_coach(routes):
+    routes["/active-recall/question"] = {
+        "ok": False,
+        "status_code": 404,
+        "problem": {"detail": "Not Found"},
+    }
+    routes["/memory/cards/due"] = ok({"items": [], "total_due": 0})
+    app = screen()
+    click(app, "Start Recall")
+    assert app.main.title[0].value == "Active Recall Coach"
+    assert any("No cards are due" in m.value for m in app.main.info)

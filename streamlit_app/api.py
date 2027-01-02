@@ -50,6 +50,30 @@ def transport_message(response: object, service: str) -> str:
     return f"The {service} service could not be reached"
 
 
+def _http_error(response: httpx.Response) -> str:
+    """Identify provider failures without forwarding potentially sensitive diagnostics."""
+    status = response.status_code
+    if status in (429, 502, 503):
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        if isinstance(body, dict) and body.get("error_code") in (
+            "PROVIDER_ERROR",
+            "PROVIDER_AUTH_FAILED",
+            "PROVIDER_UNAVAILABLE",
+            "PROVIDER_QUOTA_EXCEEDED",
+        ):
+            return f"Provider unavailable (HTTP {status})"
+    return f"HTTP {status}"
+
+
+def status_message(response: dict[str, Any]) -> str:
+    status = response.get("status_code")
+    provider = f"Provider unavailable (HTTP {status})"
+    return provider if response.get("error") == provider else f"HTTP {status}"
+
+
 def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]:
     try:
         response = _http_client().get(url, headers=headers)
@@ -80,7 +104,7 @@ def _fetch(url: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]
             "ok": False,
             "status_code": response.status_code,
             "data": None,
-            "error": f"HTTP {response.status_code}",
+            "error": _http_error(response),
         }
     try:
         data: Any = response.json()
@@ -130,6 +154,17 @@ def api_auth_headers() -> dict[str, str]:
 def get_learner_endpoint(base_url: str, path: str) -> dict[str, Any]:
     """Read private, mutable learner state without the shared URL-only cache."""
     return _fetch(base_url.rstrip("/") + path, headers=api_auth_headers())
+
+
+def missing_resource(response: dict[str, Any], resource: str, resource_id: str) -> bool:
+    """Distinguish a known absent record from a missing route or a missing parent."""
+    problem = response.get("problem")
+    return (
+        response.get("status_code") == 404
+        and isinstance(problem, dict)
+        and problem.get("error_code") == "RESOURCE_NOT_FOUND"
+        and problem.get("detail") == f"{resource} '{resource_id}' not found"
+    )
 
 
 def missing_route(response: dict[str, Any]) -> bool:
@@ -191,7 +226,7 @@ def _mutate(
             "ok": False,
             "status_code": response.status_code,
             "data": None,
-            "error": f"HTTP {response.status_code}",
+            "error": _http_error(response),
         }
     try:
         data: Any = response.json()

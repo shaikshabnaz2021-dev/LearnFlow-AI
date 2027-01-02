@@ -21,14 +21,17 @@ def live_mode(monkeypatch):
         monkeypatch.delenv(f"LEARNFLOW_{name}_DEV_FIXTURES", raising=False)
 
 
-@pytest.mark.parametrize("failure", ["timeout", "offline", "503"])
+@pytest.mark.parametrize("failure", ["timeout", "offline", "503", "provider"])
 def test_signed_in_screens_show_request_failures(monkeypatch, failure):
     def respond(request):
         if failure == "timeout":
             raise httpx.ReadTimeout("")
         if failure == "offline":
             raise httpx.ConnectError("internal diagnostics")
-        return httpx.Response(503, json={"detail": "internal diagnostics"})
+        problem = {"detail": "internal diagnostics"}
+        if failure == "provider":
+            problem["error_code"] = "PROVIDER_UNAVAILABLE"
+        return httpx.Response(503, json=problem)
 
     app = signed_in_app()
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
@@ -37,6 +40,8 @@ def test_signed_in_screens_show_request_failures(monkeypatch, failure):
             "dashboard",
             "todays_learning",
             "knowledge_bank",
+            "notes",
+            "concepts",
             "memory_vault",
             "smart_revision",
             "active_recall_coach",
@@ -48,7 +53,9 @@ def test_signed_in_screens_show_request_failures(monkeypatch, failure):
             assert not app.exception, page
             errors = " ".join(alert.value for alert in app.main.error)
             assert "internal diagnostics" not in errors
-            if failure == "offline":
+            if failure == "provider":
+                assert "Provider unavailable (HTTP 503)" in errors, page
+            elif failure == "offline":
                 assert "could not be reached" in errors or "Could not connect" in errors, page
             else:
                 assert ("timed out" if failure == "timeout" else "HTTP 503") in errors, page

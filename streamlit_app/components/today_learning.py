@@ -45,10 +45,13 @@ def render_today_learning() -> None:
         render_error(result["error"], "Today's Learning")
         return
 
-    payload = result["data"] or {}
+    payload = result["data"]
     items = payload.get("items") if isinstance(payload, dict) else payload
-    if not isinstance(items, list):
-        items = []
+    if not isinstance(items, list) or any(
+        not isinstance(item, dict) or not item.get("title") for item in items
+    ):
+        render_error("Unexpected response", "Today's Learning")
+        return
 
     if not items:
         render_empty(
@@ -112,4 +115,4 @@ def render_today_learning() -> None:
 
     # Show all sources as "previous topics" if more than one was returned
     if len(items) > 1:
-        st.caption(f"You have {len(items)} imported sources available.")
+        st.caption(f"Showing the latest {len(items)} imports.")

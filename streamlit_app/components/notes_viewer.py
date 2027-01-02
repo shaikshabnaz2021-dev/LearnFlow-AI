@@ -100,7 +100,10 @@ def _render_inline_edit(
             if not patch_payload:
                 st.info("No changes to save.")
             else:
-                result = api.patch_endpoint(api.api_base_url(), f"/notes/{note_id}", patch_payload)
+                with st.spinner("Saving note…"):
+                    result = api.patch_endpoint(
+                        api.api_base_url(), f"/notes/{note_id}", patch_payload
+                    )
                 if result["ok"]:
                     st.session_state[edit_key] = False
                     _refresh_notes("Note updated.")
@@ -126,9 +129,12 @@ def _render_version_history(note_id: str, *, key_prefix: str) -> None:
             render_request_error(result, "Could not load version history")
             return
 
-        payload = result["data"] or {}
+        payload = result["data"]
         items = payload.get("items") if isinstance(payload, dict) else payload
-        if not isinstance(items, list) or not items:
+        if not isinstance(items, list):
+            render_request_error(result, "Invalid version history")
+            return
+        if not items:
             render_empty("No previous versions recorded.")
             return
 
@@ -145,9 +151,10 @@ def _render_version_history(note_id: str, *, key_prefix: str) -> None:
             col_d.caption(ver_created[:10] if ver_created else "")
             restore_key = f"{key_prefix}restore_{note_id}_{ver_num}"
             if col_btn.button("Restore", key=restore_key):
-                restore_result = api.post_endpoint(
-                    api.api_base_url(), f"/notes/{note_id}/restore", {"version": ver_num}
-                )
+                with st.spinner("Restoring note…"):
+                    restore_result = api.post_endpoint(
+                        api.api_base_url(), f"/notes/{note_id}/restore", {"version": ver_num}
+                    )
                 if restore_result["ok"]:
                     _refresh_notes(f"Restored to version {ver_num}.")
                 else:
@@ -169,14 +176,14 @@ def render_notes_list(source_id: str | None = None, *, key_prefix: str = "") -> 
         if is_fixture_response(result):
             render_fixture_banner()
         if not result["ok"]:
-            if result.get("status_code") == 404:
+            if api.missing_resource(result, "Note", source_id):
                 render_empty("No notes generated for this source yet.")
             else:
                 render_request_error(result, "Could not load notes")
             return
         note = result["data"]
-        if not isinstance(note, dict) or not note:
-            render_empty("No notes generated for this source yet.")
+        if not isinstance(note, dict) or not note.get("id"):
+            render_request_error(result, "Invalid note")
             return
         render_note_card(note, show_edit=True, key_prefix=f"{key_prefix}src_{source_id}_")
         return
@@ -190,9 +197,14 @@ def render_notes_list(source_id: str | None = None, *, key_prefix: str = "") -> 
         render_request_error(result, "Could not load notes")
         return
 
-    payload = result["data"] or {}
+    payload = result["data"]
     items = payload.get("items") if isinstance(payload, dict) else payload
-    if not isinstance(items, list) or not items:
+    if not isinstance(items, list) or any(
+        not isinstance(item, dict) or not item.get("id") for item in items
+    ):
+        render_request_error(result, "Invalid note list")
+        return
+    if not items:
         render_empty("No notes yet. Generate notes from a source in the Knowledge Bank.")
         return
 

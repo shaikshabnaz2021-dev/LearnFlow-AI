@@ -57,7 +57,7 @@ def parse[T: BaseModel](response: dict[str, Any], schema: type[T]) -> T:
         if status is None:
             raise RevisionError(api.transport_message(response, "memory"))
         if status >= 400:
-            raise RevisionError(f"HTTP {status}")
+            raise RevisionError(api.status_message(response))
         raise RevisionError("Invalid service response")
     try:
         return schema.model_validate(response.get("data"))

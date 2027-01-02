@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from html import escape
 from typing import Any
 from urllib.parse import urlsplit
 
 import streamlit as st
 
-from streamlit_app.api import api_base_url, get_endpoint, import_source
+from streamlit_app.api import api_base_url, get_endpoint, import_source, missing_resource
 from streamlit_app.api_fixture_layer import (
     get_or_fixture,
     is_fixture_response,
@@ -49,7 +50,7 @@ if st.button("Refresh sources", icon=":material/refresh:"):
 
 st.caption(
     "Sources move through queued, extracting, chunking, embedding, and ready states "
-    "as the ingest pipeline processes them. Ready sources have notes and concepts available."
+    "as the ingest pipeline processes them. Notes and concepts appear after generation finishes."
 )
 
 # Fetch sources
@@ -63,10 +64,13 @@ if not result["ok"]:
     render_request_error(result, "Sources unavailable")
     st.stop()
 
-payload = result["data"] or {}
+payload = result["data"]
 items: list[dict[str, Any]] = payload.get("items") if isinstance(payload, dict) else payload
-if not isinstance(items, list):
-    items = []
+if not isinstance(items, list) or any(
+    not isinstance(item, dict) or not item.get("id") for item in items
+):
+    render_request_error(result, "Invalid source list")
+    st.stop()
 
 if not items:
     render_empty("No sources have been imported yet.")
@@ -82,7 +86,8 @@ if not items:
             if not title.strip() or not valid_url:
                 st.warning("Enter a title and a valid web page URL.")
             else:
-                imported = import_source(api_base_url(), title.strip(), url.strip())
+                with st.spinner("Importing source…"):
+                    imported = import_source(api_base_url(), title.strip(), url.strip())
                 if imported["ok"]:
                     get_endpoint.clear()
                     st.session_state["source_imported"] = True
@@ -147,15 +152,16 @@ for source in items:
 
         with tab_notes:
             # Notes count badge — load lazily via the notes endpoint
-            notes_result = get_or_fixture(
-                api_base_url(), f"/sources/{source_id}/notes", get_endpoint_fn=get_endpoint
-            )
+            with st.spinner("Loading notes…"):
+                notes_result = get_or_fixture(
+                    api_base_url(), f"/sources/{source_id}/notes", get_endpoint_fn=get_endpoint
+                )
             if is_fixture_response(notes_result):
                 render_fixture_banner()
             if (
                 notes_result["ok"]
                 and isinstance(notes_result.get("data"), dict)
-                and notes_result["data"]
+                and notes_result["data"].get("id")
             ):
                 st.markdown(
                     '<span class="lf-badge-numeric">1</span> note available',
@@ -167,7 +173,7 @@ for source in items:
                 note_content = note.get("content_md") or ""
                 version = note.get("version", 1)
                 st.markdown(
-                    f'**{note_title}** <span class="lf-chip lf-chip-surface">v{version}</span>',
+                    f'**{escape(note_title)}** <span class="lf-chip lf-chip-surface">v{version}</span>',
                     unsafe_allow_html=True,
                 )
                 st.markdown(note_content[:400] + ("…" if len(note_content) > 400 else ""))
@@ -178,27 +184,12 @@ for source in items:
                 ):
                     st.session_state["notes_source_filter"] = source_id
                     st.switch_page("app_pages/notes.py")
-            elif notes_result["ok"] or notes_result.get("status_code") == 404:
+            elif missing_resource(notes_result, "Note", source_id):
                 render_empty("No notes generated yet for this source.")
             else:
                 render_request_error(notes_result, "Notes unavailable")
 
         with tab_concepts:
-            concepts_result = get_or_fixture(
-                api_base_url(), f"/sources/{source_id}/concepts", get_endpoint_fn=get_endpoint
+            render_concepts_list(
+                source_id=source_id, key_prefix=f"kb_{source_id}_", show_count=True
             )
-            if is_fixture_response(concepts_result):
-                render_fixture_banner()
-            if concepts_result["ok"]:
-                payload_c = concepts_result["data"] or {}
-                items_c = payload_c.get("items") if isinstance(payload_c, dict) else payload_c
-                count_c = len(items_c) if isinstance(items_c, list) else 0
-                st.markdown(
-                    f'<span class="lf-badge-numeric">{count_c}</span> concept{"s" if count_c != 1 else ""} extracted',
-                    unsafe_allow_html=True,
-                )
-                render_concepts_list(source_id=source_id, key_prefix=f"kb_{source_id}_")
-            elif concepts_result.get("status_code") == 404:
-                render_empty("No concepts extracted yet for this source.")
-            else:
-                render_request_error(concepts_result, "Concepts unavailable")
