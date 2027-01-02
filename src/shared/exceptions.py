@@ -405,10 +405,11 @@ class ProviderError(LearnFlowError):
         retryable: bool = True,
         **kwargs,
     ):
+        status_code = kwargs.pop("status_code", 503 if retryable else 502)
         super().__init__(
             message=f"External service error ({provider}): {message}",
             error_code=error_code,
-            status_code=503 if retryable else 502,
+            status_code=status_code,
             details={"provider": provider, "retryable": retryable},
             **kwargs,
         )
