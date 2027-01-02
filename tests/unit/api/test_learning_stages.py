@@ -2,7 +2,7 @@
 # Tests for M3-F03: Multi-topic learning stage completion with proper topic scoping.
 
 import inspect
-import os
+from pathlib import Path
 
 
 class TestLocalAuthProductionGuard:
@@ -29,7 +29,8 @@ class TestUserUpsert:
 
     def test_user_upsert_on_first_request(self):
         """Verify that first authenticated request from verified Cognito identity
-        upserts an application user row by cognito_sub (idempotent)."""
+        upserts an application user row by cognito_sub (idempotent).
+        """
         from src.infrastructure.auth.cognito import get_current_user_id
         assert callable(get_current_user_id), "get_current_user_id should be callable"
 
@@ -39,10 +40,11 @@ class TestPatchUsersMe:
 
     def test_patch_endpoint_accepts_required_fields(self):
         """Verify PATCH /users/me endpoint accepts display_name, daily_new_cards,
-        daily_review_target, and timezone fields via source code inspection."""
+        daily_review_target, and timezone fields via source code inspection.
+        """
         # Read the auth.py source directly to verify field handling
         auth_py_path = "src/api/routes/auth.py"
-        assert os.path.exists(auth_py_path), "auth.py should exist"
+        assert Path(auth_py_path).exists(), "auth.py should exist"
         with open(auth_py_path, encoding="utf-8") as f:
             auth_source = f.read()
         assert "full_name" in auth_source

@@ -20,6 +20,7 @@ from src.shared.exceptions import ConflictError, ValidationError
 from src.skills.chunk_text.extractor import TextChunker
 from src.skills.embed_text.extractor import TextEmbedder
 from src.skills.extract_pdf.extractor import PDFExtractor
+from src.skills.extract_pdf.models import ExtractPDFInput
 from src.skills.extract_text.extractor import TextExtractor
 from src.skills.extract_web.extractor import WebExtractor
 from src.skills.extract_youtube.extractor import YouTubeExtractor
@@ -88,20 +89,27 @@ class IngestWorker:
         if not source:
             raise ValueError(f"Source {source_id} not found")
 
+        async with get_db_session_for_user(str(job.user_id)) as session:
+            source_repo = SourceRepository(session)
+            await source_repo.update_status(UUID(source_id), "extracting")
+            await session.commit()
+
         # Extract based on source type
         extracted_chunks = []
         extraction_method = ""
 
         if source.type == "pdf":
-            result = await PDFExtractor().extract(
-                {
-                    "file_path": source.s3_key or "",
-                    "s3_bucket": source.s3_bucket,
-                    "s3_key": source.s3_key,
-                }
+            if not source.s3_bucket or not source.s3_key:
+                raise ValueError(f"PDF source {source_id} is missing its S3 location")
+            result = await self.pdf_extractor.extract(
+                ExtractPDFInput(
+                    file_path=source.s3_key,
+                    s3_bucket=source.s3_bucket,
+                    s3_key=source.s3_key,
+                )
             )
-            extracted_chunks = result.get("chunks", [])
-            extraction_method = result.get("extraction_method", "pdfplumber")
+            extracted_chunks = [chunk.model_dump() for chunk in result.chunks]
+            extraction_method = result.extraction_method
 
         elif source.type == "youtube":
             result = await YouTubeExtractor().extract(
@@ -145,15 +153,6 @@ class IngestWorker:
 
         if not extracted_chunks:
             raise ValueError("No content extracted from source")
-
-        # Update source status
-        async with get_db_session_for_user(str(job.user_id)) as session:
-            source_repo = SourceRepository(session)
-            await source_repo.update_status(
-                UUID(source_id),
-                "extracting",
-            )
-            await session.commit()
 
         logger.info("Extraction completed", source_id=source_id, chunks=len(extracted_chunks))
 

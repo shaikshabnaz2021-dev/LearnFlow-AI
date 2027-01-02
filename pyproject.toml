@@ -140,7 +140,7 @@ ignore = [
     "PLW2901",   # loop variable overwritten
     "T201",      # print — allowed in scripts and workers
     "TRY003",    "TRY300", "TRY301", "TRY400",   # try/except style opinions
-    "DTZ003", "DTZ005",    # datetime timezone opinions
+    "DTZ001", "DTZ003", "DTZ005",    # datetime timezone opinions
     "ARG001", "ARG002",
     "ARG005",    # unused lambda argument — key-builder signatures
     "PT019",

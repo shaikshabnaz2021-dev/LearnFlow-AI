@@ -76,7 +76,6 @@ class TestSignupSchema:
         assert req.weekly_time_budget_minutes == 300
 
     def test_explicit_profile_fields_are_accepted(self):
-        import pydantic
 
         from src.api.schemas.auth import UserSignupRequest
 
@@ -218,7 +217,6 @@ class TestCognitoSignUpFlow:
         return cognito_module.CognitoAuth()
 
     def test_sign_up_calls_cognito_sign_up_api_with_secret_hash(self, monkeypatch):
-        import src.infrastructure.auth.cognito as cognito_module
 
         auth = self._make_auth(monkeypatch)
 
@@ -254,7 +252,6 @@ class TestCognitoSignUpFlow:
         assert tokens["access_token"] == "at"
 
     def test_sign_up_without_configuration_raises_configuration_error(self, monkeypatch):
-        import src.infrastructure.auth.cognito as cognito_module
         from src.shared.exceptions import ConfigurationError
 
         auth = self._make_auth(monkeypatch, with_secret=False)
@@ -262,7 +259,6 @@ class TestCognitoSignUpFlow:
             asyncio.run(auth.sign_up(USER_EMAIL, PASSWORD, None))
 
     def test_existing_username_maps_to_duplicate_resource_error(self, monkeypatch):
-        import src.infrastructure.auth.cognito as cognito_module
         from src.shared.exceptions import DuplicateResourceError
 
         auth = self._make_auth(monkeypatch)
@@ -277,7 +273,6 @@ class TestCognitoSignUpFlow:
             asyncio.run(auth.sign_up(USER_EMAIL, PASSWORD, None))
 
     def test_unconfirmed_signup_returns_tokenless_result(self, monkeypatch):
-        import src.infrastructure.auth.cognito as cognito_module
         from src.shared.exceptions import InvalidCredentialsError
 
         auth = self._make_auth(monkeypatch)
