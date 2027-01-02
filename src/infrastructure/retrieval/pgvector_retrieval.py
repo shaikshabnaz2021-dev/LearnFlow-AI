@@ -48,9 +48,7 @@ class PgvectorRetrievalPort(RetrievalPort):
     async def _get_active_embedding_info(self):
         """Get active embedding version info (model_id, dimension, table_name)."""
         if self._active_embedding_version is None:
-            stmt = (
-                text("SELECT model_id, dimension FROM embedding_versions WHERE is_active = true")
-            )
+            stmt = text("SELECT model_id, dimension FROM embedding_versions WHERE is_active = true")
             result = await self.session.execute(stmt)
             row = result.first()
             if not row:

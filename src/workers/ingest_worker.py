@@ -311,11 +311,13 @@ class IngestWorker:
                 vec = emb_data["embedding"]
                 if len(vec) != dim:
                     from src.shared.exceptions import ConfigurationError
+
                     raise ConfigurationError(
                         f"Embedding dimension mismatch: vector len {len(vec)} != stamped {dim}"
                     )
                 if dim == 768:
                     from src.shared.exceptions import ConfigurationError
+
                     if emb_data["model_id"] != "nomic-embed-text":
                         raise ConfigurationError(
                             f"Only nomic-embed-text (768) may write embeddings_768, got {emb_data['model_id']}"
@@ -335,6 +337,7 @@ class IngestWorker:
                     )
                 else:
                     from src.shared.exceptions import ConfigurationError
+
                     raise ConfigurationError(
                         "Unsupported embedding dimension/store combination: "
                         f"model={emb_data['model_id']} dim={dim}"
@@ -345,7 +348,9 @@ class IngestWorker:
                 from sqlalchemy import delete as sa_delete
 
                 await session.execute(sa_delete(Embedding).where(Embedding.chunk_id == chunk.id))
-                await session.execute(sa_delete(Embedding768).where(Embedding768.chunk_id == chunk.id))
+                await session.execute(
+                    sa_delete(Embedding768).where(Embedding768.chunk_id == chunk.id)
+                )
                 session.add(embedding)
 
                 # Update chunk with embedding_id
