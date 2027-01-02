@@ -7,6 +7,7 @@ from __future__ import annotations
 def _evaluate_free_recall_answer(front: str, back: str, user_answer: str) -> dict:
     """Call the internal evaluation function directly."""
     from src.api.routes.exercises import _evaluate_free_recall_answer as _handler
+
     return _handler(front, back, user_answer)
 
 
@@ -16,9 +17,7 @@ class TestEmptyAnswer:
     def test_empty_string(self):
         """Empty string answer should score 0.0, correct=False."""
         result = _evaluate_free_recall_answer(
-            "Introduction to machine learning",
-            "Machine learning is a subset of AI",
-            ""
+            "Introduction to machine learning", "Machine learning is a subset of AI", ""
         )
         assert result["score"] == 0.0
         assert result["correct"] is False
@@ -27,9 +26,7 @@ class TestEmptyAnswer:
     def test_whitespace_only(self):
         """Whitespace-only answer should score 0.0, correct=False."""
         result = _evaluate_free_recall_answer(
-            "Introduction to machine learning",
-            "Machine learning is a subset of AI",
-            "   "
+            "Introduction to machine learning", "Machine learning is a subset of AI", "   "
         )
         assert result["score"] == 0.0
         assert result["correct"] is False
@@ -72,7 +69,9 @@ class TestAbbreviationExpansion:
 
         result = _evaluate_free_recall_answer(front, back, answer)
         # BP should expand to backpropagation, so this should match well
-        assert result["score"] > 0.5, f"Expected good score with BP expansion, got {result['score']}"
+        assert result["score"] > 0.5, (
+            f"Expected good score with BP expansion, got {result['score']}"
+        )
 
     def test_ml_expansion(self):
         """ML should expand to machine learning and match."""
@@ -81,7 +80,9 @@ class TestAbbreviationExpansion:
         answer = "ML algorithms"
 
         result = _evaluate_free_recall_answer(front, back, answer)
-        assert result["score"] > 0.5, f"Expected good score with ML expansion, got {result['score']}"
+        assert result["score"] > 0.5, (
+            f"Expected good score with ML expansion, got {result['score']}"
+        )
 
 
 class TestParaphraseTolerance:
@@ -104,7 +105,9 @@ class TestParaphraseTolerance:
         answer = "The gradient computation method"
 
         result = _evaluate_free_recall_answer(front, back, answer)
-        assert result["score"] > 0.5, f"Expected good score with algorithm/method synonym, got {result['score']}"
+        assert result["score"] > 0.5, (
+            f"Expected good score with algorithm/method synonym, got {result['score']}"
+        )
 
 
 class TestLowScoreGuard:
@@ -117,7 +120,9 @@ class TestLowScoreGuard:
         answer = "NN"  # Too short
 
         result = _evaluate_free_recall_answer(front, back, answer)
-        assert result["score"] == 0.0, f"Expected 0.0 for low-score/short answer, got {result['score']}"
+        assert result["score"] == 0.0, (
+            f"Expected 0.0 for low-score/short answer, got {result['score']}"
+        )
         assert result["correct"] is False
 
     def test_adequate_score_long_answer(self):
@@ -128,7 +133,9 @@ class TestLowScoreGuard:
 
         result = _evaluate_free_recall_answer(front, back, answer)
         # Should not be suppressed since answer is long enough
-        assert result["score"] > 0.0, f"Expected non-zero score for adequate answer, got {result['score']}"
+        assert result["score"] > 0.0, (
+            f"Expected non-zero score for adequate answer, got {result['score']}"
+        )
 
 
 class TestCorrectParaphrases:
@@ -142,7 +149,9 @@ class TestCorrectParaphrases:
 
         result = _evaluate_free_recall_answer(front, back, answer)
         # 'gradient' and 'derivative' are synonyms
-        assert result["score"] > 0.5, f"Expected good score with gradient/derivative synonym, got {result['score']}"
+        assert result["score"] > 0.5, (
+            f"Expected good score with gradient/derivative synonym, got {result['score']}"
+        )
 
     def test_network_vs_model(self):
         """'network' should match 'model' via synonym."""
@@ -152,7 +161,9 @@ class TestCorrectParaphrases:
 
         result = _evaluate_free_recall_answer(front, back, answer)
         # 'network' and 'model' are synonyms
-        assert result["score"] > 0.5, f"Expected good score with network/model synonym, got {result['score']}"
+        assert result["score"] > 0.5, (
+            f"Expected good score with network/model synonym, got {result['score']}"
+        )
 
 
 class TestExactMatch:
@@ -175,6 +186,7 @@ class TestFullIntegration:
     def test_canonical_path_uses_exercises_prefix(self):
         """Verify the canonical path structure."""
         from src.api.routes.exercises import router
+
         routes = [r.path for r in router.routes]
         free_recall_routes = [r for r in routes if "free-recall" in r]
         assert len(free_recall_routes) > 0, "No free-recall routes found"
@@ -182,6 +194,7 @@ class TestFullIntegration:
     def test_alias_route_exists(self):
         """Verify the alias route exists."""
         from src.api.routes.exercises import router
+
         routes = [r.path for r in router.routes]
         memory_routes = [r for r in routes if "memory/free-recall" in r]
         # Note: alias may or may not be registered depending on implementation

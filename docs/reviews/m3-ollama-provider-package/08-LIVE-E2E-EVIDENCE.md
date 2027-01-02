@@ -1,0 +1,6 @@
+﻿# Live E2E Evidence (partial, honestly classified)
+Environment: branch tip 103b312 images; learnflow-api, learnflow-worker-ingest, learnflow-worker-ai, learnflow-streamlit, postgres(pgvector)/redis/localstack/mailhog healthy; Ollama container serving qwen2.5:3b + nomic-embed-text at host.docker.internal:11434.
+Observed PASS: authenticated source upload; source row persisted with S3 key/size and embedding_model_version=2 stamped by migration-aware wiring; one ingest_extract job completed post-worker-rebuild producing chunk_index=0 row; idempotency held (no duplicate chunk/embed rows).
+Observed BLOCKED with exact errors: ingest_embed dead_letter attempt=3/3 — asyncpg DataError "expected 1536 dimensions, not 768" (embeddings.vector(1536) vs nomic-embed-text); generate_notes dead_letter attempt=3/3 — "Source ... not found for user ..." under tenant-scoped session; source c7b7f73f... propagated to status=failed with the DataError.
+NOT RUN (user skip): subsequent generation, Active Recall, FSRS review cycle, analytics/mastery persistence stages; fresh poison enqueue (would require a new authenticated upload).
+Raw logs: .agents/tasks/m3-ollama-backend/08-live-e2e.log (60-poll queued evidence) and 09-poison-dlq.log (jobs-table snapshots, dead-letter rows, worker log tail "No ingest jobs found; idling"); mirrors under acceptance-evidence/m3-ollama-provider/.

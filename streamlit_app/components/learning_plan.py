@@ -2,7 +2,7 @@
 
 Renders today's plan items as a five-stage visual learning workflow.
 Uses scheduled activities from GET /plans/today, separate from due reviews.
-GET /plans (list plans) is 501 — the multi-day timeline is a labelled placeholder.
+This preview covers today's plan only.
 
 The dashboard page fetches /plans/today once and passes the result via
 ``plans_today_result`` to avoid a duplicate HTTP round-trip.
@@ -236,8 +236,7 @@ def render_learning_plan(plans_today_result: dict[str, Any] | None = None) -> No
     with st.expander("About this component"):
         render_placeholder(
             "Multi-day learning timeline",
-            "GET /plans (list plans) returns HTTP 501 — not yet implemented. "
-            "Only today's scheduled activities are available.",
+            "This dashboard shows only today's scheduled activities.",
         )
         render_placeholder(
             "Stage completion status",

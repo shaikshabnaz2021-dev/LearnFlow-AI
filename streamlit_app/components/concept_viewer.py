@@ -11,13 +11,13 @@ from typing import Any
 
 import streamlit as st
 
-from streamlit_app.api import api_base_url
+from streamlit_app.api import api_base_url, missing_resource
 from streamlit_app.api_fixture_layer import (
     get_or_fixture,
     is_fixture_response,
     render_fixture_banner,
 )
-from streamlit_app.components.api_state import render_empty, render_error
+from streamlit_app.components.api_state import render_empty, render_error, render_request_error
 
 
 def _get_endpoint(base_url: str, path: str) -> dict[str, Any]:
@@ -112,24 +112,24 @@ def _render_concept_detail(
             mastery_result = _get_endpoint(base, f"/concepts/{concept_id}/mastery")
         if is_fixture_response(mastery_result):
             render_fixture_banner()
-        _render_mastery_card(mastery_result)
+        _render_mastery_card(mastery_result, concept_id)
 
         # Sources provenance
         st.markdown("---")
         st.markdown("**Source provenance**")
         with st.spinner("Loading sources…"):
             sources_result = _get_endpoint(base, f"/concepts/{concept_id}/sources")
-        if is_fixture_response(sources_result):
-            pass  # banner already shown above
+        if is_fixture_response(sources_result) and not is_fixture_response(mastery_result):
+            render_fixture_banner()
         _render_concept_sources(sources_result)
 
 
-def _render_mastery_card(result: dict[str, Any]) -> None:
+def _render_mastery_card(result: dict[str, Any], concept_id: str) -> None:
     if not result["ok"]:
-        if result.get("status_code") == 404:
+        if missing_resource(result, "Mastery data", concept_id):
             st.info("No mastery data yet — start reviewing this concept to build your score.")
         else:
-            render_error(result["error"], label="Could not load mastery")
+            render_request_error(result, "Could not load mastery")
         return
 
     data = result.get("data")
@@ -156,15 +156,15 @@ def _render_mastery_card(result: dict[str, Any]) -> None:
 
 def _render_concept_sources(result: dict[str, Any]) -> None:
     if not result["ok"]:
-        if result.get("status_code") == 404:
-            render_empty("No source citations for this concept yet.")
-        else:
-            render_error(result["error"], label="Could not load source citations")
+        render_request_error(result, "Could not load source citations")
         return
 
     data = result["data"] or {}
-    citations = data.get("source_citations") if isinstance(data, dict) else []
-    if not isinstance(citations, list) or not citations:
+    citations = data.get("source_citations") if isinstance(data, dict) else None
+    if not isinstance(citations, list):
+        render_request_error(result, "Invalid source citations")
+        return
+    if not citations:
         render_empty("No source citations for this concept yet.")
         return
 
@@ -186,7 +186,9 @@ def _render_concept_sources(result: dict[str, Any]) -> None:
         st.divider()
 
 
-def render_concepts_list(source_id: str | None = None, *, key_prefix: str = "") -> None:
+def render_concepts_list(
+    source_id: str | None = None, *, key_prefix: str = "", show_count: bool = False
+) -> None:
     """Render a paginated list of concepts, optionally filtered by source."""
     base = api_base_url()
 
@@ -199,15 +201,23 @@ def render_concepts_list(source_id: str | None = None, *, key_prefix: str = "") 
         render_fixture_banner()
 
     if not result["ok"]:
-        if result.get("status_code") == 404:
-            render_empty("No concepts extracted for this source yet.")
-        else:
-            render_error(result["error"], label="Could not load concepts")
+        render_request_error(result, "Could not load concepts")
         return
 
-    payload = result["data"] or {}
+    payload = result["data"]
     items = payload.get("items") if isinstance(payload, dict) else payload
-    if not isinstance(items, list) or not items:
+    if not isinstance(items, list) or any(
+        not isinstance(item, dict) or not item.get("id") for item in items
+    ):
+        render_request_error(result, "Invalid concept list")
+        return
+    if show_count:
+        more = isinstance(payload, dict) and (payload.get("pagination") or {}).get("has_more")
+        st.markdown(
+            f'<span class="lf-badge-numeric">{len(items)}</span> concept{"s" if len(items) != 1 else ""} {"shown" if more else "extracted"}',
+            unsafe_allow_html=True,
+        )
+    if not items:
         render_empty("No concepts yet. Generate concepts from a source in the Knowledge Bank.")
         return
 

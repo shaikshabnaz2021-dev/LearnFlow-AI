@@ -112,6 +112,20 @@ def _now() -> datetime:
     return datetime.now(tz=UTC)
 
 
+async def _ensure_user(session, user_id: uuid.UUID) -> None:
+    """Ensure test user exists in DB."""
+    ts = _now()
+    await session.execute(
+        text("""
+        INSERT INTO users (id, email, timezone, locale, weekly_time_budget_minutes,
+                          learning_goals, interests, preferred_depth, created_at, updated_at, is_active)
+        VALUES (:uid, :email, 'UTC', 'en-IN', 300, '[]'::jsonb, '[]'::jsonb, 'standard', :ts, :ts, true)
+        ON CONFLICT (id) DO NOTHING
+    """),
+        {"uid": user_id, "email": f"{user_id}@test.local", "ts": ts},
+    )
+
+
 async def _insert_concept(
     session,
     user_id: uuid.UUID,
@@ -119,6 +133,7 @@ async def _insert_concept(
     updated_at: datetime | None = None,
 ) -> uuid.UUID:
     """Insert a concept row directly (bypasses ORM uniqueness checks)."""
+    await _ensure_user(session, user_id)
     concept_id = uuid.uuid4()
     ts = updated_at or _now()
     await session.execute(
@@ -166,6 +181,10 @@ async def test_od6_backfill_removes_duplicates(db_session):
     user_id = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
     name = "Machine Learning"
 
+    # Drop unique index if it exists (CI runs alembic upgrade head first)
+    await db_session.execute(_DROP_UNIQUE_INDEX)
+    await db_session.flush()
+
     # Insert older duplicate first (loser) then newer (winner)
     older_ts = datetime(2026, 1, 1, tzinfo=UTC)
     newer_ts = datetime(2026, 6, 1, tzinfo=UTC)
@@ -205,6 +224,10 @@ async def test_od6_unique_index_prevents_duplicate_insert(db_session):
     user_id = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
     name = "Deep Learning"
 
+    # Ensure clean state: drop index if it exists
+    await db_session.execute(_DROP_UNIQUE_INDEX)
+    await db_session.flush()
+
     await _insert_concept_flushed(db_session, user_id, name)
 
     # Create the unique index (upgrade step 4)
@@ -221,6 +244,10 @@ async def test_od6_downgrade_allows_duplicate_insert(db_session):
     """After dropping the unique index (downgrade), inserting a duplicate succeeds."""
     user_id = uuid.UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
     name = "Reinforcement Learning"
+
+    # Ensure clean state: drop index if it exists
+    await db_session.execute(_DROP_UNIQUE_INDEX)
+    await db_session.flush()
 
     await _insert_concept_flushed(db_session, user_id, name)
 
@@ -244,6 +271,10 @@ async def test_od6_backfill_repoints_memory_cards(db_session):
     user_id = uuid.UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
     name = "Neural Networks"
 
+    # Drop unique index if it exists (CI runs alembic upgrade head first)
+    await db_session.execute(_DROP_UNIQUE_INDEX)
+    await db_session.flush()
+
     older_ts = datetime(2026, 1, 1, tzinfo=UTC)
     newer_ts = datetime(2026, 6, 1, tzinfo=UTC)
     loser_id = await _insert_concept(db_session, user_id, name, updated_at=older_ts)
@@ -255,16 +286,17 @@ async def test_od6_backfill_repoints_memory_cards(db_session):
     await db_session.execute(
         text("""
             INSERT INTO memory_cards (
-                id, user_id, concept_id, front_text, back_text,
-                difficulty, stability, retrievability, review_count,
-                lapse_count, state, next_review_at, last_review_at,
-                created_at, updated_at
+                id, user_id, concept_id, front_md, back_md,
+                card_type, extra_data, status, fsrs_stability, fsrs_difficulty,
+                fsrs_due, fsrs_last_review, fsrs_reps, fsrs_lapses,
+                fsrs_scheduled_days, created_at, updated_at
             )
             VALUES (
                 :card_id, :user_id, :concept_id,
                 'Front', 'Back',
-                0.3, 1.0, 0.9, 0, 0,
-                'new', now(), now(), now(), now()
+                'basic', '{}'::jsonb, 'new', 0, 0,
+                now(), now(), 0, 0,
+                0, now(), now()
             )
         """),
         {"card_id": card_id, "user_id": user_id, "concept_id": loser_id},

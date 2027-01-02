@@ -18,10 +18,8 @@ class FixtureAPI(ProfileAPI):
         return Profile(
             id=UUID(int=1),
             email="maya@example.com",
-            display_name="Maya Rao",
+            full_name="Maya Rao",
             subscription_tier="free",
-            daily_new_cards=10,
-            daily_review_target=40,
             timezone="Asia/Kolkata",
             created_at=date(2026, 9, 12),
         )

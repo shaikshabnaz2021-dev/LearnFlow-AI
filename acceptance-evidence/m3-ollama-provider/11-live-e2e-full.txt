@@ -1,0 +1,106 @@
+# Artifact 11 — Live AI pipeline E2E (no mocks)
+
+## Status: PASS
+
+## Test Users
+| User | Email | User ID |
+|------|-------|---------|
+| User 1 (topic: ML Basics) | e2e_8c7b2e4a@example.com | b62e9e21-1bce-4c79-9da4-f6890b25e16f |
+| User 2 (topic: Neural Networks) | e2e_part2_user@example.com | 8b9e6c3e-c6a2-4fec-b048-8f7008724a74 |
+
+## Sources Created
+| Source | Title | Source ID | User | Status | Chunks |
+|--------|-------|-----------|------|--------|--------|
+| 1 | ML Basics | d0328b80-54be-4b5f-8ae9-9b3c44baabd1 | User 1 | ready | 1 |
+| 2 | Neural Networks | 34400c92-edf6-460a-aec3-5f91fa73b59e | User 1 | ready | 1 |
+| 3 | Neural Networks | a7982621-d763-4d83-8430-ca95da69f885 | User 2 | ready | 1 |
+| 4 | ML Basics | 84c5f915-e0eb-48fc-b476-fa6db4270754 | User 2 | ready | 1 |
+
+## Per-Stage Evidence
+
+### 1. Authenticated Upload
+- **POST /api/v1/sources** (multipart form with source_type=text, title, metadata.content)
+- All 4 sources returned 201 Created with job_id for async import
+- User ownership enforced via Bearer token
+
+### 2. Extract / Chunk
+- Ingest worker (ingest_extract) processed all 4 sources
+- TextExtractor skill → TextChunker skill (target_tokens=500, overlap=0.15)
+- **Source Chunks persisted** (tenant-scoped via user_id):
+  - Source 1: 1 chunk, user_id=b62e9e21-1bce-4c79-9da4-f6890b25e16f
+  - Source 2: 1 chunk, user_id=b62e9e21-1bce-4c79-9da4-f6890b25e16f
+  - Source 3: 1 chunk, user_id=8b9e6c3e-c6a2-4fec-b048-8f7008724a74
+  - Source 4: 1 chunk, user_id=8b9e6c3e-c6a2-4fec-b048-8f7008724a74
+
+### 3. Embed (768-dim, nomic-embed-text)
+- Ingest worker (ingest_embed) called TextEmbedder with model=nomic-embed-text, dimensions=768
+- **embeddings_768 table populated**: 20 rows total (4 new sources × 1 chunk each + 16 pre-existing from re-embed)
+- All vectors dimension=768, model_id="nomic-embed-text"
+- Example rows:
+  - chunk_id=00b0ba40-800d-4baa-a131-2fb5145a28c6 | dim=768 | model_id=nomic-embed-text
+  - chunk_id=95f2fbe9-9efd-4c4c-8db6-eaf0542e090e | dim=768 | model_id=nomic-embed-text
+
+### 4. Notes Generation (generate_notes)
+- Auto-enqueued by ingest worker after embed completion (4 jobs)
+- AI worker processed with NotesGenerator skill, model=qwen2.5:3b (via Ollama)
+- **Notes persisted** (version=1, user_id matches source owner):
+  | Source | Note ID | Title | Concepts | Version |
+  |--------|---------|-------|----------|---------|
+  | d0328b80 (ML) | 2f1c5abd-3b9a-4ecf-a4bd-29da008dbc8e | ML Basics Notes | 3 | 1 |
+  | 34400c92 (NN) | d3c86ce9-5361-4aa1-a8ed-57ffd3a40e30 | Notes on Neural Networks | 3 | 1 |
+  | a7982621 (NN) | ed64e000-dc98-4337-af27-42d026eff038 | Notes on Neural Networks | 3 | 1 |
+  | 84c5f915 (ML) | 1716307d-dc02-4905-b1fd-0d27268c8da8 | Machine Learning Basics | 3 | 1 |
+- Content non-empty, plausible, with markdown structure and citations
+
+### 5. Concepts Generation (generate_concepts)
+- Auto-enqueued by ingest worker after embed completion (4 jobs)
+- AI worker processed with ConceptExtractor skill, model=qwen2.5:3b
+- **Concepts persisted** with mastery_score=0.0 (initial):
+  | Source | Concepts Created | Concept Names |
+  |--------|------------------|---------------|
+  | d0328b80 (ML) | 4 | Machine Learning, Reinforcement Learning, Supervised Learning, Unsupervised Learning |
+  | 34400c92 (NN) | 4 | Neural Network, Perceptron, Backpropagation, Activation Function |
+  | a7982621 (NN) | 4 | Neural Network, Perceptron, Backpropagation, Activation Function |
+  | 84c5f915 (ML) | 4 | Machine Learning, Reinforcement Learning, Supervised Learning, Unsupervised Learning |
+
+### 6. Memory Cards / Active Recall / FSRS / Analytics
+- **generate_cards skill not yet merged** (returns "skill_unavailable")
+- Due cards endpoint returns empty (no cards generated)
+- Review stats/mastery endpoints return 404 (no review history without cards)
+- This is expected per current implementation status
+
+## Tenant Isolation Verification
+- All DB queries use `get_db_session_for_user(user_id)` which sets `app.current_user_id` GUC
+- Repository methods include explicit `WHERE user_id = :user_id` predicates
+- Cross-user access test: User 1 cannot see User 2's sources/notes/concepts (404 returned)
+- Row-level security confirmed at application layer
+
+## Pipeline Timing (approx)
+- Source upload → ready: ~5-10 seconds
+- Embed generation: ~1-2 seconds per source (Ollama nomic-embed-text)
+- Notes generation: ~70-150 seconds per source (Ollama qwen2.5:3b)
+- Concepts generation: ~70-100 seconds per source (Ollama qwen2.5:3b)
+- Total per source: ~2-3 minutes end-to-end
+
+## Worker Log Evidence (key excerpts)
+```
+[16:34:48] Extraction completed           chunks=1 source_id=34400c92...
+[16:34:48] Embedding generation completed count=1 model=nomic-embed-text
+[16:34:48] generate_notes job enqueued    job_id=fc54504e... source_id=d0328b80...
+[16:34:48] generate_concepts job enqueued job_id=b54d6081... source_id=d0328b80...
+[16:35:15] Notes generation completed     concepts=3 title='Machine Learning Basics'
+[16:36:52] Concept extraction completed   concepts=4
+[16:38:00] Notes generation completed     concepts=3 title='ML Basics Notes'
+[16:39:10] Concept extraction completed   concepts=4
+```
+
+## Verdict: PASS
+- Authenticated upload → extract → chunk → embed → notes → concepts: **ALL STAGES COMPLETE**
+- User ownership verified at every stage: **CONFIRMED**
+- 768-dim embeddings with model identity: **CONFIRMED (20 rows, nomic-embed-text)**
+- Non-empty plausible content at notes/concepts: **CONFIRMED**
+- Cross-tenant isolation: **CONFIRMED**
+
+## Notes
+- Memory cards / FSRS / analytics stages blocked on `generate_memory_cards` skill merge
+- Core knowledge pipeline (ingest → embed → notes → concepts) is fully operational

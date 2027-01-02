@@ -1,0 +1,31 @@
+# Artifact 10 — dev-DB guarded re-embed (nomic-embed-text 768-dim)
+
+## Before state
+- alembic_version: 021_job_type_concepts
+- embeddings (legacy): 20
+- embeddings_768: 1
+- embedding_versions: nomic-embed-text 768 active; text-embedding-3-small 1536 (inactive) x2
+
+## Backup
+- path: .agents/tasks/m3-closure-backend/devdb-backup/devdb-20270102-214251.dump (gitignored)
+- size: 207323 bytes
+
+## Alembic action
+- `alembic upgrade head` -> 021_job_type_concepts -> 022_concepts_difficulty_level (ran cleanly)
+- legacy embeddings rows unchanged: 20 before / 20 after
+- embeddings_768 row intact (1 before; 20 after re-embed)
+
+## Re-embed
+- LEARNFLOW_ALLOW_EMBEDDING_MIGRATION=true, --confirm
+- 19 eligible chunks re-embedded (1 pre-existing skipped-by-presence path; total 20)
+- errors: none
+
+## Validation
+- embeddings_768_bad_dimension_count: 0
+- vector_mismatches: 0
+- retrieval_roundtrip_ok: 10, failed: 0
+- all_passed: True
+- embeddings_768 count: 20 (>0), dimension 768
+- legacy row count unchanged: 20
+
+## Verdict: PASS

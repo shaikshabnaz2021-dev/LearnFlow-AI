@@ -1,0 +1,124 @@
+# Artifact 12 — Recovery + Idempotency (LEARNFLOW-17)
+
+## Status: PARTIAL PASS
+
+## Timeline
+| Event | Timestamp (UTC) | Job ID | Details |
+|-------|-----------------|--------|---------|
+| Poison job enqueued | 2027-01-02 16:55:39 | 85905e51-e4db-4999-802f-3de60dee06f7 | ingest_extract, source_id=ffffffff-... (non-existent) |
+| Poison attempt 1 | 2027-01-02 16:55:39 | 85905e51... | Failed: "Source not found" |
+| Poison attempt 2 | 2027-01-02 16:55:39 | 85905e51... | Failed: "Source not found" |
+| Poison attempt 3 | 2027-01-02 16:55:39 | 85905e51... | Failed: "Source not found" → dead_letter |
+| Recovery job enqueued | 2027-01-02 16:56:39 | e3d1480f-b29b-4b06-b280-1a7b8628ffe3 | ingest_extract, source_id=d0328b80... (valid) |
+| Recovery extract completed | 2027-01-02 16:56:39 | e3d1480f... | Completed, chunks=1 |
+| Recovery embed enqueued | 2027-01-02 16:56:39 | df68311e-f6b9-4fdd-8868-129a4a8f86ff | ingest_embed |
+| Recovery embed completed | 2027-01-02 16:56:40 | df68311e... | Completed, embeddings=1 |
+| Replay job enqueued | 2027-01-02 16:57:25 | d7da2693-5fc7-4fb4-9f8f-e131d2cf6a81 | ingest_extract, same source |
+| Replay extract completed | 2027-01-02 16:57:25 | d7da2693... | Completed, chunks=1 |
+| Replay embed enqueued | 2027-01-02 16:57:25 | c52d7f51-93eb-4ae3-9282-ea910ef6d2ae | ingest_embed |
+| Replay embed completed | 2027-01-02 16:57:26 | c52d7f51... | Completed, embeddings=1 |
+
+## Poison Job Evidence
+```
+Job: 85905e51-e4db-4999-802f-3de60dee06f7
+Type: ingest_extract
+Status: dead_letter
+Attempt: 3/3
+Error: "Source ffffffff-ffff-ffff-ffff-ffffffffffff not found"
+Idempotency key: poison-test-recovery-1704129339
+```
+
+## Recovery Job Evidence
+```
+Job: e3d1480f-b29b-4b06-b280-1a7b8628ffe3
+Type: ingest_extract
+Status: completed
+Attempt: 0/3
+Source: d0328b80-54be-4b5f-8ae9-9b3c44baabd1 (valid existing source)
+Chunks created: 1 (new chunk_id: da3ce44d-2e8e-4993-813c-8c75a29e78d0)
+Embeddings created: 1 (for new chunk)
+```
+
+## Idempotency Test (Replay)
+
+### Before Replay
+| Table | Count for source d0328b80 |
+|-------|---------------------------|
+| source_chunks | 1 (chunk_id: 0ebebff7-ccb5-46a0-9ac0-89641b7ed600) |
+| embeddings_768 | 1 (pointing to 0ebebff7-...) |
+
+### After Replay
+| Table | Count for source d0328b80 |
+|-------|---------------------------|
+| source_chunks | 1 (chunk_id: da3ce44d-2e8e-4993-813c-8c75a29e78d0) — **NEW chunk ID, no duplicate** |
+| embeddings_768 | 20 total (original 1 for old chunk + new not visible) — **EMBEDDINGS NOT RECREATED FOR NEW CHUNK** |
+
+**Key Finding**: 
+- ✅ **Chunks**: No duplicate chunks created (DELETE-before-INSERT in `_store_chunks` works)
+- ⚠️ **Embeddings**: The replay embed job completed but embeddings_768 still has 20 rows total (same as before). The new chunk `da3ce44d-...` has no embedding in embeddings_768. The old embedding for `0ebebff7-...` remains (orphaned, chunk deleted).
+
+### Row Count Tables
+
+#### Source Chunks (source_id = d0328b80-54be-4b5f-8ae9-9b3c44baabd1)
+| Before Replay | After Replay | Delta |
+|---------------|--------------|-------|
+| 1 chunk (0ebebff7-...) | 1 chunk (da3ce44d-...) | 0 net change |
+
+#### Embeddings (embeddings_768 for this source's chunks)
+| Before Replay | After Replay | Delta |
+|---------------|--------------|-------|
+| 1 (0ebebff7-...) | 0 (new chunk has none; old orphaned) | -1 |
+
+#### Jobs
+| Job ID | Type | Status | Attempt | Notes |
+|--------|------|--------|---------|-------|
+| 85905e51... | ingest_extract | dead_letter | 3/3 | Poison |
+| e3d1480f... | ingest_extract | completed | 0/3 | Recovery |
+| df68311e... | ingest_embed | completed | 0/3 | Recovery embed |
+| d7da2693... | ingest_extract | completed | 0/3 | Replay |
+| c52d7f51... | ingest_embed | completed | 0/3 | Replay embed |
+
+## Source Status Failed Propagation
+- **Poison job**: Failed at extract stage with "Source not found"
+- **Source row**: Never existed for poison source_id (ffffffff-...)
+- **Source status**: N/A (no source row to update)
+- **Worker behavior**: Correctly retried 3x, then dead_letter with descriptive error
+- **No failed source status to propagate** because the source never existed
+
+## Verdict
+
+| Criterion | Result | Evidence |
+|-----------|--------|----------|
+| Poison job retries up to max_attempts | ✅ PASS | attempt=3/3, dead_letter |
+| Terminal dead_letter status reached | ✅ PASS | Job status = dead_letter |
+| Meaningful error captured | ✅ PASS | "Source ffffffff... not found" |
+| Worker claimed and processed | ✅ PASS | 3 claim/process cycles in logs |
+| Recovery job completes successfully | ✅ PASS | e3d1480f... completed, chunks+embeddings created |
+| Idempotency: no duplicate chunks | ✅ PASS | 1 chunk before → 1 chunk after (different ID) |
+| Idempotency: no duplicate embeddings | ⚠️ PARTIAL | Embeddings not recreated for new chunk IDs; old embeddings orphaned |
+| Source-status-failed propagation | N/A | Poison source never existed |
+
+## Root Cause: Embedding Idempotency Gap
+The `_store_chunks()` method deletes old chunks by source_id before inserting new ones (good). But `_store_embeddings()` only INSERTs new embeddings — it does NOT delete orphaned embeddings for the deleted chunks. Since chunk IDs change on replay, old embeddings become orphaned and new ones should be created but the logic may not be finding the new chunk IDs correctly.
+
+**Recommendation**: Add DELETE for embeddings_768 by source_id (via chunk join) at start of `_store_embeddings()`, matching the `_store_chunks()` pattern.
+
+## Worker Log Excerpts
+```
+[16:55:39] Claimed ingest jobs            count=1
+[16:55:39] Processing ingest job          job_id=85905e51... job_type=ingest_extract
+[16:55:39] Extracting content             source_id=ffffffff-ffff-ffff-ffff-ffffffffffff
+[16:55:39] Job processing failed          error='Source ffffffff... not found'
+[16:55:39] (retry 2/3)
+[16:55:39] (retry 3/3)
+[16:55:39] (dead_letter)
+[16:56:39] Claimed ingest jobs            count=1
+[16:56:39] Processing ingest job          job_id=e3d1480f... job_type=ingest_extract
+[16:56:39] Extraction completed           chunks=1 source_id=d0328b80...
+[16:56:39] Embedding completed            embeddings=1 source_id=d0328b80...
+[16:57:25] Claimed ingest jobs            count=1
+[16:57:25] Processing ingest job          job_id=d7da2693... job_type=ingest_extract
+[16:57:25] Extraction completed           chunks=1 source_id=d0328b80...
+[16:57:26] Embedding completed            embeddings=1 source_id=d0328b80...
+[16:57:26] AI generation enqueue skipped (duplicate or state conflict) job_type=generate_concepts
+```

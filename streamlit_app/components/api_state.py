@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from streamlit_app.api import unreachable_alert
+from streamlit_app.api import status_message, unreachable_alert
 
 # Error messages that indicate a network-layer failure rather than an
 # HTTP status-code response from the API itself.
@@ -45,6 +45,12 @@ def render_error(error: str, label: str = "") -> None:
         "The memory service could not be reached",
     ):
         st.error(f"{error}. Please try again.")
+    elif error in (
+        "Provider unavailable (HTTP 429)",
+        "Provider unavailable (HTTP 502)",
+        "Provider unavailable (HTTP 503)",
+    ):
+        st.error(f"{error}. Please try again later.")
     elif _is_network_error(error):
         unreachable_alert(error)
     elif error.startswith("HTTP 403"):
@@ -64,7 +70,7 @@ def render_request_error(result: dict, label: str) -> None:
         st.caption(f"⚠️ {label}")
         unreachable_alert(result.get("error") or "")
     else:
-        render_error(f"HTTP {status}", label)
+        render_error(status_message(result), label)
 
 
 def render_empty(message: str) -> None:

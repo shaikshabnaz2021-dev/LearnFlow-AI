@@ -17,7 +17,8 @@ if not client.development:
     with st.container(border=True):
         st.subheader("Recall over the last 30 days", anchor=False)
         try:
-            trends = client.trends()
+            with st.spinner("Loading recall trends…"):
+                trends = client.trends()
         except LearningError as error:
             render_error(str(error), "Couldn't load recall trends")
             if error.status in (None, 401, 403):
@@ -108,7 +109,7 @@ with layout.cell(), st.container(border=True):
                         query_params={"concept": str(concept.concept_id)},
                     )
     else:
-        render_empty("No assessed concepts yet.")
+        render_empty("No assessed concepts below 50% mastery.")
 
 with st.container(border=True):
     st.subheader("Mastery by topic", icon=":material/school:", anchor=False)

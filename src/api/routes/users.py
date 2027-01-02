@@ -25,16 +25,20 @@ def _get_profile_handler():
 
     This function is extracted to allow reuse by both /auth/me and /users/me routes.
     """
+
     async def handler(user_id: str) -> UserProfileResponse:
         if not user_id:
             raise AuthenticationError("Missing authorization header")
 
         async with get_db_session() as session:
-            from sqlalchemy import select, text as sql_text
+            from sqlalchemy import select
+            from sqlalchemy import text as sql_text
 
             from src.infrastructure.database.models import User
 
-            await session.execute(sql_text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id})
+            await session.execute(
+                sql_text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id}
+            )
             stmt = select(User).where(User.id == UUID(user_id))
             result = await session.execute(stmt)
             user = result.scalar_one_or_none()
@@ -55,7 +59,9 @@ def _update_profile_handler():
 
     This function is extracted to allow reuse by both /auth/me and /users/me routes.
     """
-    from sqlalchemy import select, text as sql_text, update as sql_update
+    from sqlalchemy import select
+    from sqlalchemy import text as sql_text
+    from sqlalchemy import update as sql_update
 
     from src.infrastructure.database.models import User
 
@@ -73,14 +79,18 @@ def _update_profile_handler():
 
         async with get_db_session() as session:
             # Set tenant context so RLS allows the read and update.
-            await session.execute(sql_text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id})
+            await session.execute(
+                sql_text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id}
+            )
 
             # Fetch the current user first (needed to return even when no fields change).
             stmt = select(User).where(User.id == UUID(user_id))
             result = await session.execute(stmt)
             user = result.scalar_one_or_none()
             if not user:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User profile not found")
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND, detail="User profile not found"
+                )
 
             # Build update dict from only the fields explicitly provided.
             update_fields: dict = {}
@@ -121,7 +131,10 @@ def _update_profile_handler():
         async with get_db_session() as session:
             # Apply updates
             update_stmt = (
-                sql_update(User).where(User.id == UUID(user_id)).values(**update_fields).returning(User)
+                sql_update(User)
+                .where(User.id == UUID(user_id))
+                .values(**update_fields)
+                .returning(User)
             )
             result = await session.execute(update_stmt)
             updated_user = result.scalar_one_or_none()
@@ -160,9 +173,11 @@ _update_profile = _update_profile_handler()
     "/me",
     response_model=UserProfileResponse,
     summary="Get current user profile",
-    description="Alias for GET /auth/me - returns the authenticated user's profile."
+    description="Alias for GET /auth/me - returns the authenticated user's profile.",
 )
-async def get_profile(user_id: str = Depends(get_current_user_id_dependency)) -> UserProfileResponse:
+async def get_profile(
+    user_id: str = Depends(get_current_user_id_dependency),
+) -> UserProfileResponse:
     """Get current user's profile from the database. Alias for /auth/me."""
     return await _get_profile(user_id)
 
@@ -171,7 +186,7 @@ async def get_profile(user_id: str = Depends(get_current_user_id_dependency)) ->
     "/me",
     response_model=UserProfileResponse,
     summary="Update user profile",
-    description="Alias for PATCH /auth/me - updates the authenticated user's profile."
+    description="Alias for PATCH /auth/me - updates the authenticated user's profile.",
 )
 async def update_profile(
     update_data: UserProfileUpdateRequest,

@@ -1,7 +1,7 @@
 # LearnFlow AI - Memory Card Repository
 # Repository for Memory Coach data with RLS enforcement
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -88,10 +88,10 @@ class MemoryCardRepository(PaginatedRepository):
             new_cards = [c for c in cards if c.status == "new"]
 
             # Apply limit to new cards
-            new_cards = new_cards[:self.new_card_limit]
+            new_cards = new_cards[: self.new_card_limit]
 
             # Reorder: review cards first, then new cards
-            cards = review_cards + new_cards[:limit - len(review_cards)]
+            cards = review_cards + new_cards[: limit - len(review_cards)]
 
         return cards
 
@@ -111,9 +111,7 @@ class MemoryCardRepository(PaginatedRepository):
         )
         # Count: review/learning due cards OR new cards
         stmt = stmt.where(
-            text(
-                "(status IN ('review', 'learning') AND fsrs_due <= now()) OR status = 'new'"
-            )
+            text("(status IN ('review', 'learning') AND fsrs_due <= now()) OR status = 'new'")
         )
         result = await self.session.execute(stmt)
         return result.scalar() or 0
@@ -201,6 +199,7 @@ class MemoryCardRepository(PaginatedRepository):
             new_due: New due date
             scheduled_days: Days until next review
             last_review_date: When the review was actually submitted
+
         """
         from sqlalchemy import update
 
@@ -209,17 +208,14 @@ class MemoryCardRepository(PaginatedRepository):
         # Derive status from FSRS output:
         # - state 0 (new), 1 (learning), 3 (relearning) → status = "learning"
         # - state 2 (review) with interval >= 1 → status = "review"
-        if scheduled_days >= 1:
-            new_status = "review"
-        else:
-            new_status = "learning"
+        new_status = "review" if scheduled_days >= 1 else "learning"
 
         stmt = (
             update(MemoryCard)
             .where(MemoryCard.id == card_id, MemoryCard.user_id == user_id)
             .values(
                 fsrs_stability=new_stability,
-                fsrs_difficulty=max(0, min(10, round(new_difficulty))),
+                fsrs_difficulty=max(0, min(10, new_difficulty)),
                 fsrs_due=new_due,
                 fsrs_last_review=now,
                 fsrs_reps=MemoryCard.fsrs_reps + 1,
@@ -249,7 +245,8 @@ class MemoryCardRepository(PaginatedRepository):
 
         Returns dict with card, review_log, and mastery_updated keys.
         """
-        from sqlalchemy import update, select
+        from sqlalchemy import update
+
         from src.shared import get_logger
 
         logger = get_logger("memory")
@@ -310,9 +307,7 @@ class MemoryCardRepository(PaginatedRepository):
                 WHERE user_id = :uid AND card_id = :cid
                 """
             )
-            stats_result = await self.session.execute(
-                stats_stmt, {"uid": user_id, "cid": card_id}
-            )
+            stats_result = await self.session.execute(stats_stmt, {"uid": user_id, "cid": card_id})
             row = stats_result.fetchone()
             total_reviews = row[0] or 0
             successful_reviews = row[1] or 0
@@ -418,9 +413,7 @@ class ReviewLogRepository(PaginatedRepository):
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
-    async def count_reviews_for_concept(
-        self, user_id: UUID, concept_id: UUID
-    ) -> tuple[int, int]:
+    async def count_reviews_for_concept(self, user_id: UUID, concept_id: UUID) -> tuple[int, int]:
         """Return (total, successful) reviews for all cards linked to concept_id."""
         stmt = text(
             """
@@ -436,8 +429,17 @@ class ReviewLogRepository(PaginatedRepository):
         row = result.one()
         return (int(row[0] or 0), int(row[1] or 0))
 
-    async def get_review_stats(self, user_id: UUID) -> dict:
-        """Get review statistics for user."""
+    async def get_review_stats(self, user_id: UUID, topic_id: UUID | None = None) -> dict:
+        """Get review statistics for user, optionally scoped to a topic (source).
+
+        Args:
+            user_id: The user ID
+            topic_id: Optional source ID to scope stats to a specific topic
+
+        Returns:
+            Dict with total_reviews, successful_reviews, avg_rating
+
+        """
         from sqlalchemy import func
 
         stmt = select(
@@ -445,6 +447,13 @@ class ReviewLogRepository(PaginatedRepository):
             func.count().filter(ReviewLog.rating >= 3).label("successful_reviews"),
             func.avg(ReviewLog.rating).label("avg_rating"),
         ).where(ReviewLog.user_id == user_id)
+
+        if topic_id is not None:
+            # Join with memory_cards and filter by source_id
+            stmt = stmt.join(MemoryCard, ReviewLog.card_id == MemoryCard.id).where(
+                MemoryCard.source_id == topic_id
+            )
+
         result = await self.session.execute(stmt)
         row = result.one()
         return {

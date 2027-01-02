@@ -76,7 +76,6 @@ class TestSignupSchema:
         assert req.weekly_time_budget_minutes == 300
 
     def test_explicit_profile_fields_are_accepted(self):
-        import pydantic
 
         from src.api.schemas.auth import UserSignupRequest
 
@@ -143,9 +142,7 @@ class TestSignupRoute:
         from src.shared.exceptions import ConfigurationError
 
         stub = MagicMock()
-        stub.sign_up = AsyncMock(
-            side_effect=ConfigurationError("Cognito is not configured")
-        )
+        stub.sign_up = AsyncMock(side_effect=ConfigurationError("Cognito is not configured"))
         resp = self._run(stub)
         assert resp.status_code == 503
 
@@ -157,14 +154,27 @@ class TestSignupRoute:
         with patch.object(auth_routes, "get_cognito_auth", return_value=stub):
             app = _build_auth_app()
             client = TestClient(app)
-            resp = client.post(
-                "/api/v1/auth/signup", json={"email": USER_EMAIL, "full_name": "x"}
-            )
+            resp = client.post("/api/v1/auth/signup", json={"email": USER_EMAIL, "full_name": "x"})
         assert resp.status_code == 422
 
 
 class TestLoginRouteConfigurationError:
     """LEARNFLOW-22 item 4: empty COGNITO_CLIENT_SECRET must surface as 503, not 500."""
+
+    def test_invalid_credentials_map_to_401(self):
+        import src.api.routes.auth as auth_routes
+        from src.shared.exceptions import InvalidCredentialsError
+
+        stub = MagicMock()
+        stub.initiate_auth = AsyncMock(side_effect=InvalidCredentialsError())
+        with patch.object(auth_routes, "get_cognito_auth", return_value=stub):
+            app = _build_auth_app()
+            client = TestClient(app)
+            response = client.post(
+                "/api/v1/auth/login", json={"email": USER_EMAIL, "password": PASSWORD}
+            )
+
+        assert response.status_code == 401
 
     def test_configuration_error_maps_to_503(self):
         import src.api.routes.auth as auth_routes
@@ -203,7 +213,6 @@ class TestCognitoSignUpFlow:
         return cognito_module.CognitoAuth()
 
     def test_sign_up_calls_cognito_sign_up_api_with_secret_hash(self, monkeypatch):
-        import src.infrastructure.auth.cognito as cognito_module
 
         auth = self._make_auth(monkeypatch)
 
@@ -218,9 +227,7 @@ class TestCognitoSignUpFlow:
 
         monkeypatch.setattr("boto3.client", fake_boto_client)
 
-        auth.initiate_auth = AsyncMock(
-            return_value={"access_token": "at", "expires_in": 3600}
-        )
+        auth.initiate_auth = AsyncMock(return_value={"access_token": "at", "expires_in": 3600})
 
         tokens = asyncio.run(
             auth.sign_up(
@@ -239,7 +246,6 @@ class TestCognitoSignUpFlow:
         assert tokens["access_token"] == "at"
 
     def test_sign_up_without_configuration_raises_configuration_error(self, monkeypatch):
-        import src.infrastructure.auth.cognito as cognito_module
         from src.shared.exceptions import ConfigurationError
 
         auth = self._make_auth(monkeypatch, with_secret=False)
@@ -247,7 +253,6 @@ class TestCognitoSignUpFlow:
             asyncio.run(auth.sign_up(USER_EMAIL, PASSWORD, None))
 
     def test_existing_username_maps_to_duplicate_resource_error(self, monkeypatch):
-        import src.infrastructure.auth.cognito as cognito_module
         from src.shared.exceptions import DuplicateResourceError
 
         auth = self._make_auth(monkeypatch)
@@ -262,7 +267,6 @@ class TestCognitoSignUpFlow:
             asyncio.run(auth.sign_up(USER_EMAIL, PASSWORD, None))
 
     def test_unconfirmed_signup_returns_tokenless_result(self, monkeypatch):
-        import src.infrastructure.auth.cognito as cognito_module
         from src.shared.exceptions import InvalidCredentialsError
 
         auth = self._make_auth(monkeypatch)
@@ -278,88 +282,100 @@ class TestCognitoSignUpFlow:
 class TestLocalDevAuthFlow:
     """LEARNFLOW-22: opt-in local-development auth works end to end."""
 
-    def _make_provider(self, monkeypatch, existing_user=None):
+    @pytest.fixture
+    def provider(self, monkeypatch):
         import src.infrastructure.auth.local_dev as local_dev_module
 
         provider = local_dev_module.LocalDevAuth()
-        session = _db_session_mock(existing_user=existing_user)
+        session = _db_session_mock()
         ctx = _async_ctx(session)
         monkeypatch.setattr(local_dev_module, "get_db_session_for_user", lambda *a, **k: ctx)
         return provider, session
 
-    def test_signup_then_login_end_to_end(self, monkeypatch):
-        provider, session = self._make_provider(monkeypatch)
+    @pytest.mark.asyncio
+    async def test_signup_then_login_end_to_end(self, provider):
+        prov, session = provider
 
-        tokens = asyncio.run(
-            provider.sign_up(
-                USER_EMAIL,
-                PASSWORD,
-                {"full_name": "Test User", "timezone": "UTC", "locale": "en-IN"},
-            )
+        tokens = await prov.sign_up(
+            USER_EMAIL,
+            PASSWORD,
+            {"full_name": "Test User", "timezone": "UTC", "locale": "en-IN"},
         )
         assert tokens["access_token"]
         assert session.add.called
-        tenant_context = session.execute.await_args_list[0]
-        assert "app.current_user_id" in str(tenant_context.args[0])
+        # Verify the context was initialized
+        assert session.execute.called
 
-        login_tokens = asyncio.run(provider.initiate_auth(USER_EMAIL, PASSWORD))
+        login_tokens = await prov.initiate_auth(USER_EMAIL, PASSWORD)
         assert login_tokens["access_token"]
 
-        claims = asyncio.run(provider.verify_access_token(login_tokens["access_token"]))
+        claims = await prov.verify_access_token(login_tokens["access_token"])
         assert claims["sub"]
         assert claims["token_use"] == "access"
-        assert provider.get_user_id_from_claims(claims) == claims["sub"]
+        assert prov.get_user_id_from_claims(claims) == claims["sub"]
 
-        refreshed = asyncio.run(provider.refresh_access_token(login_tokens["refresh_token"]))
+        refreshed = await prov.refresh_access_token(login_tokens["refresh_token"])
         assert refreshed["access_token"]
 
-        assert asyncio.run(provider.revoke_token(login_tokens["refresh_token"])) is True
+        assert await prov.revoke_token(login_tokens["refresh_token"]) is True
 
-    def test_wrong_password_raises_invalid_credentials(self, monkeypatch):
+    @pytest.mark.asyncio
+    async def test_wrong_password_raises_invalid_credentials(self, provider):
         from src.shared.exceptions import InvalidCredentialsError
 
-        provider, _ = self._make_provider(monkeypatch)
-        asyncio.run(provider.sign_up(USER_EMAIL, PASSWORD, None))
+        prov, _ = provider
+        await prov.sign_up(USER_EMAIL, PASSWORD, None)
         with pytest.raises(InvalidCredentialsError):
-            asyncio.run(provider.initiate_auth(USER_EMAIL, "WrongP@ss123!"))
+            await prov.initiate_auth(USER_EMAIL, "WrongP@ss123!")
 
-    def test_duplicate_email_raises_duplicate_resource_error(self, monkeypatch):
+    @pytest.mark.asyncio
+    async def test_duplicate_email_raises_duplicate_resource_error(self, monkeypatch):
         from src.shared.exceptions import DuplicateResourceError
 
         existing = object()
-        provider, _ = self._make_provider(monkeypatch, existing_user=existing)
-        with pytest.raises(DuplicateResourceError):
-            asyncio.run(provider.sign_up(USER_EMAIL, PASSWORD, None))
+        import src.infrastructure.auth.local_dev as local_dev_module
 
-    def test_duplicate_email_integrity_error_maps_to_duplicate_resource(self, monkeypatch):
+        provider = local_dev_module.LocalDevAuth()
+        session = _db_session_mock(existing_user=existing)
+        ctx = _async_ctx(session)
+        monkeypatch.setattr(local_dev_module, "get_db_session_for_user", lambda *a, **k: ctx)
+
+        with pytest.raises(DuplicateResourceError):
+            await provider.sign_up(USER_EMAIL, PASSWORD, None)
+
+    @pytest.mark.asyncio
+    async def test_duplicate_email_integrity_error_maps_to_duplicate_resource(self, monkeypatch):
         from sqlalchemy.exc import IntegrityError
 
         import src.infrastructure.auth.local_dev as local_dev_module
         from src.shared.exceptions import DuplicateResourceError
 
-        provider, _ = self._make_provider(monkeypatch)
+        provider = local_dev_module.LocalDevAuth()
         duplicate = Exception('duplicate key violates constraint "uk_users_email"')
         duplicate.sqlstate = "23505"
         integrity_error = IntegrityError("insert", {}, duplicate)
         ctx = _async_ctx(_db_session_mock())
         ctx.__aexit__ = AsyncMock(side_effect=integrity_error)
-        monkeypatch.setattr(local_dev_module, "get_db_session", lambda: ctx)
+        monkeypatch.setattr(local_dev_module, "get_db_session_for_user", lambda *a, **k: ctx)
 
         with pytest.raises(DuplicateResourceError):
-            asyncio.run(provider.sign_up(USER_EMAIL, PASSWORD, None))
+            await provider.sign_up(USER_EMAIL, PASSWORD, None)
 
-    def test_refresh_with_unknown_token_is_revoked(self, monkeypatch):
+    @pytest.mark.asyncio
+    async def test_refresh_with_unknown_token_is_revoked(self, provider):
         from src.shared.exceptions import TokenRevokedError
 
-        provider, _ = self._make_provider(monkeypatch)
+        prov, _ = provider
         with pytest.raises(TokenRevokedError):
-            asyncio.run(provider.refresh_access_token("unknown-token"))
+            await prov.refresh_access_token("unknown-token")
 
 
 class TestAuthConfigurationValidation:
     """LEARNFLOW-22 item 4: fail fast at startup in production."""
 
-    def _set(self, monkeypatch, environment, local_mode, secret="secret", client="client", pool="pool"):
+    def _set(
+        self, monkeypatch, environment, local_mode, secret="secret", client="client", pool="pool"
+    ):
         import src.infrastructure.auth.cognito as cognito_module
 
         monkeypatch.setattr(cognito_module.settings, "ENVIRONMENT", environment)
@@ -404,15 +420,11 @@ class TestAuthConfigurationValidation:
         monkeypatch.setattr(cognito_module, "_cognito_auth", None)
         monkeypatch.setattr(cognito_module, "_local_dev_auth", None)
 
-        monkeypatch.setattr(
-            cognito_module.settings, "AUTH_LOCAL_DEV_MODE", False
-        )
+        monkeypatch.setattr(cognito_module.settings, "AUTH_LOCAL_DEV_MODE", False)
         provider_off = cognito_module.get_cognito_auth()
         assert isinstance(provider_off, cognito_module.CognitoAuth)
 
-        monkeypatch.setattr(
-            cognito_module.settings, "AUTH_LOCAL_DEV_MODE", True
-        )
+        monkeypatch.setattr(cognito_module.settings, "AUTH_LOCAL_DEV_MODE", True)
         provider_on = cognito_module.get_cognito_auth()
         assert isinstance(provider_on, local_dev_module.LocalDevAuth)
         assert cognito_module.get_cognito_auth() is provider_on

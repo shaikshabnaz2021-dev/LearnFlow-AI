@@ -119,7 +119,9 @@ class TestProcessIngestJobHappyPath:
         session.execute = AsyncMock(return_value=execute_result)
 
         with (
-            patch("src.workers.ingest_worker.get_db_session", return_value=_db_ctx(session)),
+            patch(
+                "src.workers.ingest_worker.get_db_session_for_user", return_value=_db_ctx(session)
+            ),
             patch(
                 "src.workers.ingest_worker._enqueue_ai_generation", new_callable=AsyncMock
             ) as mock_enqueue,
@@ -148,7 +150,9 @@ class TestProcessIngestJobHappyPath:
         session.execute = AsyncMock(return_value=MagicMock())
 
         with (
-            patch("src.workers.ingest_worker.get_db_session", return_value=_db_ctx(session)),
+            patch(
+                "src.workers.ingest_worker.get_db_session_for_user", return_value=_db_ctx(session)
+            ),
             patch(
                 "src.workers.ingest_worker._enqueue_ai_generation", new_callable=AsyncMock
             ) as mock_enqueue,
@@ -156,6 +160,56 @@ class TestProcessIngestJobHappyPath:
             await _process_ingest_job(worker, job)
 
         mock_enqueue.assert_called_once_with(job)
+
+
+class TestWebSourceExtraction:
+    @pytest.mark.asyncio
+    async def test_web_source_uses_article_extractor(self):
+        from src.workers.ingest_worker import IngestWorker
+
+        job = _make_ingest_job(job_type="ingest_extract")
+        job.payload["source_type"] = "web"
+        source = MagicMock()
+        source.type = "web"
+        source.original_url = "https://example.com/article"
+
+        source_repo = MagicMock()
+        source_repo.get_by_id = AsyncMock(return_value=source)
+        source_repo.update_status = AsyncMock()
+        source_repo.update_chunk_count = AsyncMock()
+        session = AsyncMock()
+        with patch("src.workers.ingest_worker.TextEmbedder"):
+            worker = IngestWorker()
+
+        with (
+            patch(
+                "src.workers.ingest_worker.get_db_session",
+                side_effect=[_db_ctx(session), _db_ctx(session), _db_ctx(session)],
+            ),
+            patch("src.workers.ingest_worker.SourceRepository", return_value=source_repo),
+            patch("src.workers.ingest_worker.WebExtractor") as mock_web_extractor,
+            patch("src.workers.ingest_worker.TextChunker") as mock_chunker,
+            patch.object(worker, "_store_chunks", new_callable=AsyncMock) as mock_store_chunks,
+        ):
+            mock_web_extractor.return_value.extract = AsyncMock(
+                return_value={
+                    "chunks": [{"content": "Article text"}],
+                    "extraction_method": "trafilatura",
+                }
+            )
+            mock_chunker.return_value.chunk = AsyncMock(
+                return_value={"chunks": [{"content": "Chunked article text", "chunk_index": 0}]}
+            )
+
+            result = await worker._process_extract(job)
+
+        mock_web_extractor.return_value.extract.assert_called_once_with(
+            {"url": source.original_url}
+        )
+        mock_store_chunks.assert_awaited_once_with(
+            str(SOURCE_ID), USER_ID, [{"content": "Chunked article text", "chunk_index": 0}]
+        )
+        assert result["extraction_method"] == "trafilatura"
 
 
 # ---------------------------------------------------------------------------
@@ -186,7 +240,9 @@ class TestProcessIngestJobFailurePath:
         session.commit = AsyncMock()
         session.execute = AsyncMock(side_effect=[select_result, update_result])
 
-        with patch("src.workers.ingest_worker.get_db_session", return_value=_db_ctx(session)):
+        with patch(
+            "src.workers.ingest_worker.get_db_session_for_user", return_value=_db_ctx(session)
+        ):
             await _process_ingest_job(worker, job)
 
         assert session.execute.call_count == 2
@@ -220,7 +276,9 @@ class TestProcessIngestJobFailurePath:
             side_effect=[select_result, update_job_result, update_source_result]
         )
 
-        with patch("src.workers.ingest_worker.get_db_session", return_value=_db_ctx(session)):
+        with patch(
+            "src.workers.ingest_worker.get_db_session_for_user", return_value=_db_ctx(session)
+        ):
             await _process_ingest_job(worker, job)
 
         # SELECT job + UPDATE job + UPDATE source = 3 executes

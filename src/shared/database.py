@@ -2,7 +2,7 @@
 # Async SQLAlchemy 2.x with pgvector support
 
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from contextvars import ContextVar
 
 from sqlalchemy import text as _sql_text
@@ -117,7 +117,6 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
-
 @asynccontextmanager
 async def get_db_session_for_user(user_id: str | None = None) -> AsyncGenerator[AsyncSession, None]:
     """Get a database session with tenant GUC set for the given user_id.
@@ -127,11 +126,9 @@ async def get_db_session_for_user(user_id: str | None = None) -> AsyncGenerator[
     """
     async with get_db_session() as session:
         if user_id:
-            try:
+            with suppress(Exception):
                 await session.execute(
                     _sql_text("SELECT set_config('app.current_user_id', :uid, true)"),
                     {"uid": str(user_id)},
                 )
-            except Exception:
-                pass
         yield session

@@ -12,7 +12,6 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
@@ -53,7 +52,6 @@ def _async_ctx(return_value=None):
 
 def _build_error_handler(app: FastAPI):
     """Attach LearnFlowError handler to app."""
-    from src.shared import get_trace_id
     from src.shared.exceptions import LearnFlowError
 
     @app.exception_handler(LearnFlowError)
@@ -76,9 +74,7 @@ class TestPersistenceAcrossRestart:
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            sessions_module.get_current_user_id
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[sessions_module.get_current_user_id] = _fake_auth_dep(USER_ID)
         app.include_router(sessions_module.router)
         return app
 
@@ -170,9 +166,7 @@ class TestTopicSwitchHistoryRetention:
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            memory_module.get_current_user_id
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[memory_module.get_current_user_id] = _fake_auth_dep(USER_ID)
         app.include_router(memory_module.router)
 
         with (
@@ -213,9 +207,7 @@ class TestTopicSwitchHistoryRetention:
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            sessions_module.get_current_user_id
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[sessions_module.get_current_user_id] = _fake_auth_dep(USER_ID)
         app.include_router(sessions_module.router)
 
         with (
@@ -281,13 +273,10 @@ class TestCrossTopicDueQueue:
 
     def _build_app(self):
         import src.api.routes.sessions as sessions_module
-        from src.shared.exceptions import LearnFlowError
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            sessions_module.get_current_user_id
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[sessions_module.get_current_user_id] = _fake_auth_dep(USER_ID)
         app.include_router(sessions_module.router)
         return app
 
@@ -410,9 +399,9 @@ class TestNullVsZeroMastery:
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            concepts_module.get_current_user_id_dependency
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[concepts_module.get_current_user_id_dependency] = _fake_auth_dep(
+            USER_ID
+        )
         app.include_router(concepts_module.router)
         return app
 
@@ -432,8 +421,6 @@ class TestNullVsZeroMastery:
 
     def test_zero_reviews_returns_404(self):
         """No snapshot exists => 404 (OD-2: null = unassessed, not 0)."""
-        import src.api.routes.concepts as concepts_module
-
         concept = self._make_concept_obj(CONCEPT_ID)
 
         mock_concept_repo = AsyncMock()
@@ -461,8 +448,6 @@ class TestNullVsZeroMastery:
 
     def test_two_reviews_zero_successful_returns_zero_mastery(self):
         """2 reviews, 0 successful => mastery_score == 0.0 (genuine zero)."""
-        import src.api.routes.concepts as concepts_module
-
         concept = self._make_concept_obj(CONCEPT_ID)
         snapshot = self._make_snapshot(0.0, 2, 0)
 
@@ -493,8 +478,6 @@ class TestNullVsZeroMastery:
 
     def test_two_reviews_two_successful_returns_full_mastery(self):
         """2 reviews, 2 successful => mastery_score == 1.0."""
-        import src.api.routes.concepts as concepts_module
-
         concept = self._make_concept_obj(CONCEPT_ID)
         snapshot = self._make_snapshot(1.0, 2, 2)
 
@@ -568,7 +551,7 @@ class TestFSRSLapseHandling:
         card.status = "learning"
         card.fsrs_stability = 500
         card.fsrs_difficulty = 7
-        card.fsrs_due = now  # due now (lapse â†’ today)
+        card.fsrs_due = now  # due now (lapse -> today)
         card.fsrs_reps = 6
         card.fsrs_lapses = original_lapses + 1
         card.concept_id = None
@@ -579,18 +562,14 @@ class TestFSRSLapseHandling:
 
     def _build_app(self):
         import src.api.routes.memory as memory_module
-        from src.shared.exceptions import LearnFlowError
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            memory_module.get_current_user_id
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[memory_module.get_current_user_id] = _fake_auth_dep(USER_ID)
         app.include_router(memory_module.router)
         return app
 
     def test_rating_1_increments_lapses_and_sets_status_learning_and_due_today(self):
-        import src.api.routes.memory as memory_module
 
         original_card = self._make_review_card()
         original_lapses = original_card.fsrs_lapses
@@ -650,7 +629,7 @@ class TestFSRSLapseHandling:
         assert card_data["status"] == "learning", (
             f"Expected status='learning', got '{card_data['status']}'"
         )
-        # next_due should be today or in the past (lapse â†’ not in the future)
+        # next_due should be today or in the past (lapse -> not in the future)
         # The updated_card.fsrs_due is set to a past date (2026-01-15) so next_due <= today
         next_due_str = data["next_due"]
         # Parse ISO format - handle both with and without timezone
@@ -695,14 +674,11 @@ class TestSessionHistoryEndpoints:
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            plans_module.get_current_user_id
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[plans_module.get_current_user_id] = _fake_auth_dep(USER_ID)
         app.include_router(plans_module.router)
         return app
 
     def test_list_sessions_returns_paginated_response(self):
-        import src.api.routes.plans as plans_module
 
         session_obj = self._make_focus_session()
         pagination = {
@@ -740,10 +716,8 @@ class TestSessionHistoryEndpoints:
 
     def test_get_session_wrong_user_returns_404(self):
         """Repo returns None for wrong user => 404."""
-        import src.api.routes.plans as plans_module
-
         mock_focus_repo = AsyncMock()
-        mock_focus_repo.get_by_id = AsyncMock(return_value=None)  # wrong user â†’ not found
+        mock_focus_repo.get_by_id = AsyncMock(return_value=None)  # wrong user -> not found
 
         mock_db_session = AsyncMock()
         ctx = _async_ctx(mock_db_session)
@@ -765,5 +739,3 @@ class TestSessionHistoryEndpoints:
             )
 
         assert resp.status_code == 404
-
-

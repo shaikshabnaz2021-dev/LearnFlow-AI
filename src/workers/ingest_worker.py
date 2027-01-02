@@ -11,16 +11,18 @@ from uuid import UUID
 from sqlalchemy import select, update
 
 from src.application.services.knowledge_service import KnowledgeService
-from src.infrastructure.database.models import Embedding, Job, SourceChunk
+from src.infrastructure.database.models import Embedding, Embedding768, Job, SourceChunk
 from src.infrastructure.queue.sqs_client import SQSClient
 from src.infrastructure.repositories.job_repository import JobRepository
 from src.infrastructure.repositories.source_repository import SourceRepository
-from src.shared import get_db_session, get_logger
+from src.shared import get_db_session, get_db_session_for_user, get_logger, settings
 from src.shared.exceptions import ConflictError, ValidationError
 from src.skills.chunk_text.extractor import TextChunker
 from src.skills.embed_text.extractor import TextEmbedder
 from src.skills.extract_pdf.extractor import PDFExtractor
+from src.skills.extract_pdf.models import ExtractPDFInput
 from src.skills.extract_text.extractor import TextExtractor
+from src.skills.extract_web.extractor import WebExtractor
 from src.skills.extract_youtube.extractor import YouTubeExtractor
 
 logger = get_logger("ingest_worker")
@@ -80,27 +82,34 @@ class IngestWorker:
         logger.info("Extracting content", source_id=source_id, type=source_type)
 
         # Get source from database
-        async with get_db_session() as session:
+        async with get_db_session_for_user(str(job.user_id)) as session:
             source_repo = SourceRepository(session)
             source = await source_repo.get_by_id(UUID(source_id), job.user_id)
 
         if not source:
             raise ValueError(f"Source {source_id} not found")
 
+        async with get_db_session_for_user(str(job.user_id)) as session:
+            source_repo = SourceRepository(session)
+            await source_repo.update_status(UUID(source_id), "extracting")
+            await session.commit()
+
         # Extract based on source type
         extracted_chunks = []
         extraction_method = ""
 
         if source.type == "pdf":
-            result = await PDFExtractor().extract(
-                {
-                    "file_path": source.s3_key or "",
-                    "s3_bucket": source.s3_bucket,
-                    "s3_key": source.s3_key,
-                }
+            if not source.s3_bucket or not source.s3_key:
+                raise ValueError(f"PDF source {source_id} is missing its S3 location")
+            result = await self.pdf_extractor.extract(
+                ExtractPDFInput(
+                    file_path=source.s3_key,
+                    s3_bucket=source.s3_bucket,
+                    s3_key=source.s3_key,
+                )
             )
-            extracted_chunks = result.get("chunks", [])
-            extraction_method = result.get("extraction_method", "pdfplumber")
+            extracted_chunks = [chunk.model_dump() for chunk in result.chunks]
+            extraction_method = result.extraction_method
 
         elif source.type == "youtube":
             result = await YouTubeExtractor().extract(
@@ -111,6 +120,11 @@ class IngestWorker:
             )
             extracted_chunks = result.get("chunks", [])
             extraction_method = result.get("extraction_method", "youtube-transcript-api")
+
+        elif source.type == "web":
+            result = await WebExtractor().extract({"url": source.original_url})
+            extracted_chunks = result.get("chunks", [])
+            extraction_method = result.get("extraction_method", "trafilatura")
 
         elif source.type in ["text", "markdown"]:
             # Get content from S3 or metadata
@@ -140,15 +154,6 @@ class IngestWorker:
         if not extracted_chunks:
             raise ValueError("No content extracted from source")
 
-        # Update source status
-        async with get_db_session() as session:
-            source_repo = SourceRepository(session)
-            await source_repo.update_status(
-                UUID(source_id),
-                "extracting",
-            )
-            await session.commit()
-
         logger.info("Extraction completed", source_id=source_id, chunks=len(extracted_chunks))
 
         # Chunk the extracted text
@@ -161,13 +166,14 @@ class IngestWorker:
                     "overlap_ratio": 0.15,
                 }
             )
-            all_chunks.extend(chunk_result["chunks"])
+            for chunk_data in chunk_result["chunks"]:
+                all_chunks.append({**chunk_data, "chunk_index": len(all_chunks)})
 
         # Store chunks in database
         await self._store_chunks(source_id, job.user_id, all_chunks)
 
         # Update source with chunk count
-        async with get_db_session() as session:
+        async with get_db_session_for_user(str(job.user_id)) as session:
             source_repo = SourceRepository(session)
             await source_repo.update_chunk_count(source_id, len(all_chunks))
             await source_repo.update_status(UUID(source_id), "embedding")
@@ -195,7 +201,7 @@ class IngestWorker:
         logger.info("Generating embeddings", source_id=source_id)
 
         # Get chunks for source
-        async with get_db_session() as session:
+        async with get_db_session_for_user(str(job.user_id)) as session:
             source_repo = SourceRepository(session)
             chunks, _ = await source_repo.list_chunks_paginated(UUID(source_id), limit=10000)
 
@@ -213,12 +219,22 @@ class IngestWorker:
                 }
             )
 
-        # Generate embeddings
+        # Generate embeddings - use provider from settings
+        provider = settings.EMBEDDING_PROVIDER
+        if provider == "ollama":
+            model_id = settings.OLLAMA_EMBED_MODEL
+            dimensions = 768  # nomic-embed-text is 768 dims
+        elif provider == "openai":
+            model_id = settings.OPENAI_EMBEDDING_MODEL
+            dimensions = settings.OPENAI_EMBEDDING_DIMENSIONS
+        else:
+            raise ValueError(f"Unknown embedding provider: {provider}")
+
         embed_result = await TextEmbedder().embed(
             {
                 "chunks": chunks_data,
-                "model_id": "text-embedding-3-small",
-                "dimensions": 1536,
+                "model_id": model_id,
+                "dimensions": dimensions,
             }
         )
 
@@ -228,7 +244,7 @@ class IngestWorker:
         await self._store_embeddings(source_id, job.user_id, embeddings, embed_result["model_id"])
 
         # Update source status to ready
-        async with get_db_session() as session:
+        async with get_db_session_for_user(str(job.user_id)) as session:
             source_repo = SourceRepository(session)
             await source_repo.update_status(
                 UUID(source_id), "ready", completed_at=dt.datetime.utcnow()
@@ -248,6 +264,7 @@ class IngestWorker:
         async with get_db_session() as session:
             # Remove any existing chunks for this source to make retries idempotent
             from sqlalchemy import delete as sa_delete
+
             await session.execute(
                 sa_delete(SourceChunk).where(
                     SourceChunk.source_id == source_id,
@@ -290,19 +307,49 @@ class IngestWorker:
                     )
                     continue
 
-                embedding = Embedding(
-                    chunk_id=chunk.id,
-                    embedding=emb_data["embedding"],
-                    model_id=emb_data["model_id"],
-                    dimension=emb_data["dimension"],
-                )
+                dim = emb_data["dimension"]
+                vec = emb_data["embedding"]
+                if len(vec) != dim:
+                    from src.shared.exceptions import ConfigurationError
+
+                    raise ConfigurationError(
+                        f"Embedding dimension mismatch: vector len {len(vec)} != stamped {dim}"
+                    )
+                if dim == 768:
+                    from src.shared.exceptions import ConfigurationError
+
+                    if emb_data["model_id"] != "nomic-embed-text":
+                        raise ConfigurationError(
+                            f"Only nomic-embed-text (768) may write embeddings_768, got {emb_data['model_id']}"
+                        )
+                    embedding = Embedding768(
+                        chunk_id=chunk.id,
+                        embedding=vec,
+                        model_id=emb_data["model_id"],
+                        dimension=dim,
+                    )
+                elif dim == 1536:
+                    embedding = Embedding(
+                        chunk_id=chunk.id,
+                        embedding=vec,
+                        model_id=emb_data["model_id"],
+                        dimension=dim,
+                    )
+                else:
+                    from src.shared.exceptions import ConfigurationError
+
+                    raise ConfigurationError(
+                        "Unsupported embedding dimension/store combination: "
+                        f"model={emb_data['model_id']} dim={dim}"
+                    )
                 # Upsert semantics: embeddings.chunk_id has a UNIQUE constraint, so
                 # delete any prior row for this chunk before inserting to avoid
                 # UniqueViolationError on a retried embed job.
                 from sqlalchemy import delete as sa_delete
 
+                await session.execute(sa_delete(Embedding).where(Embedding.chunk_id == chunk.id))
                 await session.execute(
-                    sa_delete(Embedding).where(Embedding.chunk_id == chunk.id)
+                    sa_delete(Embedding768).where(Embedding768.chunk_id == chunk.id)
                 )
                 session.add(embedding)
 
@@ -362,7 +409,7 @@ async def _process_ingest_job(worker: IngestWorker, job) -> None:
     try:
         result = await worker.process_job(job)
 
-        async with get_db_session() as session:
+        async with get_db_session_for_user(str(job.user_id)) as session:
             await session.execute(
                 update(Job).where(Job.id == job.id).values(status="completed", result=result)
             )
@@ -376,7 +423,7 @@ async def _process_ingest_job(worker: IngestWorker, job) -> None:
 
     except Exception as exc:
         logger.error("Ingest job handler raised exception", job_id=str(job.id), error=str(exc))
-        async with get_db_session() as session:
+        async with get_db_session_for_user(str(job.user_id)) as session:
             from sqlalchemy import select as sa_select
 
             from src.infrastructure.database.models import Source

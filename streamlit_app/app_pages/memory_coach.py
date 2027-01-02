@@ -2,14 +2,15 @@
 
 import streamlit as st
 
-from streamlit_app.api import api_base_url, get_endpoint, unreachable_alert
+from streamlit_app.api import api_base_url, get_endpoint
+from streamlit_app.components.api_state import render_request_error
 
 with st.skeleton(height=90):
     due = get_endpoint(api_base_url(), "/memory/cards/due")
     stats = get_endpoint(api_base_url(), "/memory/reviews/stats")
 
 if not due["ok"]:
-    unreachable_alert(due["error"])
+    render_request_error(due, "Review queue unavailable")
     st.stop()
 
 due_payload = due["data"] or {}
@@ -20,7 +21,9 @@ if not isinstance(due_count, int):
 
 st.metric("Cards due now", due_count, border=True)
 
-if stats["ok"] and isinstance(stats.get("data"), dict):
+if not stats["ok"]:
+    render_request_error(stats, "Review statistics unavailable")
+elif isinstance(stats.get("data"), dict):
     with st.grid(3, min_column_width=180):
         for label, value in stats["data"].items():
             st.metric(str(label).replace("_", " ").title(), value, border=True)

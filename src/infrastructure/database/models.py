@@ -267,7 +267,7 @@ class Source(Base):
         Index("idx_sources_user_created", "user_id", text("created_at DESC")),
         Index("idx_sources_user_type", "user_id", "type"),
         CheckConstraint(
-            "type IN ('youtube', 'pdf', 'text', 'markdown', 'audio', 'video')",
+            "type IN ('youtube', 'pdf', 'text', 'markdown', 'audio', 'video', 'web')",
             name="ck_sources_type",
         ),
         CheckConstraint(
@@ -347,6 +347,37 @@ class Embedding(Base):
     __table_args__ = (Index("idx_embeddings_model", "model_id"),)
 
 
+class Embedding768(Base):
+    """768-dim embedding storage for nomic-embed-text (additive; legacy rows untouched)."""
+
+    __tablename__ = "embeddings_768"
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text("gen_random_uuid()"),
+    )
+    chunk_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("source_chunks.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    embedding: Mapped[list[float]] = mapped_column(Vector(768), nullable=False)
+    model_id: Mapped[str] = mapped_column(Text, nullable=False)
+    dimension: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    chunk: Mapped["SourceChunk"] = relationship()
+
+    __table_args__ = (
+        Index("idx_embeddings_768_model", "model_id"),
+        CheckConstraint("dimension = 768", name="ck_embeddings_768_dimension"),
+    )
+
+
 class EmbeddingVersion(Base):
     """Embedding model version tracking."""
 
@@ -399,6 +430,16 @@ class Concept(Base):
     name: Mapped[str] = mapped_column(Text, nullable=False)
     definition: Mapped[str | None] = mapped_column(Text, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    difficulty_level: Mapped[str | None] = mapped_column(
+        Text, nullable=True, server_default="beginner"
+    )
+    prerequisites: Mapped[dict] = mapped_column(
+        JSON, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    learning_objectives: Mapped[dict] = mapped_column(
+        JSON, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    tags: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
     aliases: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
     relationships: Mapped[dict] = mapped_column(
         JSON, nullable=False, server_default=text("'{}'::jsonb")
@@ -729,7 +770,12 @@ class PlanItem(Base):
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="planned")
     actual_session_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("focus_sessions.id", ondelete="SET NULL"),
+        ForeignKey(
+            "focus_sessions.id",
+            ondelete="SET NULL",
+            name="fk_plan_items_actual_session_id",
+            use_alter=True,
+        ),
         nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
@@ -781,7 +827,11 @@ class FocusSession(Base):
     )
     plan_item_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("plan_items.id", ondelete="SET NULL"),
+        ForeignKey(
+            "plan_items.id",
+            ondelete="SET NULL",
+            name="fk_focus_sessions_plan_item_id",
+        ),
         nullable=True,
     )
     concept_id: Mapped[UUID | None] = mapped_column(

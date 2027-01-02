@@ -34,7 +34,8 @@ from streamlit_app.components.smart_revision import due_count, render_smart_revi
 from streamlit_app.components.today_learning import render_today_learning
 
 # Header — full width
-due_result = get_endpoint(api_base_url(), "/memory/cards/due")
+with st.spinner("Loading review queue…"):
+    due_result = get_endpoint(api_base_url(), "/memory/cards/due")
 render_header(queue_synced=due_count(due_result) is not None)
 
 st.divider()

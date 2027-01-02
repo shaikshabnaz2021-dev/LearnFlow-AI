@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.ports.retrieval_port import RetrievalPort
 from src.infrastructure.database.models import Embedding, EmbeddingVersion, SourceChunk
-from src.shared import get_logger
+from src.shared import get_logger, settings
 from src.skills.embed_text.extractor import TextEmbedder
 
 logger = get_logger("embedding_service")
@@ -33,7 +33,7 @@ class EmbeddingService:
         self,
         source_id: UUID,
         user_id: UUID,
-        model_id: str = "text-embedding-3-small",
+        model_id: str | None = None,
     ) -> dict:
         """Generate embeddings for all chunks of a source."""
         logger.info("Generating embeddings for source", source_id=str(source_id))
@@ -55,7 +55,17 @@ class EmbeddingService:
                 }
             )
 
-        # Generate embeddings via skill
+        # Generate embeddings via skill - use provider from settings
+        provider = settings.EMBEDDING_PROVIDER
+        if provider == "ollama":
+            effective_model_id = model_id or settings.OLLAMA_EMBED_MODEL
+            dimensions = 768  # nomic-embed-text is 768 dims
+        elif provider == "openai":
+            effective_model_id = model_id or settings.OPENAI_EMBEDDING_MODEL
+            dimensions = settings.OPENAI_EMBEDDING_DIMENSIONS
+        else:
+            raise ValueError(f"Unknown embedding provider: {provider}")
+
         from src.skills.embed_text.extractor import TextEmbedder
 
         embedder = TextEmbedder()
@@ -63,8 +73,8 @@ class EmbeddingService:
         result = await embedder.embed(
             {
                 "chunks": chunks_data,
-                "model_id": model_id,
-                "dimensions": 1536,
+                "model_id": effective_model_id,
+                "dimensions": dimensions,
             }
         )
 

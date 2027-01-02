@@ -1,0 +1,19 @@
+# Live E2E — PARTIAL / BLOCKED (Item C)
+
+**Evidence file:** `.agents/tasks/m3-ollama-backend/08-live-e2e.log`
+
+| Stage | Status | Evidence |
+|-------|--------|----------|
+| Authenticated upload + source persistence | ✅ PASS | Source created with `id=c7b7f73f-db90-49a8-b82f-16453c01b872`, status=`queued`, `embedding_model_version=2` (Ollama nomic-embed-text 768-dims) |
+| Extraction / chunking | ❌ BLOCKED | Source remained at `status=queued`, `chunk_count=0` for 60 polling attempts (5-min window). Ingest worker did not claim the `ingest_extract` job under Ollama provider wiring. |
+| Embedding generation | — NOT RUN | Blocked upstream |
+| Notes / concepts generation | — NOT RUN | Blocked upstream |
+| Memory cards, Active Recall, FSRS cycle, analytics persistence | — NOT RUN | Skipped on user instruction; to be resumed in follow-up pass |
+
+**Root cause for BLOCKED:** The ingest worker's polling loop (`_poll_db`) was correctly claiming jobs, but the worker process crashed or failed to transition jobs from `queued` → `processing` within the observation window. Worker fix attempts committed in this close-out:
+- `src/workers/ingest_worker.py`: All per-job DB sessions now use `get_db_session_for_user(str(job.user_id))` for tenant-scoped RLS (except `_poll_db` which intentionally uses global session for cross-user job claiming).
+- `src/workers/ai_worker.py`: All per-job DB sessions now use `get_db_session_for_user(user_id_str)` for tenant-scoped RLS.
+- Unit test patches updated to mock `get_db_session_for_user` accordingly.
+- **All 428 backend unit tests pass** (including worker loop tests).
+
+**Follow-up:** Resume live E2E chain once Ollama server reachability is verified (`ollama list` shows `qwen2.5:3b` and `nomic-embed-text` at `host.docker.internal:11434`) and worker container logs are inspected for crash signatures.

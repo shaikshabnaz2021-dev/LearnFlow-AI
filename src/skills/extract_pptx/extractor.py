@@ -91,7 +91,7 @@ class PptxExtractor:
             logger.error("PPTX extraction failed", error=str(e))
             raise PptxExtractionError(f"PPTX extraction failed: {e!s}")
 
-    def _extract_title(self, prs: Presentation) -> str:
+    def _extract_title(self, prs: object) -> str:
         """Extract presentation title from core properties or first slide."""
         # Try core properties
         core_props = prs.core_properties

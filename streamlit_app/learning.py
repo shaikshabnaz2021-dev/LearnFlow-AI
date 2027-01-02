@@ -102,9 +102,9 @@ def parse[T: BaseModel](response: dict[str, Any], schema: type[T]) -> T:
     if not isinstance(response, dict) or not response.get("ok"):
         status = response.get("status_code") if isinstance(response, dict) else None
         if status is None:
-            raise LearningError("The learning service could not be reached")
+            raise LearningError(api.transport_message(response, "learning"))
         if status >= 400:
-            raise LearningError(f"HTTP {status}", status)
+            raise LearningError(api.status_message(response), status)
         raise LearningError("Invalid service response")
     try:
         return schema.model_validate(response.get("data"))
@@ -122,7 +122,12 @@ class LearningAPI:
         return parse(api.get_learner_endpoint(self.base, path), schema)
 
     def topic(self) -> Topic | None:
-        return self._get("/sessions/active-topic", Topic)
+        result = api.get_learner_endpoint(self.base, "/sessions/active-topic")
+        if result.get("status_code") == 404 and result.get("problem") == {
+            "detail": "No active topic — import a source first"
+        }:
+            return None
+        return parse(result, Topic)
 
     def sources(self) -> list[Source]:
         sources = []

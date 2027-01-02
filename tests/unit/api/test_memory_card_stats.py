@@ -7,20 +7,27 @@ import pytest
 
 @pytest.mark.asyncio
 async def test_memory_card_stats_count_statuses(monkeypatch):
-    from src.api.routes import memory
+    from src.api.routes import analytics
 
     session = AsyncMock()
-    grouped_counts = MagicMock()
-    grouped_counts.all.return_value = [("new", 2), ("review", 3), ("buried", 1)]
-    session.execute = AsyncMock(side_effect=[MagicMock(), grouped_counts])
+    # The actual query returns a single row with total, new, learning, review, suspended
+    row = MagicMock()
+    row.total = 6
+    row.new = 2
+    row.learning = 0
+    row.review = 3
+    row.suspended = 0
+    result_mock = MagicMock()
+    result_mock.one.return_value = row
+    session.execute = AsyncMock(return_value=result_mock)
 
     @asynccontextmanager
-    async def database_session():
+    async def database_session(user_id: str):
         yield session
 
-    monkeypatch.setattr(memory, "get_db_session", database_session)
+    monkeypatch.setattr(analytics, "get_db_session_for_user", database_session)
     user_id = str(uuid4())
-    result = await memory.get_memory_card_stats(MagicMock(), user_id)
+    result = await analytics.get_memory_card_stats(MagicMock(), user_id)
 
     assert result.model_dump() == {
         "total": 6,
@@ -29,4 +36,4 @@ async def test_memory_card_stats_count_statuses(monkeypatch):
         "review": 3,
         "suspended": 0,
     }
-    assert session.execute.await_count == 2
+    assert session.execute.await_count == 1

@@ -10,7 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from src.infrastructure.auth.cognito import get_current_user_id
 from src.infrastructure.repositories.concept_repository import ConceptRepository
 from src.shared import get_logger
-from src.shared.database import get_db_session, get_db_session_for_user
+from src.shared.database import get_db_session_for_user
 from src.shared.exceptions import AuthenticationError, NotFoundError, ValidationError
 
 router = APIRouter(prefix="/concepts", tags=["Concepts"])
@@ -55,7 +55,9 @@ def _concept_to_dict(concept) -> dict:
         "relationships": concept.relationships or {},
         # OD-2: mastery is derived from snapshots (GET /concepts/{id}/mastery), not the column.
         # Pass through any non-null stored value; return None when the column is null/unset.
-        "mastery_score": float(concept.mastery_score) if concept.mastery_score is not None else None,
+        "mastery_score": float(concept.mastery_score)
+        if concept.mastery_score is not None
+        else None,
         "created_at": concept.created_at.isoformat() if concept.created_at else None,
         "updated_at": concept.updated_at.isoformat() if concept.updated_at else None,
     }

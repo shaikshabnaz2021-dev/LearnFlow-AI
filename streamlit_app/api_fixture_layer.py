@@ -84,6 +84,7 @@ _FIXTURES_DISABLED_SENTINEL: dict[str, Any] = {
 # Opt-in gate
 # ---------------------------------------------------------------------------
 
+
 def _fixtures_enabled() -> bool:
     """Return True only when an explicit dev-fixture opt-in env var is set.
 
@@ -99,6 +100,7 @@ def _fixtures_enabled() -> bool:
 # ---------------------------------------------------------------------------
 # Internal fixture helpers
 # ---------------------------------------------------------------------------
+
 
 def _load_fixture(filename: str) -> Any:
     """Load and parse a fixture JSON file."""
@@ -137,6 +139,7 @@ def render_fixture_banner() -> None:
 # Public API
 # ---------------------------------------------------------------------------
 
+
 def get_or_fixture(
     base_url: str,
     path: str,
@@ -160,6 +163,7 @@ def get_or_fixture(
         The endpoint path relative to *base_url* (e.g. ``/notes``).
     get_endpoint_fn:
         The ``api.get_endpoint`` callable.
+
     """
     result = get_endpoint_fn(base_url, path)
 
@@ -217,6 +221,7 @@ def post_or_fixture(
     fixture_override:
         When fixtures are enabled and the API fails with a trigger status,
         serve this specific fixture filename instead of the path-mapped one.
+
     """
     result = post_endpoint_fn(base_url, path, payload)
 
@@ -256,9 +261,19 @@ def get_fixture_direct(pattern: str, method: str = "GET") -> dict[str, Any]:
 
     filename = _FIXTURE_MAP.get((method, pattern))
     if filename is None:
-        return {"ok": False, "status_code": None, "data": None, "error": f"No fixture for {method} {pattern}"}
+        return {
+            "ok": False,
+            "status_code": None,
+            "data": None,
+            "error": f"No fixture for {method} {pattern}",
+        }
     if not (_FIXTURE_ROOT / filename).exists():
-        return {"ok": False, "status_code": None, "data": None, "error": f"Fixture file missing: {filename}"}
+        return {
+            "ok": False,
+            "status_code": None,
+            "data": None,
+            "error": f"Fixture file missing: {filename}",
+        }
     _mark_fixture_used()
     return _ok_fixture(filename)
 
@@ -266,6 +281,7 @@ def get_fixture_direct(pattern: str, method: str = "GET") -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
+
 
 def _resolve_fixture(method: str, path: str) -> str | None:
     """Map a concrete path to a fixture filename.

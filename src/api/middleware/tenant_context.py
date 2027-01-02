@@ -18,44 +18,16 @@
 
 from collections.abc import AsyncGenerator, Callable
 
+import jwt
 from fastapi import Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from src.shared import get_logger
-from src.shared.database import get_db_session, _current_user_id
+from src.shared.database import get_db_session
 
 logger = get_logger("tenant_context")
-
-
-class TenantContextMiddleware(BaseHTTPMiddleware):
-    """Middleware that extracts user_id from the JWT Authorization header and
-    stores it in the _current_user_id ContextVar so that every get_db_session()
-    call within this request automatically sets the RLS GUC.
-    """
-
-    async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        # Extract user_id from JWT without full verification (signature checked
-        # by the auth dependency on each route).
-        auth_header = request.headers.get("Authorization", "")
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:]
-            try:
-                import jwt as _jwt
-                claims = _jwt.decode(token, options={"verify_signature": False})
-                user_id = claims.get("sub")
-                if user_id:
-                    request.state.user_id = user_id
-                    token_ctx = _current_user_id.set(user_id)
-                    try:
-                        return await call_next(request)
-                    finally:
-                        _current_user_id.reset(token_ctx)
-            except Exception:
-                pass  # Malformed token; auth dependency will reject the request.
-
-        return await call_next(request)
 
 
 class TenantContextMiddleware(BaseHTTPMiddleware):
@@ -76,8 +48,7 @@ class TenantContextMiddleware(BaseHTTPMiddleware):
             token = auth_header[7:]
             try:
                 # Decode without verification (signature checked by auth dependency).
-                import jwt as _jwt
-                claims = _jwt.decode(token, options={"verify_signature": False})
+                claims = jwt.decode(token, options={"verify_signature": False})
                 user_id = claims.get("sub")
                 if user_id:
                     request.state.user_id = user_id

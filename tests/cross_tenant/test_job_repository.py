@@ -15,6 +15,7 @@ USER_B_ID = uuid.UUID("660e8400-e29b-41d4-a716-446655440001")
 def _create_job(job_id, user_id, job_type, source_id, status="queued"):
     """Create a mock Job object."""
     from types import SimpleNamespace
+
     return SimpleNamespace(
         id=job_id,
         user_id=user_id,
@@ -86,7 +87,7 @@ class TestJobRepositoryExactJsonMatching:
         false_match_job.id = uuid.UUID("77777777-e29b-41d4-a716-446655440002")
         false_match_job.payload = {
             "source_id": str(USER_B_ID),  # source_id = USER_B_ID
-            "user_id": str(USER_A_ID),     # user_id = USER_A_ID (the query param)
+            "user_id": str(USER_A_ID),  # user_id = USER_A_ID (the query param)
             "source_type": "pdf",
         }
 

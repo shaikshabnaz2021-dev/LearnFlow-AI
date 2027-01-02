@@ -3,6 +3,7 @@
 import streamlit as st
 
 from streamlit_app.api import api_root_url, get_endpoint
+from streamlit_app.components.api_state import render_request_error
 
 with st.container(horizontal=True):
     st.caption("Your personal AI learning and memory companion")
@@ -32,11 +33,9 @@ environment_column.metric(
 )
 
 if not health["ok"]:
-    st.error(
-        "The LearnFlow API is not reachable. The remaining pages will show "
-        "placeholder content until it is running.",
-        title="API offline",
-    )
+    render_request_error(health, "API health check failed")
+elif not ready["ok"]:
+    render_request_error(ready, "API readiness check failed")
 else:
     st.success("The API is healthy and the UI is connected.")
 

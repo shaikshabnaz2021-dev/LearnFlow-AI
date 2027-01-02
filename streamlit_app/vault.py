@@ -67,9 +67,9 @@ def parse[T: BaseModel](response: dict[str, Any], schema: type[T]) -> T:
     if not isinstance(response, dict) or not response.get("ok"):
         status = response.get("status_code") if isinstance(response, dict) else None
         if status is None:
-            raise VaultError("The memory service could not be reached")
+            raise VaultError(api.transport_message(response, "memory"))
         if status >= 400:
-            raise VaultError(f"HTTP {status}")
+            raise VaultError(api.status_message(response))
         raise VaultError("Invalid service response")
     try:
         return schema.model_validate(response.get("data"))
@@ -144,13 +144,7 @@ class VaultAPI:
 
     def mastery(self, concept_id: UUID) -> Mastery | None:
         result = api.get_learner_endpoint(self.base, f"/concepts/{concept_id}/mastery")
-        problem = result.get("problem", {})
-        # Only this specific OD-2 response denotes an absent assessment.
-        if (
-            result.get("status_code") == 404
-            and problem.get("error_code") == "RESOURCE_NOT_FOUND"
-            and problem.get("detail") == f"Mastery data '{concept_id}' not found"
-        ):
+        if api.missing_resource(result, "Mastery data", str(concept_id)):
             return None
         snapshot = parse(result, Mastery)
         if snapshot.concept_id != concept_id:

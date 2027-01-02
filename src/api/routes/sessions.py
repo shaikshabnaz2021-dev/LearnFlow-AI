@@ -31,7 +31,7 @@ from src.api.schemas.sessions import (
     TodayLearningResponse,
 )
 from src.shared import get_logger
-from src.shared.database import get_db_session, get_db_session_for_user
+from src.shared.database import get_db_session_for_user
 
 router = APIRouter(prefix="/sessions", tags=["Sessions"])
 logger = get_logger("sessions")
@@ -160,7 +160,7 @@ async def start_topic(
     logger.info("Start topic requested", user_id=current_user_id, source_id=body.source_id)
 
     async with get_db_session_for_user(current_user_id) as session:
-        from src.infrastructure.database.models import Source, User
+        from src.infrastructure.database.models import Source
 
         # Verify source ownership
         stmt = select(Source).where(

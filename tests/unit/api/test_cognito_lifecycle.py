@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import inspect
-import os
+from pathlib import Path
 
 
 class TestLocalAuthProductionGuard:
@@ -13,6 +13,7 @@ class TestLocalAuthProductionGuard:
     def test_validate_auth_configuration_function(self):
         """Verify validate_auth_configuration function exists and works."""
         from src.infrastructure.auth.cognito import validate_auth_configuration
+
         assert callable(validate_auth_configuration), (
             "validate_auth_configuration should be callable"
         )
@@ -20,6 +21,7 @@ class TestLocalAuthProductionGuard:
     def test_auth_local_dev_mode_check_exists(self):
         """Verify AUTH_LOCAL_DEV_MODE check exists in validate_auth_configuration."""
         from src.infrastructure.auth.cognito import validate_auth_configuration
+
         source = inspect.getsource(validate_auth_configuration)
         assert "AUTH_LOCAL_DEV_MODE" in source, (
             "validate_auth_configuration should check AUTH_LOCAL_DEV_MODE"
@@ -31,8 +33,10 @@ class TestUserUpsert:
 
     def test_user_upsert_on_first_request(self):
         """Verify that first authenticated request from verified Cognito identity
-        upserts an application user row by cognito_sub (idempotent)."""
+        upserts an application user row by cognito_sub (idempotent).
+        """
         from src.infrastructure.auth.cognito import get_current_user_id
+
         assert callable(get_current_user_id), "get_current_user_id should be callable"
 
 
@@ -41,18 +45,17 @@ class TestPatchUsersMe:
 
     def test_patch_endpoint_accepts_required_fields(self):
         """Verify PATCH /users/me endpoint accepts display_name, daily_new_cards,
-        daily_review_target, and timezone fields via source code inspection."""
+        daily_review_target, and timezone fields via source code inspection.
+        """
         # Read the auth.py source directly to verify field handling
         auth_py_path = "src/api/routes/auth.py"
-        assert os.path.exists(auth_py_path), "auth.py should exist"
+        assert Path(auth_py_path).exists(), "auth.py should exist"
         with open(auth_py_path, encoding="utf-8") as f:
             auth_source = f.read()
         assert "full_name" in auth_source
         assert "avatar_url" in auth_source
         assert "preferred_depth" in auth_source
-        assert "timezone" in auth_source, (
-            "auth.py should handle timezone"
-        )
+        assert "timezone" in auth_source, "auth.py should handle timezone"
 
     def test_patch_validates_daily_new_cards_range_1_50(self):
         """Verify PATCH /users/me validates daily_new_cards is 1-50."""

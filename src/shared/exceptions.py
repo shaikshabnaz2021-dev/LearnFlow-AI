@@ -23,12 +23,10 @@ class LearnFlowError(Exception):
         status_code: int = 500,
         details: dict[str, Any] | None = None,
         validation_errors: list[dict[str, Any]] | None = None,
+        **kwargs: Any,
     ):
         self.message = message
         self.error_code = error_code
-        # Allow callers to override status_code via kwargs without conflict
-        if "status_code" in kwargs:
-            status_code = kwargs.pop("status_code")
         self.status_code = status_code
         self.details = details or {}
         self.validation_errors = validation_errors or []
@@ -407,10 +405,11 @@ class ProviderError(LearnFlowError):
         retryable: bool = True,
         **kwargs,
     ):
+        status_code = kwargs.pop("status_code", 503 if retryable else 502)
         super().__init__(
             message=f"External service error ({provider}): {message}",
             error_code=error_code,
-            status_code=503 if retryable else 502,
+            status_code=status_code,
             details={"provider": provider, "retryable": retryable},
             **kwargs,
         )

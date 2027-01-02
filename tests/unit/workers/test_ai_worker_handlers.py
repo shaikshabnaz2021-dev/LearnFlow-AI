@@ -189,7 +189,7 @@ class TestGenerateNotesHappyPath:
 
         call_count = 0
 
-        def _get_db_side():
+        def _get_db_side(user_id_str=None):
             nonlocal call_count
             call_count += 1
             if call_count == 1:
@@ -199,7 +199,7 @@ class TestGenerateNotesHappyPath:
             return _db_ctx(session3)
 
         with (
-            patch("src.workers.ai_worker.get_db_session", side_effect=_get_db_side),
+            patch("src.workers.ai_worker.get_db_session_for_user", side_effect=_get_db_side),
             patch("src.workers.ai_worker.SourceRepository", return_value=source_repo),
             patch("src.workers.ai_worker.NoteRepository", return_value=note_repo),
             patch(
@@ -256,7 +256,7 @@ class TestGenerateNotesHappyPath:
 
         call_count = 0
 
-        def _get_db_side():
+        def _get_db_side(user_id_str=None):
             nonlocal call_count
             call_count += 1
             if call_count == 1:
@@ -266,7 +266,7 @@ class TestGenerateNotesHappyPath:
             return _db_ctx(session3)
 
         with (
-            patch("src.workers.ai_worker.get_db_session", side_effect=_get_db_side),
+            patch("src.workers.ai_worker.get_db_session_for_user", side_effect=_get_db_side),
             patch("src.workers.ai_worker.SourceRepository", return_value=source_repo),
             patch("src.workers.ai_worker.NoteRepository", return_value=note_repo),
             patch(
@@ -352,7 +352,7 @@ class TestGenerateConceptsHappyPath:
 
         call_count = 0
 
-        def _get_db_side():
+        def _get_db_side(user_id_str=None):
             nonlocal call_count
             call_count += 1
             if call_count == 1:
@@ -360,7 +360,7 @@ class TestGenerateConceptsHappyPath:
             return _db_ctx(session2)
 
         with (
-            patch("src.workers.ai_worker.get_db_session", side_effect=_get_db_side),
+            patch("src.workers.ai_worker.get_db_session_for_user", side_effect=_get_db_side),
             patch("src.workers.ai_worker.SourceRepository", return_value=source_repo),
             patch("src.workers.ai_worker.ConceptRepository", return_value=concept_repo),
             patch(
@@ -413,7 +413,7 @@ class TestProcessJobFailureHandling:
                 "src.workers.ai_worker._JOB_HANDLERS",
                 {"generate_notes": _bad_handler},
             ),
-            patch("src.workers.ai_worker.get_db_session", return_value=_db_ctx(session)),
+            patch("src.workers.ai_worker.get_db_session_for_user", return_value=_db_ctx(session)),
         ):
             await _process_job(job)
 
@@ -462,7 +462,7 @@ class TestProcessJobFailureHandling:
                 "src.workers.ai_worker._JOB_HANDLERS",
                 {"generate_notes": _bad_handler},
             ),
-            patch("src.workers.ai_worker.get_db_session", return_value=_db_ctx(session)),
+            patch("src.workers.ai_worker.get_db_session_for_user", return_value=_db_ctx(session)),
         ):
             await _process_job(job)
 
