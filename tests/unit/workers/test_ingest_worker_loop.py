@@ -198,7 +198,7 @@ class TestWebSourceExtraction:
                 }
             )
             mock_chunker.return_value.chunk = AsyncMock(
-                return_value={"chunks": [{"content": "Chunked article text"}]}
+                return_value={"chunks": [{"content": "Chunked article text", "chunk_index": 0}]}
             )
 
             result = await worker._process_extract(job)
@@ -207,7 +207,7 @@ class TestWebSourceExtraction:
             {"url": source.original_url}
         )
         mock_store_chunks.assert_awaited_once_with(
-            str(SOURCE_ID), USER_ID, [{"content": "Chunked article text"}]
+            str(SOURCE_ID), USER_ID, [{"content": "Chunked article text", "chunk_index": 0}]
         )
         assert result["extraction_method"] == "trafilatura"
 
