@@ -77,10 +77,8 @@ def render_retry_button(source_id: str, source_status: str, *, key_prefix: str =
             status_code = result.get("status_code")
             if status_code == 409:
                 # Not in a retryable state — show friendly message
-                data = result.get("problem") or result.get("data") or {}
-                detail = data.get("detail") if isinstance(data, dict) else result.get("error", "")
                 st.warning(
-                    f"⚠️ Cannot retry: {detail or 'source is not in a retryable state.'}",
+                    "This source cannot be retried in its current state. Refresh sources to check its status.",
                     icon=":material/info:",
                 )
             else:

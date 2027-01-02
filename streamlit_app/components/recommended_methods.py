@@ -1,15 +1,11 @@
 """Recommended Learning Methods component.
 
-Renders four static learning-method tiles.  No backend endpoint exists for
-context-aware recommendations yet — the component is a labelled placeholder
-for that feature while the static tiles are immediately usable.
+The dashboard shows fixed tiles. Today's Learning ranks methods via /recommendations.
 """
 
 from __future__ import annotations
 
 import streamlit as st
-
-from streamlit_app.components.api_state import render_placeholder
 
 _METHODS = [
     {
@@ -18,7 +14,7 @@ _METHODS = [
         "description": "Test yourself on key concepts using FSRS-scheduled flashcards.",
         "accent": "lf-chip-purple",
         "action": "Start Recall",
-        "page": "app_pages/memory_coach.py",
+        "page": "app_pages/active_recall_coach.py",
         "enabled": True,
     },
     {
@@ -64,12 +60,7 @@ def render_recommended_methods() -> None:
     )
 
     with st.expander("About this component"):
-        render_placeholder(
-            "Context-aware method recommendations",
-            "No backend endpoint exists for personalised recommendations. "
-            "Methods shown are static; context-aware ranking requires a future "
-            "/recommendations endpoint.",
-        )
+        st.caption("These methods are fixed. Open Today's Learning for personalized suggestions.")
 
     col_a, col_b = st.columns(2)
     columns = [col_a, col_b, col_a, col_b]
@@ -91,7 +82,7 @@ def render_recommended_methods() -> None:
                 if st.button(
                     method["action"],
                     key=f"method_{method['title']}",
-                    use_container_width=True,
+                    width="stretch",
                 ):
                     st.switch_page(method["page"])
             else:
@@ -99,5 +90,5 @@ def render_recommended_methods() -> None:
                     method["action"],
                     key=f"method_{method['title']}",
                     disabled=True,
-                    use_container_width=True,
+                    width="stretch",
                 )

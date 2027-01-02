@@ -103,7 +103,7 @@ def render_learning_progress() -> None:
             "var(--lf-teal)",
             (
                 "Consecutive days with at least one review. "
-                "Streak calculation is not yet implemented in the backend."
+                "See Learning History for your current streak."
             ),
         ),
         (

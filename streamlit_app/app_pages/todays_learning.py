@@ -65,10 +65,8 @@ def topic_card(client: LearningAPI) -> Topic | None:
             try:
                 topic = client.topic()
             except LearningError as error:
-                if error.status != 404:
-                    render_error(str(error))
-                    return None
-                topic = None
+                render_error(str(error))
+                return None
         if topic:
             st.html(f'<div class="lf-display">{escape(topic.topic_name or "Untitled topic")}</div>')
             with st.popover(

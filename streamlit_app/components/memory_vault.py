@@ -59,16 +59,14 @@ def render_memory_vault() -> None:
         render_error(result["error"], "Memory Vault")
         return
 
-    payload = result["data"] or {}
+    payload = result["data"]
     items = payload.get("items") if isinstance(payload, dict) else payload
     if not isinstance(items, list):
-        items = []
+        render_error("Unexpected response", "Memory Vault")
+        return
 
     if not items:
-        render_empty(
-            "Your Memory Vault is empty — no weak concepts found across any topic. "
-            "(The API responded successfully with zero items.)"
-        )
+        render_empty("No assessed concepts below 50% mastery across your topics.")
         return
 
     with st.container(border=True):
@@ -111,4 +109,4 @@ def render_memory_vault() -> None:
             )
 
         st.divider()
-        st.page_link("app_pages/memory_coach.py", label="View All in Memory Coach →")
+        st.page_link("app_pages/memory_vault.py", label="View all in Memory Vault →")
