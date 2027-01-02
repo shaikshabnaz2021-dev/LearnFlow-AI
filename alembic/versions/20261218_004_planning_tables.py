@@ -91,7 +91,7 @@ def upgrade() -> None:
     op.create_index('idx_sessions_plan_item', 'focus_sessions', ['plan_item_id'])
     # Add deferred FK from plan_items -> focus_sessions (created after focus_sessions)
     op.create_foreign_key(
-        'fk_plan_items_session_id', 'plan_items', 'focus_sessions',
+        'fk_plan_items_actual_session_id', 'plan_items', 'focus_sessions',
         ['actual_session_id'], ['id'], ondelete='SET NULL'
     )
 
