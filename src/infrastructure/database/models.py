@@ -433,6 +433,13 @@ class Concept(Base):
     difficulty_level: Mapped[str | None] = mapped_column(
         Text, nullable=True, server_default="beginner"
     )
+    prerequisites: Mapped[dict] = mapped_column(
+        JSON, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    learning_objectives: Mapped[dict] = mapped_column(
+        JSON, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    tags: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
     aliases: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
     relationships: Mapped[dict] = mapped_column(
         JSON, nullable=False, server_default=text("'{}'::jsonb")
@@ -763,7 +770,12 @@ class PlanItem(Base):
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="planned")
     actual_session_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("focus_sessions.id", ondelete="SET NULL"),
+        ForeignKey(
+            "focus_sessions.id",
+            ondelete="SET NULL",
+            name="fk_plan_items_actual_session_id",
+            use_alter=True,
+        ),
         nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
@@ -815,7 +827,11 @@ class FocusSession(Base):
     )
     plan_item_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("plan_items.id", ondelete="SET NULL"),
+        ForeignKey(
+            "plan_items.id",
+            ondelete="SET NULL",
+            name="fk_focus_sessions_plan_item_id",
+        ),
         nullable=True,
     )
     concept_id: Mapped[UUID | None] = mapped_column(

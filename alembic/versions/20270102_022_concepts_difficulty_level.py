@@ -1,6 +1,6 @@
 """022_concepts_difficulty_level
 
-Additive difficulty_level column to concepts (default 'beginner', nullable).
+Additive columns to concepts: difficulty_level, prerequisites, learning_objectives, tags.
 """
 
 from alembic import op
@@ -17,6 +17,18 @@ def upgrade() -> None:
         "DEFAULT 'beginner'"
     )
     op.execute(
+        "ALTER TABLE concepts ADD COLUMN IF NOT EXISTS prerequisites jsonb "
+        "NOT NULL DEFAULT '[]'::jsonb"
+    )
+    op.execute(
+        "ALTER TABLE concepts ADD COLUMN IF NOT EXISTS learning_objectives jsonb "
+        "NOT NULL DEFAULT '[]'::jsonb"
+    )
+    op.execute(
+        "ALTER TABLE concepts ADD COLUMN IF NOT EXISTS tags jsonb "
+        "NOT NULL DEFAULT '[]'::jsonb"
+    )
+    op.execute(
         """
         DO $$
         BEGIN
@@ -30,4 +42,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("ALTER TABLE concepts DROP COLUMN IF EXISTS tags")
+    op.execute("ALTER TABLE concepts DROP COLUMN IF EXISTS learning_objectives")
+    op.execute("ALTER TABLE concepts DROP COLUMN IF EXISTS prerequisites")
     op.execute("ALTER TABLE concepts DROP COLUMN IF EXISTS difficulty_level")
