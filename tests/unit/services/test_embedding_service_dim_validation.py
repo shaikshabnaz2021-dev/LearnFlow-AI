@@ -9,6 +9,7 @@ import pytest
 USER_ID = uuid4()
 SOURCE_ID = uuid4()
 
+
 class MockSourceChunk:
     def __init__(self, chunk_index=0, content="test content", token_count=100):
         self.id = uuid4()
@@ -17,6 +18,7 @@ class MockSourceChunk:
         self.token_count = token_count
         self.embedding_id = None
 
+
 def _db_ctx(session_mock):
     """Create a mock async context manager for database session."""
     ctx = MagicMock()
@@ -24,15 +26,18 @@ def _db_ctx(session_mock):
     ctx.__aexit__ = AsyncMock(return_value=False)
     return ctx
 
+
 def _get_sql_text(call):
     """Extract SQL text from a mock call."""
     if call.args and hasattr(call.args[0], "compile"):
         return str(call.args[0].compile(compile_kwargs={"literal_binds": True}))
     return str(call)
 
+
 # ---------------------------------------------------------------------------
 # Write path dimension validation tests
 # ---------------------------------------------------------------------------
+
 
 class TestIngestWorkerEmbeddingWritePath:
     """Tests for _store_embeddings dimension validation."""
@@ -96,7 +101,9 @@ class TestIngestWorkerEmbeddingWritePath:
 
         with (
             patch("src.workers.ingest_worker.get_db_session", return_value=_db_ctx(mock_session)),
-            pytest.raises(ConfigurationError, match=r"Only nomic-embed-text.*may write embeddings_768"),
+            pytest.raises(
+                ConfigurationError, match=r"Only nomic-embed-text.*may write embeddings_768"
+            ),
         ):
             await worker._store_embeddings(SOURCE_ID, USER_ID, embeddings, "some-other-model")
 
@@ -132,7 +139,9 @@ class TestIngestWorkerEmbeddingWritePath:
         sql_texts = [_get_sql_text(c) for c in call_args]
         # Should have DELETE from legacy embeddings but NOT embeddings_768 for the insert
         # The insert itself won't show in execute calls (it's in session.add)
-        assert any("DELETE FROM embeddings" in sql and "embeddings_768" not in sql for sql in sql_texts)
+        assert any(
+            "DELETE FROM embeddings" in sql and "embeddings_768" not in sql for sql in sql_texts
+        )
 
     @pytest.mark.asyncio
     async def test_store_embeddings_dimension_mismatch_rejected(self):
@@ -196,9 +205,11 @@ class TestIngestWorkerEmbeddingWritePath:
         ):
             await worker._store_embeddings(SOURCE_ID, USER_ID, embeddings, "some-model")
 
+
 # ---------------------------------------------------------------------------
 # Read path store selection tests
 # ---------------------------------------------------------------------------
+
 
 class TestRetrievalStoreSelection:
     """Tests for vector_search store selection by active model."""
@@ -212,7 +223,11 @@ class TestRetrievalStoreSelection:
 
         # Mock _get_active_embedding_info to return 768-dim info
         async def mock_get_active():
-            return {"model_id": "nomic-embed-text", "dimension": 768, "table_name": "embeddings_768"}
+            return {
+                "model_id": "nomic-embed-text",
+                "dimension": 768,
+                "table_name": "embeddings_768",
+            }
 
         port = PgvectorRetrievalPort(session=mock_session)
         port._get_active_embedding_info = mock_get_active
@@ -239,7 +254,11 @@ class TestRetrievalStoreSelection:
         mock_session = AsyncMock()
 
         async def mock_get_active():
-            return {"model_id": "text-embedding-3-small", "dimension": 1536, "table_name": "embeddings"}
+            return {
+                "model_id": "text-embedding-3-small",
+                "dimension": 1536,
+                "table_name": "embeddings",
+            }
 
         port = PgvectorRetrievalPort(session=mock_session)
         port._get_active_embedding_info = mock_get_active
@@ -266,7 +285,11 @@ class TestRetrievalStoreSelection:
         mock_session = AsyncMock()
 
         async def mock_get_active():
-            return {"model_id": "nomic-embed-text", "dimension": 768, "table_name": "embeddings_768"}
+            return {
+                "model_id": "nomic-embed-text",
+                "dimension": 768,
+                "table_name": "embeddings_768",
+            }
 
         port = PgvectorRetrievalPort(session=mock_session)
         port._get_active_embedding_info = mock_get_active
@@ -296,9 +319,11 @@ class TestRetrievalStoreSelection:
         with pytest.raises(ConfigurationError, match=r"No active embedding version"):
             await port.vector_search(query_embedding, USER_ID, k=5)
 
+
 # ---------------------------------------------------------------------------
 # Mixed-store rejection tests
 # ---------------------------------------------------------------------------
+
 
 class TestMixedStoreRejection:
     """Tests ensuring writes never mix stores and reads fail loudly."""
@@ -331,7 +356,9 @@ class TestMixedStoreRejection:
             await worker._store_embeddings(SOURCE_ID, USER_ID, embeddings, "nomic-embed-text")
 
         # Verify both delete calls happened (cleanup both tables)
-        delete_calls = [c for c in mock_session.execute.call_args_list if "DELETE" in _get_sql_text(c)]
+        delete_calls = [
+            c for c in mock_session.execute.call_args_list if "DELETE" in _get_sql_text(c)
+        ]
         assert len(delete_calls) == 2  # One for each table
 
     @pytest.mark.asyncio
@@ -342,7 +369,11 @@ class TestMixedStoreRejection:
         mock_session = AsyncMock()
 
         async def mock_get_active():
-            return {"model_id": "nomic-embed-text", "dimension": 768, "table_name": "embeddings_768"}
+            return {
+                "model_id": "nomic-embed-text",
+                "dimension": 768,
+                "table_name": "embeddings_768",
+            }
 
         port = PgvectorRetrievalPort(session=mock_session)
         port._get_active_embedding_info = mock_get_active
