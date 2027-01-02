@@ -118,9 +118,7 @@ class TestFSRSReviewCard:
         review = fsrs.review_card(state, 1, now)  # Again → lapse
 
         # Should go to relearning state
-        assert review.state == fsrs.RELEARNING, (
-            f"Expected state.RELEARNING (3), got {review.state}"
-        )
+        assert review.state == fsrs.RELEARNING, f"Expected state.RELEARNING (3), got {review.state}"
         # Lapses should increment
         assert review.lapses == state.lapses + 1, (
             f"Expected lapses={state.lapses + 1}, got {review.lapses}"
@@ -136,9 +134,7 @@ class TestFSRSReviewCard:
         review = fsrs.review_card(state, 2, now)  # Hard
 
         # Should stay in review state
-        assert review.state == fsrs.REVIEW, (
-            f"Expected state.REVIEW (2), got {review.state}"
-        )
+        assert review.state == fsrs.REVIEW, f"Expected state.REVIEW (2), got {review.state}"
         # Hard uses w[24]=0.0, so difficulty unchanged (no increase for Hard in FSRS v5)
         assert review.difficulty == state.difficulty, (
             f"Expected difficulty unchanged for Hard (w[24]=0.0), got {review.difficulty} vs {state.difficulty}"
@@ -201,9 +197,7 @@ class TestFSRSLapse:
         review = fsrs.review_card(state, 1, now)  # Again on review card
 
         # Must go to relearning, not review
-        assert review.state == fsrs.RELEARNING, (
-            f"Expected RELEARNING (3), got {review.state}"
-        )
+        assert review.state == fsrs.RELEARNING, f"Expected RELEARNING (3), got {review.state}"
         # Lapses incremented
         assert review.lapses == state.lapses + 1
 
@@ -330,9 +324,7 @@ class TestFSRSElapsedDays:
 
         # With elapsed_days=0 and Again rating, retrievability should be 1.0
         # This should go to relearning state
-        assert review.state == fsrs.RELEARNING, (
-            f"Expected RELEARNING, got {review.state}"
-        )
+        assert review.state == fsrs.RELEARNING, f"Expected RELEARNING, got {review.state}"
 
     def test_elapsed_days_from_due_date_bug(self):
         """Verify that using fsrs_due as elapsed_days gives wrong results.
@@ -469,9 +461,7 @@ class TestFSRSPredictability:
             assert review is not None
 
         # Test learning card all ratings
-        state_learning = FSRSState(
-            stability=1.3, difficulty=4.2, due=now, state=1
-        )
+        state_learning = FSRSState(stability=1.3, difficulty=4.2, due=now, state=1)
         for rating in [1, 2, 3, 4]:
             review = fsrs.review_card(state_learning, rating, now)
             assert review is not None

@@ -142,9 +142,7 @@ class TestSignupRoute:
         from src.shared.exceptions import ConfigurationError
 
         stub = MagicMock()
-        stub.sign_up = AsyncMock(
-            side_effect=ConfigurationError("Cognito is not configured")
-        )
+        stub.sign_up = AsyncMock(side_effect=ConfigurationError("Cognito is not configured"))
         resp = self._run(stub)
         assert resp.status_code == 503
 
@@ -156,9 +154,7 @@ class TestSignupRoute:
         with patch.object(auth_routes, "get_cognito_auth", return_value=stub):
             app = _build_auth_app()
             client = TestClient(app)
-            resp = client.post(
-                "/api/v1/auth/signup", json={"email": USER_EMAIL, "full_name": "x"}
-            )
+            resp = client.post("/api/v1/auth/signup", json={"email": USER_EMAIL, "full_name": "x"})
         assert resp.status_code == 422
 
 
@@ -231,9 +227,7 @@ class TestCognitoSignUpFlow:
 
         monkeypatch.setattr("boto3.client", fake_boto_client)
 
-        auth.initiate_auth = AsyncMock(
-            return_value={"access_token": "at", "expires_in": 3600}
-        )
+        auth.initiate_auth = AsyncMock(return_value={"access_token": "at", "expires_in": 3600})
 
         tokens = asyncio.run(
             auth.sign_up(
@@ -313,7 +307,6 @@ class TestLocalDevAuthFlow:
         # Verify the context was initialized
         assert session.execute.called
 
-
         login_tokens = asyncio.run(provider.initiate_auth(USER_EMAIL, PASSWORD))
         assert login_tokens["access_token"]
 
@@ -371,7 +364,9 @@ class TestLocalDevAuthFlow:
 class TestAuthConfigurationValidation:
     """LEARNFLOW-22 item 4: fail fast at startup in production."""
 
-    def _set(self, monkeypatch, environment, local_mode, secret="secret", client="client", pool="pool"):
+    def _set(
+        self, monkeypatch, environment, local_mode, secret="secret", client="client", pool="pool"
+    ):
         import src.infrastructure.auth.cognito as cognito_module
 
         monkeypatch.setattr(cognito_module.settings, "ENVIRONMENT", environment)
@@ -416,15 +411,11 @@ class TestAuthConfigurationValidation:
         monkeypatch.setattr(cognito_module, "_cognito_auth", None)
         monkeypatch.setattr(cognito_module, "_local_dev_auth", None)
 
-        monkeypatch.setattr(
-            cognito_module.settings, "AUTH_LOCAL_DEV_MODE", False
-        )
+        monkeypatch.setattr(cognito_module.settings, "AUTH_LOCAL_DEV_MODE", False)
         provider_off = cognito_module.get_cognito_auth()
         assert isinstance(provider_off, cognito_module.CognitoAuth)
 
-        monkeypatch.setattr(
-            cognito_module.settings, "AUTH_LOCAL_DEV_MODE", True
-        )
+        monkeypatch.setattr(cognito_module.settings, "AUTH_LOCAL_DEV_MODE", True)
         provider_on = cognito_module.get_cognito_auth()
         assert isinstance(provider_on, local_dev_module.LocalDevAuth)
         assert cognito_module.get_cognito_auth() is provider_on

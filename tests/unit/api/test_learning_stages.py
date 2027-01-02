@@ -11,6 +11,7 @@ class TestLocalAuthProductionGuard:
     def test_validate_auth_configuration_function(self):
         """Verify validate_auth_configuration function exists and works."""
         from src.infrastructure.auth.cognito import validate_auth_configuration
+
         assert callable(validate_auth_configuration), (
             "validate_auth_configuration should be callable"
         )
@@ -18,6 +19,7 @@ class TestLocalAuthProductionGuard:
     def test_environment_check_exists(self):
         """Verify AUTH_LOCAL_DEV_MODE check exists in validate_auth_configuration."""
         from src.infrastructure.auth.cognito import validate_auth_configuration
+
         source = inspect.getsource(validate_auth_configuration)
         assert "AUTH_LOCAL_DEV_MODE" in source, (
             "validate_auth_configuration should check AUTH_LOCAL_DEV_MODE"
@@ -32,6 +34,7 @@ class TestUserUpsert:
         upserts an application user row by cognito_sub (idempotent).
         """
         from src.infrastructure.auth.cognito import get_current_user_id
+
         assert callable(get_current_user_id), "get_current_user_id should be callable"
 
 

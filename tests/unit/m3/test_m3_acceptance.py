@@ -74,9 +74,7 @@ class TestPersistenceAcrossRestart:
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            sessions_module.get_current_user_id
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[sessions_module.get_current_user_id] = _fake_auth_dep(USER_ID)
         app.include_router(sessions_module.router)
         return app
 
@@ -168,9 +166,7 @@ class TestTopicSwitchHistoryRetention:
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            memory_module.get_current_user_id
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[memory_module.get_current_user_id] = _fake_auth_dep(USER_ID)
         app.include_router(memory_module.router)
 
         with (
@@ -211,9 +207,7 @@ class TestTopicSwitchHistoryRetention:
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            sessions_module.get_current_user_id
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[sessions_module.get_current_user_id] = _fake_auth_dep(USER_ID)
         app.include_router(sessions_module.router)
 
         with (
@@ -282,9 +276,7 @@ class TestCrossTopicDueQueue:
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            sessions_module.get_current_user_id
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[sessions_module.get_current_user_id] = _fake_auth_dep(USER_ID)
         app.include_router(sessions_module.router)
         return app
 
@@ -407,9 +399,9 @@ class TestNullVsZeroMastery:
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            concepts_module.get_current_user_id_dependency
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[concepts_module.get_current_user_id_dependency] = _fake_auth_dep(
+            USER_ID
+        )
         app.include_router(concepts_module.router)
         return app
 
@@ -573,9 +565,7 @@ class TestFSRSLapseHandling:
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            memory_module.get_current_user_id
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[memory_module.get_current_user_id] = _fake_auth_dep(USER_ID)
         app.include_router(memory_module.router)
         return app
 
@@ -684,9 +674,7 @@ class TestSessionHistoryEndpoints:
 
         app = FastAPI()
         _build_error_handler(app)
-        app.dependency_overrides[
-            plans_module.get_current_user_id
-        ] = _fake_auth_dep(USER_ID)
+        app.dependency_overrides[plans_module.get_current_user_id] = _fake_auth_dep(USER_ID)
         app.include_router(plans_module.router)
         return app
 
@@ -751,5 +739,3 @@ class TestSessionHistoryEndpoints:
             )
 
         assert resp.status_code == 404
-
-

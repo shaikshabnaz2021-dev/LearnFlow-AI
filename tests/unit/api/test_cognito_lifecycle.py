@@ -13,6 +13,7 @@ class TestLocalAuthProductionGuard:
     def test_validate_auth_configuration_function(self):
         """Verify validate_auth_configuration function exists and works."""
         from src.infrastructure.auth.cognito import validate_auth_configuration
+
         assert callable(validate_auth_configuration), (
             "validate_auth_configuration should be callable"
         )
@@ -20,6 +21,7 @@ class TestLocalAuthProductionGuard:
     def test_auth_local_dev_mode_check_exists(self):
         """Verify AUTH_LOCAL_DEV_MODE check exists in validate_auth_configuration."""
         from src.infrastructure.auth.cognito import validate_auth_configuration
+
         source = inspect.getsource(validate_auth_configuration)
         assert "AUTH_LOCAL_DEV_MODE" in source, (
             "validate_auth_configuration should check AUTH_LOCAL_DEV_MODE"
@@ -34,6 +36,7 @@ class TestUserUpsert:
         upserts an application user row by cognito_sub (idempotent).
         """
         from src.infrastructure.auth.cognito import get_current_user_id
+
         assert callable(get_current_user_id), "get_current_user_id should be callable"
 
 
@@ -52,9 +55,7 @@ class TestPatchUsersMe:
         assert "full_name" in auth_source
         assert "avatar_url" in auth_source
         assert "preferred_depth" in auth_source
-        assert "timezone" in auth_source, (
-            "auth.py should handle timezone"
-        )
+        assert "timezone" in auth_source, "auth.py should handle timezone"
 
     def test_patch_validates_daily_new_cards_range_1_50(self):
         """Verify PATCH /users/me validates daily_new_cards is 1-50."""

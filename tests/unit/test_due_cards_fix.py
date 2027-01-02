@@ -57,7 +57,9 @@ class TestDueCardsFilterFix:
             MockMemoryCard(uuid.UUID("00000000-0000-0000-0000-000000000001"), "review", past_due),
             MockMemoryCard(uuid.UUID("00000000-0000-0000-0000-000000000002"), "review", future_due),
             MockMemoryCard(uuid.UUID("00000000-0000-0000-0000-000000000003"), "learning", past_due),
-            MockMemoryCard(uuid.UUID("00000000-0000-0000-0000-000000000004"), "learning", future_due),
+            MockMemoryCard(
+                uuid.UUID("00000000-0000-0000-0000-000000000004"), "learning", future_due
+            ),
             MockMemoryCard(uuid.UUID("00000000-0000-0000-0000-000000000005"), "new", future_due),
         ]
 
@@ -85,8 +87,12 @@ class TestDueCardsFilterFix:
         assert uuid.UUID("00000000-0000-0000-0000-000000000005") in result_ids  # new, always due
 
         # These should NOT be in the result
-        assert uuid.UUID("00000000-0000-0000-0000-000000000002") not in result_ids  # review, future due
-        assert uuid.UUID("00000000-0000-0000-0000-000000000004") not in result_ids  # learning, future due
+        assert (
+            uuid.UUID("00000000-0000-0000-0000-000000000002") not in result_ids
+        )  # review, future due
+        assert (
+            uuid.UUID("00000000-0000-0000-0000-000000000004") not in result_ids
+        )  # learning, future due
 
     @pytest.mark.asyncio
     async def test_count_due_cards_matches_list_count(self):
@@ -137,7 +143,9 @@ class TestDueCardsFilterFix:
         # Create cards including suspended and buried - these should be filtered out
         all_cards = [
             MockMemoryCard(uuid.UUID("00000000-0000-0000-0000-000000000001"), "review", past_due),
-            MockMemoryCard(uuid.UUID("00000000-0000-0000-0000-000000000002"), "suspended", past_due),
+            MockMemoryCard(
+                uuid.UUID("00000000-0000-0000-0000-000000000002"), "suspended", past_due
+            ),
             MockMemoryCard(uuid.UUID("00000000-0000-0000-0000-000000000003"), "buried", past_due),
         ]
 

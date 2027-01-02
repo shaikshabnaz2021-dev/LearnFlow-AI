@@ -119,7 +119,9 @@ class TestProcessIngestJobHappyPath:
         session.execute = AsyncMock(return_value=execute_result)
 
         with (
-            patch("src.workers.ingest_worker.get_db_session_for_user", return_value=_db_ctx(session)),
+            patch(
+                "src.workers.ingest_worker.get_db_session_for_user", return_value=_db_ctx(session)
+            ),
             patch(
                 "src.workers.ingest_worker._enqueue_ai_generation", new_callable=AsyncMock
             ) as mock_enqueue,
@@ -148,7 +150,9 @@ class TestProcessIngestJobHappyPath:
         session.execute = AsyncMock(return_value=MagicMock())
 
         with (
-            patch("src.workers.ingest_worker.get_db_session_for_user", return_value=_db_ctx(session)),
+            patch(
+                "src.workers.ingest_worker.get_db_session_for_user", return_value=_db_ctx(session)
+            ),
             patch(
                 "src.workers.ingest_worker._enqueue_ai_generation", new_callable=AsyncMock
             ) as mock_enqueue,
@@ -236,7 +240,9 @@ class TestProcessIngestJobFailurePath:
         session.commit = AsyncMock()
         session.execute = AsyncMock(side_effect=[select_result, update_result])
 
-        with patch("src.workers.ingest_worker.get_db_session_for_user", return_value=_db_ctx(session)):
+        with patch(
+            "src.workers.ingest_worker.get_db_session_for_user", return_value=_db_ctx(session)
+        ):
             await _process_ingest_job(worker, job)
 
         assert session.execute.call_count == 2
@@ -270,7 +276,9 @@ class TestProcessIngestJobFailurePath:
             side_effect=[select_result, update_job_result, update_source_result]
         )
 
-        with patch("src.workers.ingest_worker.get_db_session_for_user", return_value=_db_ctx(session)):
+        with patch(
+            "src.workers.ingest_worker.get_db_session_for_user", return_value=_db_ctx(session)
+        ):
             await _process_ingest_job(worker, job)
 
         # SELECT job + UPDATE job + UPDATE source = 3 executes

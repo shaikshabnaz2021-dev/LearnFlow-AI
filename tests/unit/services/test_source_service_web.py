@@ -19,9 +19,7 @@ async def test_web_source_is_queued_for_ingestion():
     sqs_client = MagicMock()
     service = SourceService(session, source_repo, job_repo, s3_client, sqs_client)
     service._get_user_source_limit = AsyncMock(return_value=10)
-    service._get_active_embedding_version = AsyncMock(
-        return_value=SimpleNamespace(version=1)
-    )
+    service._get_active_embedding_version = AsyncMock(return_value=SimpleNamespace(version=1))
     job = MagicMock()
     service._create_import_job = AsyncMock(return_value=job)
     service._publish_outbox_event = AsyncMock()
