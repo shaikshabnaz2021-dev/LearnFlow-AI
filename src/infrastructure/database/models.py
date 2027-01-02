@@ -430,6 +430,7 @@ class Concept(Base):
     name: Mapped[str] = mapped_column(Text, nullable=False)
     definition: Mapped[str | None] = mapped_column(Text, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    difficulty_level: Mapped[str | None] = mapped_column(Text, nullable=True, server_default="beginner")
     aliases: Mapped[dict] = mapped_column(JSON, nullable=False, server_default=text("'[]'::jsonb"))
     relationships: Mapped[dict] = mapped_column(
         JSON, nullable=False, server_default=text("'{}'::jsonb")
