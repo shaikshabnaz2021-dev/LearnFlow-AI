@@ -9,7 +9,6 @@ import pytest
 USER_ID = uuid4()
 SOURCE_ID = uuid4()
 
-
 class MockSourceChunk:
     def __init__(self, chunk_index=0, content="test content", token_count=100):
         self.id = uuid4()
@@ -18,7 +17,6 @@ class MockSourceChunk:
         self.token_count = token_count
         self.embedding_id = None
 
-
 def _db_ctx(session_mock):
     """Create a mock async context manager for database session."""
     ctx = MagicMock()
@@ -26,18 +24,15 @@ def _db_ctx(session_mock):
     ctx.__aexit__ = AsyncMock(return_value=False)
     return ctx
 
-
 def _get_sql_text(call):
     """Extract SQL text from a mock call."""
-    if call.args and hasattr(call.args[0], 'compile'):
+    if call.args and hasattr(call.args[0], "compile"):
         return str(call.args[0].compile(compile_kwargs={"literal_binds": True}))
     return str(call)
-
 
 # ---------------------------------------------------------------------------
 # Write path dimension validation tests
 # ---------------------------------------------------------------------------
-
 
 class TestIngestWorkerEmbeddingWritePath:
     """Tests for _store_embeddings dimension validation."""
@@ -77,8 +72,8 @@ class TestIngestWorkerEmbeddingWritePath:
     @pytest.mark.asyncio
     async def test_store_embeddings_768_wrong_model_rejected(self):
         """768-dim with non-nomic-embed-text model should raise ConfigurationError."""
-        from src.workers.ingest_worker import IngestWorker
         from src.shared.exceptions import ConfigurationError
+        from src.workers.ingest_worker import IngestWorker
 
         worker = IngestWorker()
 
@@ -99,9 +94,11 @@ class TestIngestWorkerEmbeddingWritePath:
             }
         ]
 
-        with patch("src.workers.ingest_worker.get_db_session", return_value=_db_ctx(mock_session)):
-            with pytest.raises(ConfigurationError, match="Only nomic-embed-text.*may write embeddings_768"):
-                await worker._store_embeddings(SOURCE_ID, USER_ID, embeddings, "some-other-model")
+        with (
+            patch("src.workers.ingest_worker.get_db_session", return_value=_db_ctx(mock_session)),
+            pytest.raises(ConfigurationError, match=r"Only nomic-embed-text.*may write embeddings_768"),
+        ):
+            await worker._store_embeddings(SOURCE_ID, USER_ID, embeddings, "some-other-model")
 
     @pytest.mark.asyncio
     async def test_store_embeddings_1536_accepted(self):
@@ -140,8 +137,8 @@ class TestIngestWorkerEmbeddingWritePath:
     @pytest.mark.asyncio
     async def test_store_embeddings_dimension_mismatch_rejected(self):
         """Vector length mismatch with stamped dimension should raise ConfigurationError."""
-        from src.workers.ingest_worker import IngestWorker
         from src.shared.exceptions import ConfigurationError
+        from src.workers.ingest_worker import IngestWorker
 
         worker = IngestWorker()
 
@@ -162,15 +159,17 @@ class TestIngestWorkerEmbeddingWritePath:
             }
         ]
 
-        with patch("src.workers.ingest_worker.get_db_session", return_value=_db_ctx(mock_session)):
-            with pytest.raises(ConfigurationError, match="dimension mismatch"):
-                await worker._store_embeddings(SOURCE_ID, USER_ID, embeddings, "nomic-embed-text")
+        with (
+            patch("src.workers.ingest_worker.get_db_session", return_value=_db_ctx(mock_session)),
+            pytest.raises(ConfigurationError, match=r"dimension mismatch"),
+        ):
+            await worker._store_embeddings(SOURCE_ID, USER_ID, embeddings, "nomic-embed-text")
 
     @pytest.mark.asyncio
     async def test_store_embeddings_unsupported_dimension_rejected(self):
         """Unsupported dimension (e.g., 1024) should raise ConfigurationError."""
-        from src.workers.ingest_worker import IngestWorker
         from src.shared.exceptions import ConfigurationError
+        from src.workers.ingest_worker import IngestWorker
 
         worker = IngestWorker()
 
@@ -191,15 +190,15 @@ class TestIngestWorkerEmbeddingWritePath:
             }
         ]
 
-        with patch("src.workers.ingest_worker.get_db_session", return_value=_db_ctx(mock_session)):
-            with pytest.raises(ConfigurationError, match="Unsupported embedding dimension"):
-                await worker._store_embeddings(SOURCE_ID, USER_ID, embeddings, "some-model")
-
+        with (
+            patch("src.workers.ingest_worker.get_db_session", return_value=_db_ctx(mock_session)),
+            pytest.raises(ConfigurationError, match=r"Unsupported embedding dimension"),
+        ):
+            await worker._store_embeddings(SOURCE_ID, USER_ID, embeddings, "some-model")
 
 # ---------------------------------------------------------------------------
 # Read path store selection tests
 # ---------------------------------------------------------------------------
-
 
 class TestRetrievalStoreSelection:
     """Tests for vector_search store selection by active model."""
@@ -210,11 +209,11 @@ class TestRetrievalStoreSelection:
         from src.infrastructure.retrieval.pgvector_retrieval import PgvectorRetrievalPort
 
         mock_session = AsyncMock()
-        
+
         # Mock _get_active_embedding_info to return 768-dim info
         async def mock_get_active():
             return {"model_id": "nomic-embed-text", "dimension": 768, "table_name": "embeddings_768"}
-        
+
         port = PgvectorRetrievalPort(session=mock_session)
         port._get_active_embedding_info = mock_get_active
 
@@ -238,10 +237,10 @@ class TestRetrievalStoreSelection:
         from src.infrastructure.retrieval.pgvector_retrieval import PgvectorRetrievalPort
 
         mock_session = AsyncMock()
-        
+
         async def mock_get_active():
             return {"model_id": "text-embedding-3-small", "dimension": 1536, "table_name": "embeddings"}
-        
+
         port = PgvectorRetrievalPort(session=mock_session)
         port._get_active_embedding_info = mock_get_active
 
@@ -265,17 +264,17 @@ class TestRetrievalStoreSelection:
         from src.shared.exceptions import ConfigurationError
 
         mock_session = AsyncMock()
-        
+
         async def mock_get_active():
             return {"model_id": "nomic-embed-text", "dimension": 768, "table_name": "embeddings_768"}
-        
+
         port = PgvectorRetrievalPort(session=mock_session)
         port._get_active_embedding_info = mock_get_active
 
         # Query with wrong dimension (1536 instead of 768)
         query_embedding = [0.1] * 1536
 
-        with pytest.raises(ConfigurationError, match="Query vector dimension.*does not match"):
+        with pytest.raises(ConfigurationError, match=r"Query vector dimension.*does not match"):
             await port.vector_search(query_embedding, USER_ID, k=5)
 
     @pytest.mark.asyncio
@@ -285,23 +284,21 @@ class TestRetrievalStoreSelection:
         from src.shared.exceptions import ConfigurationError
 
         mock_session = AsyncMock()
-        
+
         async def mock_get_active():
             raise ConfigurationError("No active embedding version configured")
-        
+
         port = PgvectorRetrievalPort(session=mock_session)
         port._get_active_embedding_info = mock_get_active
 
         query_embedding = [0.1] * 768
 
-        with pytest.raises(ConfigurationError, match="No active embedding version"):
+        with pytest.raises(ConfigurationError, match=r"No active embedding version"):
             await port.vector_search(query_embedding, USER_ID, k=5)
-
 
 # ---------------------------------------------------------------------------
 # Mixed-store rejection tests
 # ---------------------------------------------------------------------------
-
 
 class TestMixedStoreRejection:
     """Tests ensuring writes never mix stores and reads fail loudly."""
@@ -343,10 +340,10 @@ class TestMixedStoreRejection:
         from src.infrastructure.retrieval.pgvector_retrieval import PgvectorRetrievalPort
 
         mock_session = AsyncMock()
-        
+
         async def mock_get_active():
             return {"model_id": "nomic-embed-text", "dimension": 768, "table_name": "embeddings_768"}
-        
+
         port = PgvectorRetrievalPort(session=mock_session)
         port._get_active_embedding_info = mock_get_active
 
