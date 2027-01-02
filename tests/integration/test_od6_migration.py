@@ -181,6 +181,10 @@ async def test_od6_backfill_removes_duplicates(db_session):
     user_id = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
     name = "Machine Learning"
 
+    # Drop unique index if it exists (CI runs alembic upgrade head first)
+    await db_session.execute(_DROP_UNIQUE_INDEX)
+    await db_session.flush()
+
     # Insert older duplicate first (loser) then newer (winner)
     older_ts = datetime(2026, 1, 1, tzinfo=UTC)
     newer_ts = datetime(2026, 6, 1, tzinfo=UTC)
@@ -220,6 +224,10 @@ async def test_od6_unique_index_prevents_duplicate_insert(db_session):
     user_id = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
     name = "Deep Learning"
 
+    # Ensure clean state: drop index if it exists
+    await db_session.execute(_DROP_UNIQUE_INDEX)
+    await db_session.flush()
+
     await _insert_concept_flushed(db_session, user_id, name)
 
     # Create the unique index (upgrade step 4)
@@ -236,6 +244,10 @@ async def test_od6_downgrade_allows_duplicate_insert(db_session):
     """After dropping the unique index (downgrade), inserting a duplicate succeeds."""
     user_id = uuid.UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
     name = "Reinforcement Learning"
+
+    # Ensure clean state: drop index if it exists
+    await db_session.execute(_DROP_UNIQUE_INDEX)
+    await db_session.flush()
 
     await _insert_concept_flushed(db_session, user_id, name)
 
@@ -258,6 +270,10 @@ async def test_od6_backfill_repoints_memory_cards(db_session):
     """Backfill re-points memory_cards.concept_id from loser to winner before deleting loser."""
     user_id = uuid.UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
     name = "Neural Networks"
+
+    # Drop unique index if it exists (CI runs alembic upgrade head first)
+    await db_session.execute(_DROP_UNIQUE_INDEX)
+    await db_session.flush()
 
     older_ts = datetime(2026, 1, 1, tzinfo=UTC)
     newer_ts = datetime(2026, 6, 1, tzinfo=UTC)
