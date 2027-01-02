@@ -72,7 +72,7 @@ class SourceService:
             )
 
         # Validate source type
-        valid_types = ["youtube", "pdf", "text", "markdown", "audio", "video"]
+        valid_types = ["youtube", "pdf", "text", "markdown", "audio", "video", "web"]
         if source_type not in valid_types:
             raise DomainValidationError(
                 code="INVALID_SOURCE_TYPE",
@@ -282,6 +282,7 @@ class SourceService:
             "video": "ingest_extract",
             "text": "ingest_extract",
             "markdown": "ingest_extract",
+            "web": "ingest_extract",
         }
 
         job_type = job_type_map.get(source_type, "ingest_extract")

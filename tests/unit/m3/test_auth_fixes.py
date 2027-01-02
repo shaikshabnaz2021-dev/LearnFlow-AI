@@ -166,6 +166,21 @@ class TestSignupRoute:
 class TestLoginRouteConfigurationError:
     """LEARNFLOW-22 item 4: empty COGNITO_CLIENT_SECRET must surface as 503, not 500."""
 
+    def test_invalid_credentials_map_to_401(self):
+        import src.api.routes.auth as auth_routes
+        from src.shared.exceptions import InvalidCredentialsError
+
+        stub = MagicMock()
+        stub.initiate_auth = AsyncMock(side_effect=InvalidCredentialsError())
+        with patch.object(auth_routes, "get_cognito_auth", return_value=stub):
+            app = _build_auth_app()
+            client = TestClient(app)
+            response = client.post(
+                "/api/v1/auth/login", json={"email": USER_EMAIL, "password": PASSWORD}
+            )
+
+        assert response.status_code == 401
+
     def test_configuration_error_maps_to_503(self):
         import src.api.routes.auth as auth_routes
         from src.shared.exceptions import ConfigurationError
