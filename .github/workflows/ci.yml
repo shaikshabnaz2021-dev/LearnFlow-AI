@@ -172,8 +172,27 @@ jobs:
             exit 1
           fi
 
+      - name: Setup role-safe migration grants
+        run: |
+          python -c "
+          import asyncio
+          import asyncpg
+          async def setup():
+              conn = await asyncpg.connect('postgresql://test:test@localhost:5432/learnflow_test')
+              await conn.execute(\"DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'learnflow_app') THEN CREATE ROLE learnflow_app WITH LOGIN PASSWORD 'learnflow_app'; END IF; END \$\$;\")
+              await conn.execute(\"GRANT CONNECT ON DATABASE learnflow_test TO learnflow_app;\")
+              await conn.execute(\"GRANT USAGE ON SCHEMA public TO learnflow_app;\")
+              await conn.execute(\"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO learnflow_app;\")
+              await conn.execute(\"ALTER DEFAULT PRIVILEGES FOR ROLE test IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO learnflow_app;\")
+              await conn.execute(\"GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO learnflow_app;\")
+              await conn.execute(\"ALTER DEFAULT PRIVILEGES FOR ROLE test IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO learnflow_app;\")
+              print('Role-safe migration grants applied')
+          asyncio.run(setup())
+          "
+
       - name: Run Alembic migrations
         run: alembic upgrade head
+
 
       - name: Run golden evaluations
         run: |
@@ -244,8 +263,27 @@ jobs:
             exit 1
           fi
 
+      - name: Setup role-safe migration grants
+        run: |
+          python -c "
+          import asyncio
+          import asyncpg
+          async def setup():
+              conn = await asyncpg.connect('postgresql://test:test@localhost:5432/learnflow_test')
+              await conn.execute(\"DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'learnflow_app') THEN CREATE ROLE learnflow_app WITH LOGIN PASSWORD 'learnflow_app'; END IF; END \$\$;\")
+              await conn.execute(\"GRANT CONNECT ON DATABASE learnflow_test TO learnflow_app;\")
+              await conn.execute(\"GRANT USAGE ON SCHEMA public TO learnflow_app;\")
+              await conn.execute(\"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO learnflow_app;\")
+              await conn.execute(\"ALTER DEFAULT PRIVILEGES FOR ROLE test IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO learnflow_app;\")
+              await conn.execute(\"GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO learnflow_app;\")
+              await conn.execute(\"ALTER DEFAULT PRIVILEGES FOR ROLE test IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO learnflow_app;\")
+              print('Role-safe migration grants applied')
+          asyncio.run(setup())
+          "
+
       - name: Run Alembic migrations
         run: alembic upgrade head
+
 
       - name: Run integration tests
         run: |
@@ -307,8 +345,27 @@ jobs:
         run: |
           pip install -e .[dev,test]
 
+      - name: Setup role-safe migration grants
+        run: |
+          python -c "
+          import asyncio
+          import asyncpg
+          async def setup():
+              conn = await asyncpg.connect('postgresql://test:test@localhost:5432/learnflow_test')
+              await conn.execute(\"DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'learnflow_app') THEN CREATE ROLE learnflow_app WITH LOGIN PASSWORD 'learnflow_app'; END IF; END \$\$;\")
+              await conn.execute(\"GRANT CONNECT ON DATABASE learnflow_test TO learnflow_app;\")
+              await conn.execute(\"GRANT USAGE ON SCHEMA public TO learnflow_app;\")
+              await conn.execute(\"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO learnflow_app;\")
+              await conn.execute(\"ALTER DEFAULT PRIVILEGES FOR ROLE test IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO learnflow_app;\")
+              await conn.execute(\"GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO learnflow_app;\")
+              await conn.execute(\"ALTER DEFAULT PRIVILEGES FOR ROLE test IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO learnflow_app;\")
+              print('Role-safe migration grants applied')
+          asyncio.run(setup())
+          "
+
       - name: Run Alembic migrations
         run: alembic upgrade head
+
 
       - name: Run cross-tenant tests (MERGE-BLOCKING)
         run: |
@@ -398,6 +455,24 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -e .[dev,test]
+
+      - name: Setup role-safe migration grants
+        run: |
+          python -c "
+          import asyncio
+          import asyncpg
+          async def setup():
+              conn = await asyncpg.connect('postgresql://test:test@localhost:5432/learnflow_test')
+              await conn.execute(\"DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'learnflow_app') THEN CREATE ROLE learnflow_app WITH LOGIN PASSWORD 'learnflow_app'; END IF; END \$\$;\")
+              await conn.execute(\"GRANT CONNECT ON DATABASE learnflow_test TO learnflow_app;\")
+              await conn.execute(\"GRANT USAGE ON SCHEMA public TO learnflow_app;\")
+              await conn.execute(\"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO learnflow_app;\")
+              await conn.execute(\"ALTER DEFAULT PRIVILEGES FOR ROLE test IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO learnflow_app;\")
+              await conn.execute(\"GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO learnflow_app;\")
+              await conn.execute(\"ALTER DEFAULT PRIVILEGES FOR ROLE test IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO learnflow_app;\")
+              print('Role-safe migration grants applied')
+          asyncio.run(setup())
+          "
 
       - name: Test upgrade to head
         run: alembic upgrade head

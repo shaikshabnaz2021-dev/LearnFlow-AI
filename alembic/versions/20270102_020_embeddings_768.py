@@ -30,6 +30,31 @@ def upgrade() -> None:
         "USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64)"
     )
 
+    # Apply RLS to the new table
+    op.execute("ALTER TABLE embeddings_768 ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE embeddings_768 FORCE ROW LEVEL SECURITY")
+    # Join with source_chunks to check user_id
+    op.execute(
+        "CREATE POLICY user_isolation ON embeddings_768 FOR ALL USING ("
+        "EXISTS (SELECT 1 FROM source_chunks sc WHERE sc.id = embeddings_768.chunk_id AND sc.user_id = rls_safe_user_id())"
+        ")"
+    )
+
+    # Ensure learnflow_app has permissions (idempotent via default privileges or explicit grant)
+    # The default privileges for 'learnflow' role should cover this if they were set up.
+    # However, for migration-safe grants, we explicitly grant to the app role.
+    op.execute(
+        """
+        DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='learnflow_app') THEN
+                GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE embeddings_768 TO learnflow_app;
+            END IF;
+        END
+        $$;
+        """
+    )
+
 
 def downgrade() -> None:
     op.execute("DROP TABLE IF EXISTS embeddings_768")

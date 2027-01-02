@@ -34,7 +34,15 @@ def upgrade() -> None:
         "REVOKE ALL ON FUNCTION public.local_dev_user_id_for_email(text) FROM PUBLIC"
     )
     op.execute(
-        "GRANT EXECUTE ON FUNCTION public.local_dev_user_id_for_email(text) TO learnflow_app"
+        """
+        DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='learnflow_app') THEN
+                GRANT EXECUTE ON FUNCTION public.local_dev_user_id_for_email(text) TO learnflow_app;
+            END IF;
+        END
+        $$;
+        """
     )
 
 
