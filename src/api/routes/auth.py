@@ -369,8 +369,9 @@ async def update_profile(
     update_data: UserProfileUpdateRequest,
     user_id: str = Depends(get_current_user_id_dependency),
 ) -> UserProfileResponse:
-    """Update only the supplied profile fields, including nested study preferences.
-
+    """Update only the supplied profile fields, including nested study preferences."""
+    from sqlalchemy import text as sql_text
+    from sqlalchemy import update as sql_update
     from src.infrastructure.database.models import User
 
     logger.info("Profile update requested", user_id=user_id)

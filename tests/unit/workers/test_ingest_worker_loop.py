@@ -158,6 +158,56 @@ class TestProcessIngestJobHappyPath:
         mock_enqueue.assert_called_once_with(job)
 
 
+class TestWebSourceExtraction:
+    @pytest.mark.asyncio
+    async def test_web_source_uses_article_extractor(self):
+        from src.workers.ingest_worker import IngestWorker
+
+        job = _make_ingest_job(job_type="ingest_extract")
+        job.payload["source_type"] = "web"
+        source = MagicMock()
+        source.type = "web"
+        source.original_url = "https://example.com/article"
+
+        source_repo = MagicMock()
+        source_repo.get_by_id = AsyncMock(return_value=source)
+        source_repo.update_status = AsyncMock()
+        source_repo.update_chunk_count = AsyncMock()
+        session = AsyncMock()
+        with patch("src.workers.ingest_worker.TextEmbedder"):
+            worker = IngestWorker()
+
+        with (
+            patch(
+                "src.workers.ingest_worker.get_db_session",
+                side_effect=[_db_ctx(session), _db_ctx(session), _db_ctx(session)],
+            ),
+            patch("src.workers.ingest_worker.SourceRepository", return_value=source_repo),
+            patch("src.workers.ingest_worker.WebExtractor") as mock_web_extractor,
+            patch("src.workers.ingest_worker.TextChunker") as mock_chunker,
+            patch.object(worker, "_store_chunks", new_callable=AsyncMock) as mock_store_chunks,
+        ):
+            mock_web_extractor.return_value.extract = AsyncMock(
+                return_value={
+                    "chunks": [{"content": "Article text"}],
+                    "extraction_method": "trafilatura",
+                }
+            )
+            mock_chunker.return_value.chunk = AsyncMock(
+                return_value={"chunks": [{"content": "Chunked article text"}]}
+            )
+
+            result = await worker._process_extract(job)
+
+        mock_web_extractor.return_value.extract.assert_awaited_once_with(
+            {"url": source.original_url}
+        )
+        mock_store_chunks.assert_awaited_once_with(
+            str(SOURCE_ID), USER_ID, [{"content": "Chunked article text"}]
+        )
+        assert result["extraction_method"] == "trafilatura"
+
+
 # ---------------------------------------------------------------------------
 # Exception path: attempt increment and dead_letter transition
 # ---------------------------------------------------------------------------

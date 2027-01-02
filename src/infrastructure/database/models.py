@@ -267,7 +267,7 @@ class Source(Base):
         Index("idx_sources_user_created", "user_id", text("created_at DESC")),
         Index("idx_sources_user_type", "user_id", "type"),
         CheckConstraint(
-            "type IN ('youtube', 'pdf', 'text', 'markdown', 'audio', 'video')",
+            "type IN ('youtube', 'pdf', 'text', 'markdown', 'audio', 'video', 'web')",
             name="ck_sources_type",
         ),
         CheckConstraint(

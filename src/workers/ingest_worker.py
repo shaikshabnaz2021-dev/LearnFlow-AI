@@ -21,6 +21,7 @@ from src.skills.chunk_text.extractor import TextChunker
 from src.skills.embed_text.extractor import TextEmbedder
 from src.skills.extract_pdf.extractor import PDFExtractor
 from src.skills.extract_text.extractor import TextExtractor
+from src.skills.extract_web.extractor import WebExtractor
 from src.skills.extract_youtube.extractor import YouTubeExtractor
 
 logger = get_logger("ingest_worker")
@@ -111,6 +112,11 @@ class IngestWorker:
             )
             extracted_chunks = result.get("chunks", [])
             extraction_method = result.get("extraction_method", "youtube-transcript-api")
+
+        elif source.type == "web":
+            result = await WebExtractor().extract({"url": source.original_url})
+            extracted_chunks = result.get("chunks", [])
+            extraction_method = result.get("extraction_method", "trafilatura")
 
         elif source.type in ["text", "markdown"]:
             # Get content from S3 or metadata

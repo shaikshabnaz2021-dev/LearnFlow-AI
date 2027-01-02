@@ -26,9 +26,6 @@ class LearnFlowError(Exception):
     ):
         self.message = message
         self.error_code = error_code
-        # Allow callers to override status_code via kwargs without conflict
-        if "status_code" in kwargs:
-            status_code = kwargs.pop("status_code")
         self.status_code = status_code
         self.details = details or {}
         self.validation_errors = validation_errors or []
