@@ -15,6 +15,7 @@ from src.domain.ports.retrieval_port import (
     RRFusion,
 )
 from src.shared import get_logger
+from src.shared.exceptions import ConfigurationError
 
 logger = get_logger("pgvector_retrieval")
 
@@ -35,6 +36,7 @@ class PgvectorRetrievalPort(RetrievalPort):
         self.rrf = RRFusion(k=60)
         self.model_gateway = None
         self._model_gateway = None
+        self._active_embedding_version = None
 
     def _get_model_gateway(self):
         if self._model_gateway is None:
@@ -42,6 +44,30 @@ class PgvectorRetrievalPort(RetrievalPort):
 
             self._model_gateway = get_model_gateway()
         return self._model_gateway
+
+    async def _get_active_embedding_info(self):
+        """Get active embedding version info (model_id, dimension, table_name)."""
+        if self._active_embedding_version is None:
+            stmt = (
+                text("SELECT model_id, dimension FROM embedding_versions WHERE is_active = true")
+            )
+            result = await self.session.execute(stmt)
+            row = result.first()
+            if not row:
+                raise ConfigurationError("No active embedding version configured")
+            model_id, dimension = row
+            if dimension == 768:
+                table_name = "embeddings_768"
+            elif dimension == 1536:
+                table_name = "embeddings"
+            else:
+                raise ConfigurationError(f"Unsupported embedding dimension: {dimension}")
+            self._active_embedding_version = {
+                "model_id": model_id,
+                "dimension": dimension,
+                "table_name": table_name,
+            }
+        return self._active_embedding_version
 
     async def hybrid_search(
         self,
@@ -97,42 +123,28 @@ class PgvectorRetrievalPort(RetrievalPort):
         k: int = 60,
         filters: dict | None = None,
     ) -> list[RetrievalResult]:
-        """Pure vector similarity search using pgvector HNSW index."""
+        """Pure vector similarity search using pgvector HNSW index.
+
+        Resolves active embedding model and queries the matching store.
+        Validates query vector dimension matches store dimension.
+        """
         logger.debug("Vector search requested", user_id=str(user_id), k=k)
 
-        # Build query with pgvector cosine similarity
-        text("""
-            SELECT
-                sc.id as chunk_id,
-                sc.content,
-                sc.source_id,
-                sc.metadata,
-                1 - (e.embedding <=> :query_vector) as similarity
-            FROM source_chunks sc
-            JOIN embeddings e ON e.chunk_id = sc.id
-            WHERE sc.user_id = :user_id
-            ORDER BY e.embedding <=> :query_vector
-            LIMIT :k
-        """)
+        # Get active embedding info
+        embed_info = await self._get_active_embedding_info()
+        expected_dim = embed_info["dimension"]
+        table_name = embed_info["table_name"]
 
-        # Note: In production, use SQLAlchemy ORM with pgvector
-        # This is a raw SQL example for the concept
-        text("""
-            SELECT
-                sc.id,
-                sc.content,
-                sc.source_id,
-                sc.metadata,
-                1 - (e.embedding <=> :query_vector) as score
-            FROM source_chunks sc
-            JOIN embeddings e ON e.chunk_id = sc.id
-            WHERE sc.user_id = :user_id
-            ORDER BY e.embedding <=> :query_vector
-            LIMIT :k
-        """)
+        # Validate query vector dimension
+        if len(query_embedding) != expected_dim:
+            raise ConfigurationError(
+                f"Query vector dimension ({len(query_embedding)}) does not match "
+                f"active embedding store dimension ({expected_dim}). "
+                f"Active model: {embed_info['model_id']}"
+            )
 
         result = await self.session.execute(
-            text("""
+            text(f"""
                 SELECT
                     sc.id,
                     sc.content,
@@ -140,7 +152,7 @@ class PgvectorRetrievalPort(RetrievalPort):
                     sc.metadata,
                     1 - (e.embedding <=> :query_vector) as score
                 FROM source_chunks sc
-                JOIN embeddings e ON e.chunk_id = sc.id
+                JOIN {table_name} e ON e.chunk_id = sc.id
                 WHERE sc.user_id = :user_id
                 ORDER BY e.embedding <=> :query_vector
                 LIMIT :k
@@ -164,7 +176,12 @@ class PgvectorRetrievalPort(RetrievalPort):
                 )
             )
 
-        logger.debug("Vector search completed", results=len(results))
+        logger.debug(
+            "Vector search completed",
+            results=len(results),
+            table=table_name,
+            model=embed_info["model_id"],
+        )
         return results
 
     async def fts_search(
