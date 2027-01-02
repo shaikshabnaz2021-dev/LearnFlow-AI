@@ -11,7 +11,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 
 from src.application.services.knowledge_service import KnowledgeService
-from src.infrastructure.database.models import Embedding, Job, SourceChunk
+from src.infrastructure.database.models import Embedding, Embedding768, Job, SourceChunk
 from src.infrastructure.queue.sqs_client import SQSClient
 from src.infrastructure.repositories.job_repository import JobRepository
 from src.infrastructure.repositories.source_repository import SourceRepository
@@ -307,18 +307,45 @@ class IngestWorker:
                     )
                     continue
 
-                embedding = Embedding(
-                    chunk_id=chunk.id,
-                    embedding=emb_data["embedding"],
-                    model_id=emb_data["model_id"],
-                    dimension=emb_data["dimension"],
-                )
+                dim = emb_data["dimension"]
+                vec = emb_data["embedding"]
+                if len(vec) != dim:
+                    from src.shared.exceptions import ConfigurationError
+                    raise ConfigurationError(
+                        f"Embedding dimension mismatch: vector len {len(vec)} != stamped {dim}"
+                    )
+                if dim == 768:
+                    from src.shared.exceptions import ConfigurationError
+                    if emb_data["model_id"] != "nomic-embed-text":
+                        raise ConfigurationError(
+                            f"Only nomic-embed-text (768) may write embeddings_768, got {emb_data['model_id']}"
+                        )
+                    embedding = Embedding768(
+                        chunk_id=chunk.id,
+                        embedding=vec,
+                        model_id=emb_data["model_id"],
+                        dimension=dim,
+                    )
+                elif dim == 1536:
+                    embedding = Embedding(
+                        chunk_id=chunk.id,
+                        embedding=vec,
+                        model_id=emb_data["model_id"],
+                        dimension=dim,
+                    )
+                else:
+                    from src.shared.exceptions import ConfigurationError
+                    raise ConfigurationError(
+                        "Unsupported embedding dimension/store combination: "
+                        f"model={emb_data['model_id']} dim={dim}"
+                    )
                 # Upsert semantics: embeddings.chunk_id has a UNIQUE constraint, so
                 # delete any prior row for this chunk before inserting to avoid
                 # UniqueViolationError on a retried embed job.
                 from sqlalchemy import delete as sa_delete
 
                 await session.execute(sa_delete(Embedding).where(Embedding.chunk_id == chunk.id))
+                await session.execute(sa_delete(Embedding768).where(Embedding768.chunk_id == chunk.id))
                 session.add(embedding)
 
                 # Update chunk with embedding_id

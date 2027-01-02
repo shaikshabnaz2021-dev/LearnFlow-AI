@@ -347,6 +347,37 @@ class Embedding(Base):
     __table_args__ = (Index("idx_embeddings_model", "model_id"),)
 
 
+class Embedding768(Base):
+    """768-dim embedding storage for nomic-embed-text (additive; legacy rows untouched)."""
+
+    __tablename__ = "embeddings_768"
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text("gen_random_uuid()"),
+    )
+    chunk_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("source_chunks.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    embedding: Mapped[list[float]] = mapped_column(Vector(768), nullable=False)
+    model_id: Mapped[str] = mapped_column(Text, nullable=False)
+    dimension: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    chunk: Mapped["SourceChunk"] = relationship()
+
+    __table_args__ = (
+        Index("idx_embeddings_768_model", "model_id"),
+        CheckConstraint("dimension = 768", name="ck_embeddings_768_dimension"),
+    )
+
+
 class EmbeddingVersion(Base):
     """Embedding model version tracking."""
 
