@@ -1,0 +1,5 @@
+﻿# Database Migration Status
+Alembic graph: single head after additive migration 20270101_017_add_ollama_embedding_version (chain ...013->015->016->017; down_revision corrected in f0c440f).
+Verification: upgrade head executed ONLY against disposable database learnflow_val_m3 inside learnflow-postgres (temporary DATABASE_URL override); alembic_version equalled the head post-upgrade; embedding_versions contained nomic-embed-text/768 and text-embedding-3-small/1536; disposable DB dropped afterwards.
+Governance: long-lived dev DB re-queried after all operations — still 016_users_rls_policy with its original single embedding row; no migration applied to it by this pass; OD-6/shared-DB application remains approval-gated (LEARNFLOW-31); prior acknowledged local state (013 applied pre-pass) unchanged. Tenant/RLS policies unchanged; cross-tenant suite 45/45 PASS.
+Open decision (user gate): resolving the live 768-vs-1536 conflict requires either a dimension/index migration plus guarded re-embedding or a per-model embedding strategy; no vectors were truncated, padded, mixed, or destroyed.

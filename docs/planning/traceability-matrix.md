@@ -122,15 +122,34 @@ Codex status values: `Not started` → `Mock-build` → `API-wired` → `Screens
 | FSRS scheduling | API: POST /api/v1/memory/cards/{id}/review · DB: memory_cards.fsrs_* + fsrs_scheduled_days (migration 015) · Tests: tests/unit/m3/test_m3_acceptance.py (rating/lapse/null-vs-zero/cross-topic) |
 | RLS tenant isolation | DB: migration 010 (inline rls_safe_user_id() policies; users keyed on id) · Tests: cross-tenant 404 cases in tests/unit/m3 and live evidence |
 
-## M3 Final Unblock Pass � traceability additions (2027-01-01)
+## M3 Final Unblock Pass � traceability additions (2027-01-01)
 | Item | Value |
 | --- | --- |
 | Milestone ticket | LEARNFLOW-17 (In Progress until integrated live acceptance passes) |
-| Backend branch/PR | `feat/m3-final-unblock-backend` � PR #34 � worker dependency pins + both worker image rebuilds, exact-JSON source-status matching with tenant filtering, `/users/me` alias (MEDIUM-4), due-queue future-card filter fix, retry idempotency + LearnFlowError fix, live retry/dead-letter evidence, Alembic graph proof with OD-6 migration 013 left unapplied by this pass |
-| UI branch/PR | `feat/m3-final-unblock-ui` � PR #35 � Smart Revision registration restore (f4faf7e), live API connectivity fixes, fixture-free authenticated Playwright (9/9 checks), 24 populated screenshots at 1440/768/375 |
+| Backend branch/PR | `feat/m3-final-unblock-backend` � PR #34 � worker dependency pins + both worker image rebuilds, exact-JSON source-status matching with tenant filtering, `/users/me` alias (MEDIUM-4), due-queue future-card filter fix, retry idempotency + LearnFlowError fix, live retry/dead-letter evidence, Alembic graph proof with OD-6 migration 013 left unapplied by this pass |
+| UI branch/PR | `feat/m3-final-unblock-ui` � PR #35 � Smart Revision registration restore (f4faf7e), live API connectivity fixes, fixture-free authenticated Playwright (9/9 checks), 24 populated screenshots at 1440/768/375 |
 | UI evidence | `.agents/tasks/m3-final-unblock-ui/{report.md, playwright.log, requests.log, persistence.log, verification.log, screenshots/}` |
 | Backend evidence | `acceptance-evidence/m3-final-unblock/` (this pass) and `acceptance-evidence/prior-wave/` (provenance-labeled prior-wave outputs) |
 | Consolidated report | `docs/reports/m3-final-unblock-evidence.md` |
-| Design review (Track B) | `docs/reviews/m3-final-unblock/stitch-consistency-review.md` � Figma promotion remains pending per ADR-011 gate; no new design features introduced |
+| Design review (Track B) | `docs/reviews/m3-final-unblock/stitch-consistency-review.md` � Figma promotion remains pending per ADR-011 gate; no new design features introduced |
 | Prior merged PRs | #30 (backend closure), #31 (UI/API integration), #32 (acceptance evidence package) |
 | Merge gates | PRs #34/#35 open; merging, OD-6 shared-DB application, and deployment require explicit user approval |
+
+## M3 Ollama/Gemini Provider Acceptance Pass — traceability additions (2027-01-01/02)
+
+| Item | Value |
+| --- | --- |
+| Milestone ticket | LEARNFLOW-17 (In Progress; live-generation acceptance skipped by user decision, HIGH-U8 open) |
+| Scoping ticket | LEARNFLOW-32 (In Progress; implementation + regression coverage landed, live re-verification pending) |
+| Branch / PR | `feat/m3-ollama-gemini-provider` — PR #36 — tip `103b312` (base develop `ebd8fa5` incl. merged PRs #34/#35) |
+| Provider strategy | `LLM_PROVIDER`/`EMBEDDING_PROVIDER` independent selectors; Ollama default generation (`qwen2.5:3b`) + embeddings (`nomic-embed-text`, 768-dim); optional Gemini behind `GEMINI_ENABLED` with `ConfigurationError` no-fallback path; OpenAI optional/preserved — `src/shared/config.py`, `src/infrastructure/ai/model_gateway.py`, skills `generate_notes`/`generate_concepts`/`embed_text`, workers `ai_worker.py`/`ingest_worker.py`, `.env.example` |
+| Embedding compatibility | Additive migration `20270101_017_add_ollama_embedding_version` (embedding-version identity); verified on disposable DB only (single head, `alembic_version`=head, 768/1536 rows present); dev DB confirmed untouched at `016`; live `ingest_embed` dead-lettered on `expected 1536 dimensions, not 768` — dimension/re-embedding decision is an explicit approval gate |
+| LEARNFLOW-32 scoping | `ReviewLogRepository.get_review_stats(user_id, topic_id=None)` + `GET /memory/reviews/stats?topic_id=` — global aggregation preserved; tests: `tests/unit/api/test_memory_card_stats.py`, `tests/unit/test_today_routes.py` |
+| Worker reconciliation | Tenant-scoped `get_db_session_for_user` per-job sessions in ingest/AI workers (job claiming kept on global session) — commits `9f76d98`, `2232735`, `a8ca6c3` |
+| Validation evidence | Backend unit 428 / cross-tenant 45 / Streamlit 246 / FSRS 19 all exit 0; ruff check+format clean — `acceptance-evidence/m3-ollama-provider/` mirrors and `.agents/tasks/m3-ollama-backend/{05b-alembic-017.txt, 06-validation.log, 07-startup-nokeys.log}` |
+| Startup-without-cloud-keys | PASS: empty OpenAI/Gemini keys under Ollama; provider resolution incl. live 768-dim embedding + generation smoke; Gemini disabled; unconfigured provider fails loudly with no fallback — `07-startup-nokeys.log` |
+| Live E2E | PARTIAL/BLOCKED: authenticated upload + source persistence + embedding-version stamping PASS; `ingest_extract` completed once post-rebuild (1 chunk row); `ingest_embed` BLOCKED (dimension conflict); `generate_notes` BLOCKED (tenant-scoped source lookup defect in AI worker — follow-up fix); remaining generation stages NOT RUN (user skip) — `08-live-e2e-partial.txt` |
+| Poison / dead-letter rerun | BLOCKED (no fresh authenticated upload in skip window; worker idled with no queued jobs); historical attempt=3 dead_letter + source→failed rows re-cited; idempotency PASS (no duplicate chunk/embed rows) — `09-poison-dlq.txt`, commit `103b312` |
+| Live-stack reproducibility | `docker-compose.ollama.yml` + `env.ollama.example` (sanitized, empty cloud keys) committed as evidence (`a31acc7`) |
+| Design/Track B | Unchanged this pass: screens ship under the recorded ADR-011 pattern-reuse exception; Figma promotion gate remains pending (MEDIUM-B2) |
+| Merge gates | PR #36 open (user approval required); OD-6/shared-DB migration acknowledgement (LEARNFLOW-31); embedding dimension/re-embedding decision; Figma promotion approval; optional Gemini key authorization; M3/LEARNFLOW-17 closure after live chain passes |

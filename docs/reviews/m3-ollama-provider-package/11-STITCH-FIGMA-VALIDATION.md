@@ -1,0 +1,2 @@
+﻿# Stitch/Figma Validation (Track B)
+Unchanged this pass. The only Stitch export remains docs/ui-reference/stitch-dashboard/ (design-system + dashboard export), marked Stitch-exploration and non-canonical per D-027/ADR-011. All other screens ship under the recorded pattern-reuse exception. No new design features introduced; visual identity preserved. Figma promotion review remains pending (carried finding MEDIUM-B2) and is an explicit approval gate before any M4 UI work consumes new frames. Per-screen traceability rows retained in the matrix copy (12-TRACEABILITY-MATRIX.md).

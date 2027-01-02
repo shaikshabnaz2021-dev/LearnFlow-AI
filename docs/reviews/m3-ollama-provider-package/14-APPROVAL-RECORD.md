@@ -1,0 +1,3 @@
+﻿# Approval Record — Status: PENDING
+Auto-approved within delegated authority: code edits, tests, documentation, scoped commits, ordinary feature-branch push, PR #36 creation, Jira status/comment updates, disposable-DB migration verification.
+Explicit user approval still required (never automatic): merging PR #36 into develop; OD-6/shared-DB migration application and the local-state acknowledgement (LEARNFLOW-31); embedding dimension/re-embedding approach (destructive or schema-changing option needs sign-off); Figma promotion (ADR-011); Gemini API key usage/cost authorization; production deployment or paid provisioning; closing LEARNFLOW-17 / declaring M3 complete (blocked on live chain rerun).
