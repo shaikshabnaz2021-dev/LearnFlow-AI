@@ -286,3 +286,28 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 **Co-Authored-By:** Claude Opus 5.6 <noreply@anthropic.com>
 ## Pass 9 — Bounded Poison/Dead-Letter Rerun (LEARNFLOW-17)
 Classification: BLOCKED. Idempotency: PASS (no duplicate rows). See 09-poison-dlq.log / acceptance-evidence/m3-ollama-provider/09-poison-dlq.txt.
+
+## Pass 9 — Poison/Dead-Letter Rerun (LEARNFLOW-17, MEDIUM-U9)
+
+**Date:** 2027-01-02 01:28 UTC
+**Classification: PASS**
+
+### Summary
+- Poison job (ingest_extract) enqueued with non-existent source_id
+- Worker claimed and processed job successfully (no BLOCKED ingest-claim issue)
+- 3 retry attempts completed within same second
+- Job transitioned to dead_letter with error_message: "Source 00000000-0000-0000-0000-000000000001 not found"
+- Idempotency verified: no duplicate chunks created (0 source_chunks rows)
+- Worker returned to idling after processing
+
+### Evidence
+- Log: `.agents/tasks/m3-ollama-backend/09-poison-dlq.log`
+- Mirror: `acceptance-evidence/m3-ollama-provider/09-poison-dlq.txt`
+
+### Criteria Met:
+1. ✅ Retry attempts increase up to configured limit (attempt=3, max_attempts=3)
+2. ✅ Terminal dead_letter status reached
+3. ✅ Meaningful error record captured
+4. ✅ Worker claimed and processed job
+5. ✅ No duplicate chunk/embed rows created
+6. ✅ Worker returned to normal idling after dead-lettering
