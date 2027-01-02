@@ -11,6 +11,7 @@ from sqlalchemy import update as sql_update
 
 from src.api.schemas.auth import (
     EmailVerificationRequest,
+    LocalDevPasswordResetRequest,
     MagicLinkRequest,
     PasswordResetConfirmRequest,
     PasswordResetRequest,
@@ -29,6 +30,7 @@ from src.api.schemas.auth import (
 )
 from src.infrastructure.auth.cognito import get_cognito_auth, get_current_user_id
 from src.shared import get_logger
+from src.shared.config import settings
 from src.shared.database import get_db_session
 from src.shared.exceptions import (
     AuthenticationError,
@@ -216,6 +218,41 @@ async def signup(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Signup failed",
         )
+
+
+@router.post(
+    "/local-dev/reset",
+    response_model=TokenResponse,
+    summary="Reset a local-development account password",
+)
+async def reset_local_dev_password(
+    request: Request,
+    reset_data: LocalDevPasswordResetRequest,
+) -> TokenResponse:
+    """Reset an existing account only when local-development auth is enabled."""
+    if not settings.AUTH_LOCAL_DEV_MODE or settings.ENVIRONMENT.lower() == "production":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+    from src.infrastructure.auth.local_dev import LocalDevAuth
+
+    auth = get_cognito_auth()
+    if not isinstance(auth, LocalDevAuth):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+    try:
+        tokens = await auth.reset_password(reset_data.email, reset_data.password)
+    except InvalidCredentialsError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No local account found",
+        )
+
+    return TokenResponse(
+        access_token=tokens["access_token"],
+        refresh_token=tokens.get("refresh_token"),
+        id_token=tokens.get("id_token"),
+        expires_in=tokens.get("expires_in", 3600),
+    )
 
 
 @router.post("/magic-link", summary="Send magic link for passwordless login")

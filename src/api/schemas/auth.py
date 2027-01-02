@@ -49,6 +49,13 @@ class UserLoginRequest(BaseModel):
         return v
 
 
+class LocalDevPasswordResetRequest(BaseModel):
+    """Set a new password for an existing local-development account."""
+
+    email: EmailStr
+    password: str = Field(..., min_length=8, max_length=128)
+
+
 class UserSignupRequest(BaseModel):
     """User signup request.
 

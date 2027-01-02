@@ -13,16 +13,19 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import secrets
 import time
 import uuid
 from typing import Any
 
 import jwt
+import redis.asyncio as redis
+from sqlalchemy import text
 
 from src.shared import DuplicateResourceError, InvalidCredentialsError, get_logger
 from src.shared.config import settings
-from src.shared.database import get_db_session_for_user
+from src.shared.database import get_db_session, get_db_session_for_user
 from src.shared.exceptions import TokenRevokedError
 
 logger = get_logger("local_dev_auth")
@@ -58,8 +61,7 @@ class LocalDevAuth:
     def __init__(self) -> None:
         self.client_id = settings.COGNITO_CLIENT_ID or "local-dev"
         self._jwt_secret = secrets.token_urlsafe(48)
-        # email -> {"user_id", "password": salted hash}
-        self._users: dict[str, dict[str, str]] = {}
+        self._redis = redis.from_url(settings.REDIS_URL, decode_responses=True)
         # refresh token -> user_id
         self._refresh_tokens: dict[str, str] = {}
 
@@ -100,7 +102,7 @@ class LocalDevAuth:
         except jwt.InvalidTokenError as e:
             from src.shared.exceptions import TokenInvalidError
 
-            raise TokenInvalidError(f"Invalid local dev token: {e!s}") from e
+            raise TokenInvalidError from e
         return claims
 
     async def verify_access_token(self, token: str) -> dict[str, Any]:
@@ -164,16 +166,43 @@ class LocalDevAuth:
                 raise DuplicateResourceError("User", "email")
             raise
 
-        self._users[email] = {"user_id": user_id, "password": _hash_password(password)}
+        await self._store_credentials(email, user_id, password)
         logger.info("Local dev signup completed", email=email)
         return self._issue_tokens(user_id)
 
     async def initiate_auth(self, username: str, password: str) -> dict[str, Any]:
-        record = self._users.get(username)
-        if record is None or not _verify_password(password, record["password"]):
+        record = await self._redis.get(self._credential_key(username))
+        credentials = json.loads(record) if record else None
+        if credentials is None or not _verify_password(password, credentials["password"]):
             raise InvalidCredentialsError
         logger.info("Local dev login succeeded", email=username)
-        return self._issue_tokens(record["user_id"])
+        return self._issue_tokens(credentials["user_id"])
+
+    async def reset_password(self, email: str, password: str) -> dict[str, Any]:
+        """Reset an existing local account without changing its user data."""
+        async with get_db_session() as session:
+            result = await session.execute(
+                text("SELECT public.local_dev_user_id_for_email(:email)"),
+                {"email": email.strip()},
+            )
+            user_id = result.scalar_one_or_none()
+
+        if user_id is None:
+            raise InvalidCredentialsError
+
+        await self._store_credentials(email, str(user_id), password)
+        logger.warning("Local dev password reset completed", email=email)
+        return self._issue_tokens(str(user_id))
+
+    async def _store_credentials(self, email: str, user_id: str, password: str) -> None:
+        credentials = {"user_id": user_id, "password": _hash_password(password)}
+        await self._redis.set(self._credential_key(email), json.dumps(credentials))
+
+    @staticmethod
+    def _credential_key(email: str) -> str:
+        normalized = email.strip().casefold()
+        digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+        return f"learnflow:local-dev-auth:{digest}"
 
     async def refresh_access_token(self, refresh_token: str) -> dict[str, Any]:
         user_id = self._refresh_tokens.get(refresh_token)

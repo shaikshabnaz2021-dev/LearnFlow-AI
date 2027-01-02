@@ -6,8 +6,13 @@ import time
 from urllib.parse import urlparse
 
 import httpx
-import trafilatura
-from trafilatura.settings import use_config
+
+try:
+    import trafilatura
+    from trafilatura.settings import use_config
+except ImportError:  # pragma: no cover - exercised only when optional dep absent
+    trafilatura = None  # type: ignore[assignment]
+    use_config = None  # type: ignore[assignment]
 
 from src.shared import get_logger
 from src.shared.exceptions import SkillExecutionError
@@ -24,6 +29,11 @@ class WebExtractor:
     """Web article extraction using trafilatura."""
 
     def __init__(self):
+        if trafilatura is None or use_config is None:
+            raise ImportError(
+                "trafilatura is required for web extraction; "
+                "install with `pip install trafilatura` (phase2 extra)"
+            )
         # Configure trafilatura
         self.config = use_config()
         self.config.set("DEFAULT", "EXTRACTION_TIMEOUT", "30")

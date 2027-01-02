@@ -82,7 +82,7 @@ class RequestValidationMiddleware(BaseHTTPMiddleware):
         # Command injection
         r"(\||;|&|\$\(|\`)",
         # LDAP injection
-        r"(\(\||\&\(|\!\(|\=\(|\>\(|\<\(|\~\(|\*\(|\+\(|\-|\%\(|_+)",
+        r"(\(\||\&\(|\!\(|\=\(|\>\(|\<\(|\~\(|\*\(|\+\(|\%\()",
     ]
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
@@ -118,7 +118,9 @@ class RequestValidationMiddleware(BaseHTTPMiddleware):
 
         # Check for suspicious patterns in headers
         for header_name, header_value in request.headers.items():
-            if self._has_suspicious_patterns(header_value):
+            if header_name.lower() not in {"authorization", "connection", "user-agent"} and (
+                self._has_suspicious_patterns(header_value)
+            ):
                 logger.warning("Suspicious header", header=header_name, client=request.client.host)
 
         return await call_next(request)

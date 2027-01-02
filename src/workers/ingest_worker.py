@@ -166,7 +166,8 @@ class IngestWorker:
                     "overlap_ratio": 0.15,
                 }
             )
-            all_chunks.extend(chunk_result["chunks"])
+            for chunk_data in chunk_result["chunks"]:
+                all_chunks.append({**chunk_data, "chunk_index": len(all_chunks)})
 
         # Store chunks in database
         await self._store_chunks(source_id, job.user_id, all_chunks)

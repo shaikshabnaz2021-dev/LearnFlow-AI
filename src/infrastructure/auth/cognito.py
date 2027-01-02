@@ -103,9 +103,9 @@ class CognitoAuth:
         except ExpiredSignatureError:
             raise TokenExpiredError  # Token has expired
         except InvalidTokenError as e:
-            raise TokenInvalidError(f"Invalid token claims: {e!s}")
+            raise TokenInvalidError from e
         except PyJWTError as e:
-            raise TokenInvalidError(f"Token verification failed: {e!s}")
+            raise TokenInvalidError from e
         except (TokenExpiredError, TokenInvalidError):
             raise
         except Exception as e:
