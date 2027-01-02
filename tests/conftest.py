@@ -28,7 +28,7 @@ _TEST_DATABASE_URL = os.getenv(
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 async def test_engine():
     """Session-scoped async database engine."""
     from sqlalchemy.ext.asyncio import create_async_engine

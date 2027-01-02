@@ -282,67 +282,75 @@ class TestCognitoSignUpFlow:
 class TestLocalDevAuthFlow:
     """LEARNFLOW-22: opt-in local-development auth works end to end."""
 
-    def _make_provider(self, monkeypatch, existing_user=None):
+    @pytest.fixture
+    def provider(self, monkeypatch):
         import src.infrastructure.auth.local_dev as local_dev_module
 
         provider = local_dev_module.LocalDevAuth()
-        session = _db_session_mock(existing_user=existing_user)
+        session = _db_session_mock()
         ctx = _async_ctx(session)
         monkeypatch.setattr(local_dev_module, "get_db_session_for_user", lambda *a, **k: ctx)
         return provider, session
 
-    def test_signup_then_login_end_to_end(self, monkeypatch):
-        provider, session = self._make_provider(monkeypatch)
+    @pytest.mark.asyncio
+    async def test_signup_then_login_end_to_end(self, provider):
+        prov, session = provider
 
-        tokens = asyncio.run(
-            provider.sign_up(
-                USER_EMAIL,
-                PASSWORD,
-                {"full_name": "Test User", "timezone": "UTC", "locale": "en-IN"},
-            )
+        tokens = await prov.sign_up(
+            USER_EMAIL,
+            PASSWORD,
+            {"full_name": "Test User", "timezone": "UTC", "locale": "en-IN"},
         )
         assert tokens["access_token"]
         assert session.add.called
-        tenant_context = session.execute.await_args_list[0]
         # Verify the context was initialized
         assert session.execute.called
 
-        login_tokens = asyncio.run(provider.initiate_auth(USER_EMAIL, PASSWORD))
+        login_tokens = await prov.initiate_auth(USER_EMAIL, PASSWORD)
         assert login_tokens["access_token"]
 
-        claims = asyncio.run(provider.verify_access_token(login_tokens["access_token"]))
+        claims = await prov.verify_access_token(login_tokens["access_token"])
         assert claims["sub"]
         assert claims["token_use"] == "access"
-        assert provider.get_user_id_from_claims(claims) == claims["sub"]
+        assert prov.get_user_id_from_claims(claims) == claims["sub"]
 
-        refreshed = asyncio.run(provider.refresh_access_token(login_tokens["refresh_token"]))
+        refreshed = await prov.refresh_access_token(login_tokens["refresh_token"])
         assert refreshed["access_token"]
 
-        assert asyncio.run(provider.revoke_token(login_tokens["refresh_token"])) is True
+        assert await prov.revoke_token(login_tokens["refresh_token"]) is True
 
-    def test_wrong_password_raises_invalid_credentials(self, monkeypatch):
+    @pytest.mark.asyncio
+    async def test_wrong_password_raises_invalid_credentials(self, provider):
         from src.shared.exceptions import InvalidCredentialsError
 
-        provider, _ = self._make_provider(monkeypatch)
-        asyncio.run(provider.sign_up(USER_EMAIL, PASSWORD, None))
+        prov, _ = provider
+        await prov.sign_up(USER_EMAIL, PASSWORD, None)
         with pytest.raises(InvalidCredentialsError):
-            asyncio.run(provider.initiate_auth(USER_EMAIL, "WrongP@ss123!"))
+            await prov.initiate_auth(USER_EMAIL, "WrongP@ss123!")
 
-    def test_duplicate_email_raises_duplicate_resource_error(self, monkeypatch):
+    @pytest.mark.asyncio
+    async def test_duplicate_email_raises_duplicate_resource_error(self, monkeypatch):
         from src.shared.exceptions import DuplicateResourceError
 
         existing = object()
-        provider, _ = self._make_provider(monkeypatch, existing_user=existing)
-        with pytest.raises(DuplicateResourceError):
-            asyncio.run(provider.sign_up(USER_EMAIL, PASSWORD, None))
+        import src.infrastructure.auth.local_dev as local_dev_module
 
-    def test_duplicate_email_integrity_error_maps_to_duplicate_resource(self, monkeypatch):
+        provider = local_dev_module.LocalDevAuth()
+        session = _db_session_mock(existing_user=existing)
+        ctx = _async_ctx(session)
+        monkeypatch.setattr(local_dev_module, "get_db_session_for_user", lambda *a, **k: ctx)
+
+        with pytest.raises(DuplicateResourceError):
+            await provider.sign_up(USER_EMAIL, PASSWORD, None)
+
+    @pytest.mark.asyncio
+    async def test_duplicate_email_integrity_error_maps_to_duplicate_resource(self, monkeypatch):
         from sqlalchemy.exc import IntegrityError
 
         import src.infrastructure.auth.local_dev as local_dev_module
         from src.shared.exceptions import DuplicateResourceError
 
-        provider, _ = self._make_provider(monkeypatch)
+        provider = local_dev_module.LocalDevAuth()
         duplicate = Exception('duplicate key violates constraint "uk_users_email"')
         duplicate.sqlstate = "23505"
         integrity_error = IntegrityError("insert", {}, duplicate)
@@ -351,14 +359,15 @@ class TestLocalDevAuthFlow:
         monkeypatch.setattr(local_dev_module, "get_db_session_for_user", lambda *a, **k: ctx)
 
         with pytest.raises(DuplicateResourceError):
-            asyncio.run(provider.sign_up(USER_EMAIL, PASSWORD, None))
+            await provider.sign_up(USER_EMAIL, PASSWORD, None)
 
-    def test_refresh_with_unknown_token_is_revoked(self, monkeypatch):
+    @pytest.mark.asyncio
+    async def test_refresh_with_unknown_token_is_revoked(self, provider):
         from src.shared.exceptions import TokenRevokedError
 
-        provider, _ = self._make_provider(monkeypatch)
+        prov, _ = provider
         with pytest.raises(TokenRevokedError):
-            asyncio.run(provider.refresh_access_token("unknown-token"))
+            await prov.refresh_access_token("unknown-token")
 
 
 class TestAuthConfigurationValidation:
