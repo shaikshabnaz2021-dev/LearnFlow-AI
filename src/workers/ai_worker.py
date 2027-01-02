@@ -379,7 +379,9 @@ async def _process_job(job) -> None:
         if user_id_str:
             async with get_db_session_for_user(user_id_str) as session:
                 # Reload attempt count
-                row = (await session.execute(select(Job).where(Job.id == job.id))).scalar_one_or_none()
+                row = (
+                    await session.execute(select(Job).where(Job.id == job.id))
+                ).scalar_one_or_none()
                 if row is None:
                     return
 
