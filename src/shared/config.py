@@ -88,7 +88,7 @@ class Settings(BaseSettings):
 
     # Ollama (local provider - default for both generation and embeddings)
     OLLAMA_BASE_URL: str = Field(
-        default="http://host.docker.internal:11434", description="Ollama API base URL"
+        default="http://localhost:11434", description="Ollama API base URL"
     )
     OLLAMA_MODEL: str = Field(default="qwen2.5:3b", description="Ollama generation model")
     OLLAMA_EMBED_MODEL: str = Field(

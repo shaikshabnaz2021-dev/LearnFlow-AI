@@ -239,7 +239,7 @@ class OpenAIProvider(ModelProvider):
 class OllamaProvider(ModelProvider):
     """Ollama local inference provider."""
 
-    def __init__(self, base_url: str = "http://host.docker.internal:11434"):
+    def __init__(self, base_url: str = "http://localhost:11434"):
         self.base_url = base_url
         self.client = httpx.AsyncClient(base_url=base_url, timeout=120.0)
 
