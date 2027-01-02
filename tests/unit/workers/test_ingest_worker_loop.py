@@ -203,7 +203,7 @@ class TestWebSourceExtraction:
 
             result = await worker._process_extract(job)
 
-        mock_web_extractor.return_value.extract.assert_awaited_once_with(
+        mock_web_extractor.return_value.extract.assert_called_once_with(
             {"url": source.original_url}
         )
         mock_store_chunks.assert_awaited_once_with(
